@@ -349,9 +349,10 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 *{scrollbar-width:thin;scrollbar-color:light-dark(#afb8c1,#484f58) transparent}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{body{background:#fff}#view{border:0;box-shadow:none;padding:0}}
+.atag{display:inline-block;font:700 12px/1 "Hanken Grotesk",system-ui,sans-serif;letter-spacing:.08em;padding:5px 10px;border-radius:999px;vertical-align:middle;white-space:nowrap}.atag.priv{background:#ff5c8a;color:#fff}.atag.team{background:#7ee2a0;color:#0a2540}
 </style></head><body>
 <section class="band plate"><div class="wrap">
-  <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns">
+  <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><span class="atag priv" title="Private version">PRIVATE</span><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns">
     <div class="addm"><button class="btn" id="addb" aria-haspopup="menu" aria-expanded="false">+ Data Input ▾</button><div class="addmenu" id="addmenu" role="menu" hidden><label role="menuitem" for="file">Choose files…<span>PDF, CSV or workbook</span></label><label role="menuitem" for="dir">Choose a folder…<span>Reads every file in the folder and its subfolders</span></label></div></div><input id="file" type="file" accept="application/pdf,.pdf,.xlsx,.xlsm,.csv,text/csv" multiple hidden><input id="dir" type="file" webkitdirectory directory multiple hidden>
     <button class="btn ghost" id="xl" hidden>Download Excel</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
     <div class="pbtns" id="pbtns"><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button></div></div></div>
