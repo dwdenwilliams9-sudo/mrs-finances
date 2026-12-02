@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MRS Finances – add a user</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1622);--ink:light-dark(#121b26,#e6edf3);--mute:light-dark(#5b6876,#93a3b3);--rule:light-dark(#dfe5ea,#22313f);--sea:#0a2540}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+header{background:var(--sea);color:#fff;padding:20px max(5vw,16px)}h1{margin:0;font-size:24px;font-weight:600}header p{margin:4px 0 0;color:#b8c7d6;font-size:14px}
+main{max-width:640px;margin:0 auto;padding:24px 16px}label{display:grid;gap:4px;font-weight:600;font-size:14px;margin-bottom:14px}
+input{font:inherit;font-size:16px;min-height:44px;border:1px solid var(--rule);border-radius:8px;padding:0 12px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+button{font:inherit;font-weight:600;min-height:44px;border:0;border-radius:8px;padding:0 18px;background:#8fd3ff;color:var(--sea);cursor:pointer}
+button:disabled{opacity:.5}.note{font-size:13px;color:var(--mute)}.err{color:#d33;font-weight:600;min-height:22px}
+.out{display:none;margin-top:20px;border:1px solid var(--rule);border-radius:10px;padding:16px}.code{font:700 26px/1.2 ui-monospace,monospace;letter-spacing:.08em;background:light-dark(#eef3f6,#122131);padding:12px;border-radius:8px;text-align:center;margin:8px 0}
+textarea{width:100%;min-height:150px;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--rule);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
+</style></head><body>
+<header><h1>MRS Finances – add a user</h1><p>Runs only on this device. Your own access codes never leave this page.</p></header>
+<main>
+<form id="f" autocomplete="off">
+<div class="row"><label>New user's name<input id="nm" value="BENITA" required></label><label>Your name in the apps<input id="me" value="DEN" required></label></div>
+<label>Your access code for <b>MRS Finances (PRIVATE)</b><input id="c1" type="password" autocomplete="off"></label>
+<label>Your access code for <b>MRS Finances Staff (TEAM)</b><input id="c2" type="password" autocomplete="off"></label>
+<p class="note">Fill in one or both. The new user gets the same new access code in each app you unlock.</p>
+<p class="err" id="err" role="alert"></p>
+<button id="go">Create access code</button>
+</form>
+<section class="out" id="out" aria-live="polite">
+<h2 style="margin:0;font-size:18px">Access code for <span id="who"></span></h2>
+<div class="code" id="code"></div>
+<p class="note">Write this down and give it to her privately. It will not be shown again.</p>
+<h3 style="font-size:15px;margin:16px 0 4px">Send this block to Claude</h3>
+<p class="note">It holds no access codes, only the locked key for the new user. Copy it and paste it into the chat.</p>
+<textarea id="blk" readonly></textarea><p><button type="button" id="cp">Copy block</button> <span class="note" id="cpm"></span></p>
+</section>
+</main>
+<script>
+{
+const $ = s => document.querySelector(s);
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), ub64 = a => btoa(String.fromCharCode(...new Uint8Array(a)));
+const norm = c => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const kek = async (code, salt, iter, use) => crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(code)), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, [use]);
+const newCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(12)); let s = ''; r.forEach((v, i) => { s += A[v % A.length]; if (i === 3 || i === 7) s += '-'; }); return s; };
+async function addTo(app, me, myCode, name, code) {
+  const K = await (await fetch(`../${app}/keys.json`, { cache: 'no-store' })).json();
+  const u = K.users.find(x => x.n === me.toUpperCase()); if (!u) throw new Error(`"${me}" is not a user in the ${app} app.`);
+  let raw; try { raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(u.i), additionalData: new TextEncoder().encode('mrs-key') }, await kek(myCode, b64(u.s), K.iter, 'decrypt'), b64(u.w)); }
+  catch (e) { throw new Error(`Your access code for the ${app === 'staff' ? 'Staff (TEAM)' : 'PRIVATE'} app did not match.`); }
+  const s = crypto.getRandomValues(new Uint8Array(16)), i = crypto.getRandomValues(new Uint8Array(12));
+  const w = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: i, additionalData: new TextEncoder().encode('mrs-key') }, await kek(code, s, K.iter, 'encrypt'), raw);
+  return { app, n: name.toUpperCase(), s: ub64(s), i: ub64(i), w: ub64(w) };
+}
+$('#f').addEventListener('submit', async e => {
+  e.preventDefault(); $('#err').textContent = '';
+  const name = $('#nm').value.trim(), me = $('#me').value.trim(), c1 = $('#c1').value, c2 = $('#c2').value;
+  if (!c1 && !c2) { $('#err').textContent = 'Enter your access code for at least one app.'; return; }
+  $('#go').disabled = true; $('#go').textContent = 'Working… (a few seconds)';
+  try {
+    const code = newCode(), out = [];
+    if (c1) out.push(await addTo('finances', me, c1, name, code));
+    if (c2) out.push(await addTo('staff', me, c2, name, code));
+    $('#c1').value = ''; $('#c2').value = '';
+    $('#who').textContent = name.toUpperCase(); $('#code').textContent = code;
+    $('#blk').value = 'MRS-ADD-USER ' + JSON.stringify(out);
+    $('#out').style.display = 'block'; $('#f').style.display = 'none';
+  } catch (x) { $('#err').textContent = x.message || String(x); }
+  finally { $('#go').disabled = false; $('#go').textContent = 'Create access code'; }
+});
+$('#cp').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('#blk').value); $('#cpm').textContent = 'Copied.'; } catch (e) { $('#blk').select(); $('#cpm').textContent = 'Press Ctrl+C to copy.'; } });
+}
+</script>
+</body></html>
