@@ -36,7 +36,7 @@ body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
   }
   async function open(raw){
     await loadFiles();
-    var key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    var key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); window.__mrsDataKey = key;
     var pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(ENC.iv), additionalData:new TextEncoder().encode('mrs-data')}, key, b64(ENC.ct));
     unlockResolve(JSON.parse(new TextDecoder().decode(pt)));
     document.getElementById('lgate').hidden = true; document.body.classList.remove('lgated');
@@ -3876,6 +3876,11 @@ function revPdf(doc, secs, X) {
 }
 
 initStore(); initDesktop();
+
+;/* AFS tab bridge: lets the AFS module see the current tab, redraw, save and read dropped files */
+window.__app = { getTab: () => tab, setTab: v => { tab = v; }, render: () => renderView(), toast: (t, ms) => toast(t, ms), col: () => (typeof db !== 'undefined' && db && typeof uid !== 'undefined' && uid ? col() : null), downloads: () => (typeof downloads !== 'undefined' ? downloads : null) };
+{ const __rv = renderView; renderView = function () { try { return __rv.apply(this, arguments); } finally { if (window.__afsAfterRender) window.__afsAfterRender(tab); } }; }
+{ const __af = addFiles; addFiles = async function (files, folder) { return window.__afsAddFiles ? window.__afsAddFiles(files, folder, __af) : __af(files, folder); }; }
 }
 </script><style>
 .band:not(.plate)>.wrap>.bar.hasmt{padding-right:148px;position:sticky}
@@ -3904,4 +3909,758 @@ if(bar){
   set(m);
 }
 }</script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script></body></html>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script><script>window.__AFS_EDIT=true;// AFS files for locked apps: decrypted with the same data key the access code unlocks
+window.__afsBundle = async function () {
+  for (let i = 0; i < 600 && !window.__mrsDataKey; i++) await new Promise(r => setTimeout(r, 250));
+  if (!window.__mrsDataKey) throw new Error('Open the app with your access code first.');
+  const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const enc = await (await fetch('afs.enc.json', { cache: 'no-store' })).json();
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-afs') }, window.__mrsDataKey, b64(enc.ct));
+  const d = JSON.parse(new TextDecoder().decode(pt));
+  const buf = s => s ? b64(s).buffer : null;
+  return { meta: d.meta, pdf: buf(d.pdf), xlsx: buf(d.xlsx), template: window.__AFS_EDIT ? buf(d.template) : null };
+};
+</script><script>// Minimal .xlsx reader/writer for the AFS workbook (formulas, values, styles, print setup).
+// Works in the browser (window.JSZip) and in Node (require('jszip')).
+(function (root) {
+  const unesc = s => s.replace(/&(lt|gt|quot|apos|amp|#(\d+)|#x([0-9a-fA-F]+));/g, (m, n, d, h) => n === 'lt' ? '<' : n === 'gt' ? '>' : n === 'quot' ? '"' : n === 'apos' ? "'" : n === 'amp' ? '&' : String.fromCodePoint(d ? +d : parseInt(h, 16)));
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const attr = (tag, name) => { const m = new RegExp('\\s' + name + '="([^"]*)"').exec(tag); return m ? unesc(m[1]) : undefined; };
+  const colNum = s => { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+  const colName = n => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; };
+  const splitAddr = a => { const m = /^([A-Z]+)(\d+)$/.exec(a); return [colNum(m[1]), +m[2]]; };
+
+  // shift relative references in a shared formula by (dc, dr)
+  function shiftFormula(f, dc, dr) {
+    if (!dc && !dr) return f;
+    let out = '', i = 0;
+    while (i < f.length) {
+      const ch = f[i];
+      if (ch === '"') { const j = f.indexOf('"', i + 1); out += f.slice(i, j + 1); i = j + 1; continue; }
+      if (ch === "'") { const j = f.indexOf("'", i + 1); out += f.slice(i, j + 1); i = j + 1; continue; }
+      const m = /^(\$?)([A-Z]{1,3})(\$?)(\d+)(?![A-Za-z0-9_(])/.exec(f.slice(i));
+      const prev = i ? f[i - 1] : '';
+      if (m && !/[A-Za-z0-9_.]/.test(prev)) {
+        const c = m[1] ? colNum(m[2]) : colNum(m[2]) + dc, r = m[3] ? +m[4] : +m[4] + dr;
+        out += m[1] + colName(c) + m[3] + r; i += m[0].length; continue;
+      }
+      out += ch; i++;
+    }
+    return out;
+  }
+
+  async function read(buf, JSZipLib) {
+    const zip = await JSZipLib.loadAsync(buf);
+    const txt = p => zip.file(p) ? zip.file(p).async('string') : Promise.resolve('');
+    const wbx = await txt('xl/workbook.xml'), rels = await txt('xl/_rels/workbook.xml.rels');
+    const relMap = {}; for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) relMap[attr(m[0], 'Id')] = attr(m[0], 'Target');
+    const sst = []; const ssx = await txt('xl/sharedStrings.xml');
+    for (const m of ssx.matchAll(/<si>([\s\S]*?)<\/si>/g)) sst.push(unesc([...m[1].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(x => x[1]).join('')));
+    const styles = parseStyles(await txt('xl/styles.xml'));
+    const defined = {}; for (const m of wbx.matchAll(/<definedName\b([^>]*)>([\s\S]*?)<\/definedName>/g)) { const ls = attr(m[0], 'localSheetId'); defined[(ls !== undefined ? ls + '!' : '') + attr(m[0], 'name')] = unesc(m[2]); }
+    const sheets = [];
+    let idx = 0;
+    for (const m of wbx.matchAll(/<sheet\b[^>]*\/>/g)) {
+      const name = attr(m[0], 'name'), rid = attr(m[0], 'r:id'); let path = relMap[rid]; path = path.startsWith('/') ? path.slice(1) : 'xl/' + path.replace(/^\.\//, '');
+      const x = await txt(path);
+      const cells = new Map(); const shared = {};
+      for (const c of x.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const tag = '<c' + c[1] + '>', r = attr(tag, 'r'), t = attr(tag, 't'), s = +(attr(tag, 's') || 0), body = c[2] || '';
+        const fm = /<f\b([^>]*?)(?:\/>|>([\s\S]*?)<\/f>)/.exec(body); let f;
+        if (fm) {
+          const ft = attr('<f' + fm[1] + '>', 't'), si = attr('<f' + fm[1] + '>', 'si');
+          f = fm[2] !== undefined ? unesc(fm[2]) : undefined;
+          if (ft === 'shared') { if (f !== undefined) shared[si] = { f, at: splitAddr(r) }; else { const b = shared[si]; const [cc, rr] = splitAddr(r); f = shiftFormula(b.f, cc - b.at[0], rr - b.at[1]); } }
+        }
+        const vm = /<v>([\s\S]*?)<\/v>/.exec(body); let v = vm ? unesc(vm[1]) : undefined;
+        if (t === 's' && v !== undefined) v = sst[+v]; else if (t === 'inlineStr') v = unesc([...body.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(q => q[1]).join(''));
+        else if (t === 'b') v = v === '1'; else if (t === 'e') v = undefined; else if (v !== undefined && t !== 'str') v = +v;
+        if (f === undefined && (v === undefined || v === '') && !s) continue;
+        cells.set(r, { f, v, s });
+      }
+      const cols = []; for (const cm of x.matchAll(/<col\b[^>]*\/>/g)) cols.push({ min: +attr(cm[0], 'min'), max: +attr(cm[0], 'max'), width: +(attr(cm[0], 'width') || 9), hidden: attr(cm[0], 'hidden') === '1' });
+      const rowsInfo = {}; for (const rm of x.matchAll(/<row\b[^>]*>/g)) { const r = +attr(rm[0], 'r'); rowsInfo[r] = { ht: attr(rm[0], 'ht') ? +attr(rm[0], 'ht') : undefined, hidden: attr(rm[0], 'hidden') === '1' }; }
+      const merges = [...x.matchAll(/<mergeCell ref="([^"]+)"/g)].map(q => q[1]);
+      const rowBreaks = [...((/<rowBreaks[\s\S]*?<\/rowBreaks>/.exec(x) || [''])[0]).matchAll(/<brk\b[^>]*\bid="(\d+)"/g)].map(q => +q[1]);
+      const pm = /<pageMargins\b[^>]*\/>/.exec(x), ps = /<pageSetup\b[^>]*\/>/.exec(x);
+      const margins = pm ? { left: +attr(pm[0], 'left'), right: +attr(pm[0], 'right'), top: +attr(pm[0], 'top'), bottom: +attr(pm[0], 'bottom'), header: +attr(pm[0], 'header'), footer: +attr(pm[0], 'footer') } : null;
+      const setup = ps ? { orientation: attr(ps[0], 'orientation'), scale: +(attr(ps[0], 'scale') || 100), fitToWidth: attr(ps[0], 'fitToWidth'), fitToHeight: attr(ps[0], 'fitToHeight') } : {};
+      const hf = /<headerFooter[\s\S]*?<\/headerFooter>/.exec(x);
+      const footer = hf ? unesc(((/<oddFooter>([\s\S]*?)<\/oddFooter>/.exec(hf[0]) || [])[1]) || '') : '';
+      const header = hf ? unesc(((/<oddHeader>([\s\S]*?)<\/oddHeader>/.exec(hf[0]) || [])[1]) || '') : '';
+      const printArea = defined[idx + '!_xlnm.Print_Area'];
+      const fp = /<sheetFormatPr\b[^>]*>/.exec(x); const defaultRowHeight = fp && attr(fp[0], 'defaultRowHeight') ? +attr(fp[0], 'defaultRowHeight') : 15;
+      const po = /<printOptions\b[^>]*>/.exec(x); const hCenter = po ? attr(po[0], 'horizontalCentered') === '1' : false;
+      sheets.push({ name, path, cells, cols, rowsInfo, merges, rowBreaks, margins, setup, header, footer, printArea, defaultRowHeight, hCenter, xml: x });
+      idx++;
+    }
+    return { zip, sheets, sst, styles, defined };
+  }
+
+  function parseStyles(x) {
+    const numFmts = {}; for (const m of x.matchAll(/<numFmt\b[^>]*\/>/g)) numFmts[+attr(m[0], 'numFmtId')] = attr(m[0], 'formatCode');
+    const sect = n => (new RegExp('<' + n + '\\b[^>]*>([\\s\\S]*?)</' + n + '>').exec(x) || [, ''])[1];
+    const fonts = [...sect('fonts').matchAll(/<font\b[^>]*>([\s\S]*?)<\/font>|<font\b[^>]*\/>/g)].map(m => { const b = m[1] || ''; return { b: /<b\/>|<b val="(1|true)"\/>/.test(b), i: /<i\/>|<i val="(1|true)"\/>/.test(b), u: /<u\b/.test(b), sz: +((/<sz val="([\d.]+)"/.exec(b) || [, 10])[1]), name: (/<name val="([^"]+)"/.exec(b) || [, ''])[1], color: (/<color rgb="([0-9A-Fa-f]{8})"/.exec(b) || [, ''])[1] }; });
+    const fills = [...sect('fills').matchAll(/<fill>([\s\S]*?)<\/fill>/g)].map(m => (/<fgColor rgb="([0-9A-Fa-f]{8})"/.exec(m[1]) || [, ''])[1]);
+    const borders = [...sect('borders').matchAll(/<border\b[^>]*>([\s\S]*?)<\/border>|<border\b[^>]*\/>/g)].map(m => { const b = m[1] || ''; const side = s => (new RegExp('<' + s + '\\b[^>]*style="([a-zA-Z]+)"').exec(b) || [, ''])[1]; return { l: side('left'), r: side('right'), t: side('top'), b: side('bottom') }; });
+    const xfs = [...sect('cellXfs').matchAll(/<xf\b([^>]*?)(?:\/>|>([\s\S]*?)<\/xf>)/g)].map(m => { const t = '<xf' + m[1] + '>', al = /<alignment\b[^>]*\/>/.exec(m[2] || ''); return { numFmt: +(attr(t, 'numFmtId') || 0), font: +(attr(t, 'fontId') || 0), fill: +(attr(t, 'fillId') || 0), border: +(attr(t, 'borderId') || 0), h: al ? attr(al[0], 'horizontal') : undefined, v: al ? attr(al[0], 'vertical') : undefined, wrap: al ? attr(al[0], 'wrapText') === '1' : false, indent: al ? +(attr(al[0], 'indent') || 0) : 0 }; });
+    return { numFmts, fonts, fills, borders, xfs };
+  }
+
+  // write new values into sheets and cached formula results; returns a new .xlsx ArrayBuffer/Buffer
+  async function write(wbData, edits, JSZipLib, outType) {
+    const zip = wbData.zip;
+    for (const sh of wbData.sheets) {
+      const e = edits[sh.name]; if (!e) continue;
+      let x = sh.xml;
+      if (e.replaceRows) { // replace the whole <sheetData> with given 2D array (values only)
+        const rows = e.replaceRows.map((row, ri) => { const cs = row.map((v, ci) => { if (v === null || v === undefined || v === '') return ''; const r = colName(ci + 1) + (ri + 1); return typeof v === 'number' ? `<c r="${r}"><v>${v}</v></c>` : `<c r="${r}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`; }).join(''); return cs ? `<row r="${ri + 1}">${cs}</row>` : ''; }).join('');
+        x = x.replace(/<sheetData\/>|<sheetData>[\s\S]*<\/sheetData>/, `<sheetData>${rows}</sheetData>`);
+      }
+      if (e.results) { // cached values for formula cells
+        x = x.replace(/<c\b([^>]*?)>(\s*<f\b[\s\S]*?(?:<\/f>|\/>))(?:\s*<v>[\s\S]*?<\/v>)?\s*<\/c>/g, (all, a, f) => {
+          const r = attr('<c' + a + '>', 'r'); if (!(r in e.results)) return all; const v = e.results[r];
+          let a2 = a.replace(/\st="[^"]*"/, '');
+          if (typeof v === 'number' && isFinite(v)) return `<c${a2}>${f}<v>${v}</v></c>`;
+          if (typeof v === 'boolean') return `<c${a2} t="b">${f}<v>${v ? 1 : 0}</v></c>`;
+          if (typeof v === 'string') return `<c${a2} t="str">${f}<v>${esc(v)}</v></c>`;
+          return `<c${a2}>${f}</c>`;
+        });
+      }
+      if (e.setValues) x = setValuesXml(x, e.setValues);
+      zip.file(sh.path, x);
+    }
+    let wbx = await zip.file('xl/workbook.xml').async('string');
+    wbx = /<calcPr\b/.test(wbx) ? wbx.replace(/<calcPr\b[^>]*\/>/, '<calcPr calcId="191029" fullCalcOnLoad="1"/>') : wbx.replace('</workbook>', '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>');
+    zip.file('xl/workbook.xml', wbx);
+    if (zip.file('xl/calcChain.xml')) { zip.remove('xl/calcChain.xml'); let ct = await zip.file('[Content_Types].xml').async('string'); ct = ct.replace(/<Override[^>]*calcChain[^>]*\/>/, ''); zip.file('[Content_Types].xml', ct); let rl = await zip.file('xl/_rels/workbook.xml.rels').async('string'); rl = rl.replace(/<Relationship[^>]*calcChain[^>]*\/>/, ''); zip.file('xl/_rels/workbook.xml.rels', rl); }
+    return zip.generateAsync({ type: outType || 'arraybuffer', compression: 'DEFLATE' });
+  }
+
+  // set plain values {A2: 'x', C2: 12.5, D9: null} in a sheet's XML, keeping each cell's style; null clears the cell's value
+  function setValuesXml(x, values) {
+    const byRow = {};
+    for (const [a, v] of Object.entries(values)) { const [c, r] = splitAddr(a); (byRow[r] = byRow[r] || {})[c] = v; }
+    const cellXml = (addr, s, v) => { const sa = s ? ` s="${s}"` : ''; if (v === null || v === undefined || v === '') return s ? `<c r="${addr}"${sa}/>` : ''; return typeof v === 'number' ? `<c r="${addr}"${sa}><v>${v}</v></c>` : `<c r="${addr}"${sa} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`; };
+    const sd = /<sheetData\/>|<sheetData>([\s\S]*)<\/sheetData>/.exec(x); if (!sd) return x;
+    const rows = new Map();
+    for (const m of (sd[1] || '').matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
+      const r = +attr('<row' + m[1] + '>', 'r'); const cells = new Map();
+      for (const c of (m[2] || '').matchAll(/<c\b([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/g)) cells.set(splitAddr(attr('<c' + c[1] + '>', 'r'))[0], c[0]);
+      rows.set(r, { attrs: m[1].replace(/\sspans="[^"]*"/, ''), cells });
+    }
+    for (const [r, cols] of Object.entries(byRow)) {
+      const row = rows.get(+r) || { attrs: ` r="${r}"`, cells: new Map() }; rows.set(+r, row);
+      for (const [c, v] of Object.entries(cols)) {
+        const old = row.cells.get(+c); const s = old ? attr(old.replace(/>[\s\S]*$/, '>'), 's') : undefined;
+        const nx = cellXml(colName(+c) + r, s, v); if (nx) row.cells.set(+c, nx); else row.cells.delete(+c);
+      }
+    }
+    const out = [...rows.keys()].sort((a, b) => a - b).map(r => { const row = rows.get(r); const cs = [...row.cells.keys()].sort((a, b) => a - b).map(c => row.cells.get(c)).join(''); return cs ? `<row${row.attrs}>${cs}</row>` : `<row${row.attrs}/>`; }).join('');
+    return x.replace(sd[0], `<sheetData>${out}</sheetData>`);
+  }
+  // pictures on a sheet: [{col,row,colOff,rowOff (px), w,h (px), type, data(Uint8Array)}]
+  async function drawings(wbData, sheet) {
+    const zip = wbData.zip, base = sheet.path.split('/').pop(), relp = sheet.path.replace(base, '_rels/' + base + '.rels');
+    if (!zip.file(relp)) return [];
+    const rels = await zip.file(relp).async('string'); const out = [];
+    const norm = (from, t) => t.startsWith('/') ? t.slice(1) : (from.replace(/[^/]+$/, '') + t).split('/').reduce((a, p) => (p === '..' ? a.pop() : p !== '.' && a.push(p), a), []).join('/');
+    for (const m of rels.matchAll(/<Relationship\b[^>]*drawing"[^>]*>|<Relationship\b[^>]*Type="[^"]*\/drawing"[^>]*>/g)) {
+      const dp = norm(sheet.path, attr(m[0], 'Target')); if (!zip.file(dp)) continue;
+      const dx = await zip.file(dp).async('string'), drp = dp.replace(/[^/]+$/, '_rels/' + dp.split('/').pop() + '.rels');
+      const drels = zip.file(drp) ? await zip.file(drp).async('string') : ''; const rmap = {};
+      for (const r of drels.matchAll(/<Relationship\b[^>]*>/g)) rmap[attr(r[0], 'Id')] = norm(dp, attr(r[0], 'Target'));
+      for (const a of dx.matchAll(/<(?:xdr:)?(oneCellAnchor|twoCellAnchor)\b[\s\S]*?<\/(?:xdr:)?\1>/g)) {
+        const g = (blk, tag) => +((new RegExp('<(?:xdr:)?' + tag + '>(-?\\d+)<').exec(blk) || [, 0])[1]);
+        const from = (/<(?:xdr:)?from>([\s\S]*?)<\/(?:xdr:)?from>/.exec(a[0]) || [, ''])[1];
+        const ext = /<(?:xdr:)?ext\b[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(a[0]) || /<a:ext\b[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(a[0]);
+        const emb = /r:embed="([^"]+)"/.exec(a[0]); if (!emb || !ext) continue;
+        const target = rmap[emb[1]]; if (!target || !zip.file(target)) continue;
+        out.push({ col: g(from, 'col'), row: g(from, 'row'), colOff: g(from, 'colOff') / 9525, rowOff: g(from, 'rowOff') / 9525, w: +ext[1] / 9525, h: +ext[2] / 9525,
+          type: /\.png$/i.test(target) ? 'PNG' : 'JPEG', data: await zip.file(target).async('uint8array') });
+      }
+    }
+    return out;
+  }
+  const api = { read, write, drawings, colNum, colName, splitAddr, shiftFormula, unesc };
+  if (typeof module !== 'undefined') module.exports = api; else root.XLSXIO = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// AFS recalculation engine — shared by the Node test harness and the browser app.
+(function (root) {
+  // Excel → HyperFormula dialect: bare TRUE/FALSE → TRUE()/FALSE(); "" inside text → CHAR(34)
+  function fixFormula(f) {
+    let out = '', i = 0;
+    while (i < f.length) {
+      const ch = f[i];
+      if (ch === '"') {
+        let j = i + 1, s = '';
+        for (;;) { if (j >= f.length) break; if (f[j] === '"') { if (f[j + 1] === '"') { s += '\u0001'; j += 2; continue; } break; } s += f[j++]; }
+        out += s.includes('\u0001') ? '(' + s.split('\u0001').map(p => '"' + p + '"').join('&CHAR(34)&') + ')' : '"' + s + '"';
+        i = j + 1; continue;
+      }
+      if (ch === "'") { const j = f.indexOf("'", i + 1); out += f.slice(i, j + 1); i = j + 1; continue; }
+      const m = /^(TRUE|FALSE)(?![A-Za-z0-9_.(!])/.exec(f.slice(i));
+      if (m && !/[A-Za-z0-9_.$]/.test(i ? f[i - 1] : '')) { out += m[1] + '()'; i += m[1].length; continue; }
+      const t = /^TEXT\(/.exec(f.slice(i));
+      if (t && !/[A-Za-z0-9_.$]/.test(i ? f[i - 1] : '')) { out += 'XTEXT('; i += 5; continue; }
+      out += ch; i++;
+    }
+    return out;
+  }
+  function inputFor(c) {
+    if (c.f !== undefined) return '=' + fixFormula(c.f);
+    const v = c.v;
+    if (typeof v === 'string' && (/^\s*[-+]?[\d.,]+\s*%?$/.test(v) || /^\s*\d{1,4}[-/]\d{1,2}([-/]\d{1,4})?\s*$/.test(v) || /^[='"]/.test(v) || /^(TRUE|FALSE)$/i.test(v))) return "'" + v;
+    return v;
+  }
+  function toArrays(sheet, XLSXIO) {
+    const rows = [];
+    for (const [addr, c] of sheet.cells) {
+      const [col, row] = XLSXIO.splitAddr(addr);
+      const v = inputFor(c);
+      if (v === undefined || v === null) continue;
+      (rows[row - 1] = rows[row - 1] || [])[col - 1] = v;
+    }
+    for (let i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = [];
+    return rows;
+  }
+  // replace: { sheetName: 2D array } (e.g. new trial balances)
+  let registered = false;
+  function register(HF) {
+    if (registered) return; registered = true;
+    class ExtraFns extends HF.FunctionPlugin {
+      N(ast, state) { return this.runFunction(ast.args, state, this.metadata('N'), v => typeof v === 'number' ? v : (v === true ? 1 : 0)); }
+      XTEXT(ast, state) { return this.runFunction(ast.args, state, this.metadata('XTEXT'), (v, fmt) => api.formatValue(v, String(fmt))); }
+    }
+    ExtraFns.implementedFunctions = {
+      N: { method: 'N', parameters: [{ argumentType: HF.FunctionArgumentType.SCALAR }] },
+      XTEXT: { method: 'XTEXT', parameters: [{ argumentType: HF.FunctionArgumentType.SCALAR }, { argumentType: HF.FunctionArgumentType.STRING }] }
+    };
+    (HF.HyperFormula || HF).registerFunctionPlugin(ExtraFns, { enGB: { N: 'N', XTEXT: 'XTEXT' } });
+  }
+  function build(HF, wbData, XLSXIO, replace) {
+    register(HF);
+    const sheets = {};
+    for (const sh of wbData.sheets) sheets[sh.name] = replace && replace[sh.name] ? replace[sh.name] : toArrays(sh, XLSXIO);
+    return (HF.HyperFormula || HF).buildFromSheets(sheets, { licenseKey: 'gpl-v3', useColumnIndex: true, useArrayArithmetic: true, smartRounding: true,
+      nullDate: { year: 1899, month: 12, day: 30 }, leapYear1900: false, functionArgSeparator: ',', decimalSeparator: '.', thousandSeparator: '' });
+  }
+  function val(hf, sheet, addr, XLSXIO) {
+    const id = hf.getSheetId(sheet); if (id === undefined) return undefined;
+    const [c, r] = XLSXIO.splitAddr(addr); const v = hf.getCellValue({ sheet: id, row: r - 1, col: c - 1 });
+    return v && typeof v === 'object' ? null : v;
+  }
+  // Excel number formats used by the AFS: dates (d/dd/ddd/dddd, m…mmmm, yy/yyyy), 0, 0.00, #,##0, #,##0.00, 0%, 0.0%,
+  // sections "pos;neg;zero", literal text in quotes, brackets for negatives.
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function serialToDate(n) { return new Date(Date.UTC(1899, 11, 30) + Math.round(n * 864e5)); }
+  function splitSections(fmt) { const out = []; let cur = '', q = false; for (const ch of fmt) { if (ch === '"') q = !q; if (ch === ';' && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; }
+  function formatValue(v, fmt) {
+    if (v === null || v === undefined || v === '') v = typeof v === 'string' ? v : 0;
+    if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+    if (typeof v !== 'number') return String(v);
+    if (!fmt || /^general$/i.test(fmt)) return String(Math.round(v * 1e10) / 1e10);
+    const secs = splitSections(fmt);
+    let sec = secs[0], neg = false;
+    if (v < 0 && secs.length > 1) { sec = secs[1]; neg = true; } else if (v === 0 && secs.length > 2) sec = secs[2];
+    sec = sec.replace(/\[[^\]]*\]/g, '').replace(/_./g, ' ').replace(/\*./g, '').replace(/\\(.)/g, '"$1"');
+    const bare = sec.replace(/"[^"]*"/g, '');
+    if (/[dmy]/i.test(bare) && !/[0#]/.test(bare)) {
+      const d = serialToDate(v), D = d.getUTCDate(), M = d.getUTCMonth(), Y = d.getUTCFullYear();
+      return sec.replace(/"([^"]*)"|dddd|ddd|dd|d|mmmm|mmm|mm|m|yyyy|yy/gi, (t, lit) => lit !== undefined ? lit :
+        ({ dddd: DAYS[d.getUTCDay()], ddd: DAYS[d.getUTCDay()].slice(0, 3), dd: String(D).padStart(2, '0'), d: String(D), mmmm: MONTHS[M], mmm: MONTHS[M].slice(0, 3), mm: String(M + 1).padStart(2, '0'), m: String(M + 1), yyyy: String(Y), yy: String(Y).slice(2) })[t.toLowerCase()]);
+    }
+    let x = neg ? Math.abs(v) : v; const pct = /%/.test(bare); if (pct) x *= 100;
+    const m = /([#0,]*0[#0,]*|#[#,]*)(\.([0#]+))?/.exec(bare);
+    let num = '';
+    if (m) {
+      const dec = m[3] ? m[3].length : 0, comma = /,/.test(m[1]);
+      const s = Math.abs(x).toFixed(dec); let [ip, fp] = s.split('.');
+      if (comma) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      if (!/0/.test(m[1]) && ip === '0') ip = '';
+      num = (x < 0 && !neg ? '-' : '') + ip + (fp ? '.' + fp : '');
+    }
+    let done = false;
+    return sec.replace(/"([^"]*)"|([#0,]*0[#0,]*|#[#,]*)(\.[0#]+)?/g, (t, lit) => { if (lit !== undefined) return lit; if (done) return ''; done = true; return num; });
+  }
+  const api = { build, val, toArrays, fixFormula, inputFor, formatValue, serialToDate };
+  if (typeof module !== 'undefined') module.exports = api; else root.AFSEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+// Draws the AFS sheets of the workbook into a jsPDF document, page by page, as Excel prints them.
+(function (root) {
+  const MDW = 7; // max digit width (px) of the workbook default font, Calibri 11
+  const colPx = w => Math.trunc(((256 * w + Math.trunc(128 / MDW)) / 256) * MDW);
+  const PX = 0.75; // pt per px
+
+  function layout(sheet, X) {
+    const [, lastRef] = (sheet.printArea || '').split(':');
+    let lastCol = 8, lastRow = 0;
+    if (lastRef) { const m = /\$?([A-Z]+)\$?(\d+)/.exec(lastRef); lastCol = X.colNum(m[1]); lastRow = +m[2]; }
+    if (!lastRow) for (const a of sheet.cells.keys()) lastRow = Math.max(lastRow, X.splitAddr(a)[1]);
+    const widths = [];
+    for (let c = 1; c <= lastCol; c++) { const d = sheet.cols.find(k => c >= k.min && c <= k.max); widths[c] = d ? (d.hidden ? 0 : colPx(d.width) * PX) : colPx(8.43) * PX; }
+    const merges = new Map(), covered = new Set();
+    for (const ref of sheet.merges) {
+      const [a, b] = ref.split(':'); const [c1, r1] = X.splitAddr(a), [c2, r2] = X.splitAddr(b);
+      merges.set(r1 + ':' + c1, { c2, r2 });
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (r !== r1 || c !== c1) covered.add(r + ':' + c);
+    }
+    const breaks = [...new Set(sheet.rowBreaks)].sort((a, b) => a - b).filter(b => b < lastRow);
+    const pages = []; let start = 1; for (const b of breaks) { pages.push([start, b]); start = b + 1; } pages.push([start, lastRow]);
+    return { lastCol, lastRow, widths, merges, covered, pages };
+  }
+
+  function rowHeight(sheet, r) { const i = sheet.rowsInfo[r]; if (i && i.hidden) return 0; return (i && i.ht !== undefined ? i.ht : sheet.defaultRowHeight); }
+
+  function argb(c) { return c && c.length === 8 ? '#' + c.slice(2) : null; }
+
+  // value(sheetName, row, col) → computed value; fmt(value, code) → text
+  function renderSheet(doc, wb, sheet, X, value, fmt, pics, opts) {
+    const L = layout(sheet, X), st = wb.styles;
+    const pageW = doc.internal.pageSize.getWidth(), pageH = doc.internal.pageSize.getHeight();
+    const m = sheet.margins || { left: 0.7, right: 0.7, top: 0.75, bottom: 0.75 };
+    const scale = (sheet.setup.scale || 100) / 100;
+    const totalW = L.widths.slice(1).reduce((a, b) => a + b, 0) * scale;
+    const left0 = sheet.hCenter ? (pageW - totalW) / 2 : m.left * 72;
+    const top0 = m.top * 72;
+    const colX = [0, 0]; for (let c = 1; c <= L.lastCol; c++) colX[c + 1] = colX[c] + L.widths[c];
+    let first = !opts.noFirstPage;
+    for (const [r1, r2] of L.pages) {
+      if (!first) doc.addPage('a4', 'portrait'); first = false;
+      const rowY = {}; let y = 0;
+      for (let r = r1; r <= r2 + 1; r++) { rowY[r] = y; if (r <= r2) y += rowHeight(sheet, r); }
+      const S = v => v * scale;
+      const X0 = c => left0 + S(colX[c]), Y0 = r => top0 + S(rowY[r]);
+      // borders first
+      for (let r = r1; r <= r2; r++) {
+        const h = rowHeight(sheet, r); if (!h) continue;
+        for (let c = 1; c <= L.lastCol; c++) {
+          const cell = sheet.cells.get(X.colName(c) + r); if (!cell || L.covered.has(r + ':' + c)) continue;
+          const xf = st.xfs[cell.s] || {}, b = st.borders[xf.border] || {};
+          const mg = L.merges.get(r + ':' + c); const c2 = mg ? mg.c2 : c, r2b = mg ? Math.min(mg.r2, r2) : r;
+          const x1 = X0(c), x2 = X0(c2 + 1), ya = Y0(r), yb = Y0(r2b + 1);
+          const line = (style, xa, y1, xb, y2) => {
+            if (!style) return; doc.setDrawColor(0);
+            if (style === 'double') { doc.setLineWidth(0.4); doc.line(xa, y1 - 0.8, xb, y2 - 0.8); doc.line(xa, y1 + 0.8, xb, y2 + 0.8); return; }
+            doc.setLineWidth(style === 'medium' ? 0.9 : style === 'thick' ? 1.4 : style === 'hair' ? 0.25 : 0.5); doc.line(xa, y1, xb, y2);
+          };
+          line(b.t, x1, ya, x2, ya); line(b.b, x1, yb, x2, yb); line(b.l, x1, ya, x1, yb); line(b.r, x2, ya, x2, yb);
+          const fill = argb(st.fills[xf.fill]);
+          if (fill && fill !== '#FFFFFF') { doc.setFillColor(fill); doc.rect(x1, ya, x2 - x1, yb - ya, 'F'); }
+        }
+      }
+      // text
+      for (let r = r1; r <= r2; r++) {
+        const h = rowHeight(sheet, r); if (!h) continue;
+        for (let c = 1; c <= L.lastCol; c++) {
+          const addr = X.colName(c) + r, cell = sheet.cells.get(addr);
+          if (!cell || L.covered.has(r + ':' + c)) continue;
+          let v = cell.f !== undefined ? value(sheet.name, r, c) : cell.v;
+          if (v === null || v === undefined || v === '') continue;
+          const xf = st.xfs[cell.s] || {}, font = st.fonts[xf.font] || { sz: 11 };
+          const code = st.numFmts[xf.numFmt] || (xf.numFmt === 3 ? '#,##0' : xf.numFmt === 4 ? '#,##0.00' : xf.numFmt === 9 ? '0%' : xf.numFmt === 10 ? '0.00%' : xf.numFmt === 14 ? 'dd/mm/yyyy' : '');
+          let text = typeof v === 'number' ? fmt(v, code) : typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : String(v);
+          if (!text.trim()) continue;
+          const mg = L.merges.get(r + ':' + c); const c2 = mg ? mg.c2 : c, r2b = mg ? Math.min(mg.r2, r2) : r;
+          const x1 = X0(c), x2 = X0(c2 + 1), ya = Y0(r), yb = Y0(r2b + 1);
+          const size = (font.sz || 11) * scale;
+          doc.setFont('helvetica', font.b && font.i ? 'bolditalic' : font.b ? 'bold' : font.i ? 'italic' : 'normal');
+          doc.setFontSize(size); doc.setTextColor(argb(font.color) || '#000000');
+          const pad = 2 * scale, ind = (xf.indent || 0) * 9 * scale;
+          let h0 = xf.h || (typeof v === 'number' ? 'right' : 'left');
+          const vAl = xf.v || 'bottom';
+          const lh = size * 1.18;
+          if (xf.wrap || h0 === 'justify') {
+            const width = x2 - x1 - 2 * pad - ind;
+            const lines = doc.splitTextToSize(text, width);
+            let ty = vAl === 'top' ? ya + size * 0.95 : vAl === 'center' ? (ya + yb) / 2 - (lines.length - 1) * lh / 2 + size * 0.35 : yb - 2 * scale - (lines.length - 1) * lh;
+            lines.forEach((ln, i) => {
+              const last = i === lines.length - 1;
+              if (h0 === 'justify' && !last) doc.text(ln, x1 + pad + ind, ty, { align: 'justify', maxWidth: width });
+              else if (h0 === 'center') doc.text(ln, (x1 + x2) / 2, ty, { align: 'center' });
+              else if (h0 === 'right') doc.text(ln, x2 - pad, ty, { align: 'right' });
+              else doc.text(ln, x1 + pad + ind, ty);
+              ty += lh;
+            });
+          } else {
+            const ty = vAl === 'top' ? ya + size * 0.95 : vAl === 'center' ? (ya + yb) / 2 + size * 0.35 : yb - 2.2 * scale;
+            let tx, al;
+            if (h0 === 'center' || h0 === 'centerContinuous') { tx = (x1 + x2) / 2; al = 'center'; }
+            else if (h0 === 'right') { tx = x2 - pad - ind; al = 'right'; }
+            else { tx = x1 + pad + ind; al = 'left'; }
+            doc.text(text, tx, ty, { align: al });
+            if (font.u) { const w = doc.getTextWidth(text), ux = al === 'center' ? tx - w / 2 : al === 'right' ? tx - w : tx; doc.setLineWidth(0.4); doc.setDrawColor(0); doc.line(ux, ty + 1.2, ux + w, ty + 1.2); }
+          }
+        }
+      }
+      // pictures anchored on this page
+      for (const p of pics) {
+        const r = p.row + 1; if (r < r1 || r > r2) continue;
+        const x = X0(p.col + 1) + S(p.colOff * PX), yy = Y0(r) + S(p.rowOff * PX);
+        try { doc.addImage(p.data, p.type, x, yy, S(p.w * PX), S(p.h * PX), undefined, 'FAST'); } catch (e) { }
+      }
+    }
+    return L.pages.length;
+  }
+
+  // sheets: ordered AFS sheet names; returns jsPDF doc
+  async function build(jsPDFCtor, wb, X, sheets, value, fmt) {
+    const doc = new jsPDFCtor({ unit: 'pt', format: 'a4', orientation: 'portrait', compress: true });
+    let first = true; const index = [];
+    for (const name of sheets) {
+      const sh = wb.sheets.find(s => s.name === name); if (!sh) continue;
+      const pics = await X.drawings(wb, sh);
+      const startPage = first ? 1 : doc.getNumberOfPages() + 1;
+      const n = renderSheet(doc, wb, sh, X, value, fmt, pics, { noFirstPage: !first });
+      index.push({ sheet: name, from: startPage, pages: n });
+      first = false;
+    }
+    return { doc, index };
+  }
+
+  const api = { build, layout, renderSheet };
+  if (typeof module !== 'undefined') module.exports = api; else root.AFSPDF = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ===== AFS tab: annual financial statements (MRS, MRSFR, Trust, consolidated) =====
+   Bundle (built in): template workbook + printed PDF + figures. PRIVATE apps also recalculate in the browser when the
+   latest Statement of Earnings workbooks / Trust trial balance are dropped on Data Input. */
+(function () {
+  const HF_URL = 'https://cdn.jsdelivr.net/npm/hyperformula@2.7.1/dist/hyperformula.full.min.js';
+  const CAN_EDIT = !!window.__AFS_EDIT;            // PRIVATE apps
+  const ENT = [['MRS', 'Mines Rescue Services (Pty) Ltd', 'AFS MRS', 'mrs'], ['MRSFR', 'Mines Rescue Surface Fire Responder (Pty) Ltd', 'AFS MRSFR', 'fr'], ['TRUST', 'Mines Rescue Services Trust', 'AFS TRUST', 'mrs'], ['CONS', 'MRS + MRSFR consolidated', 'AFS CONS', 'mrs']];
+  const TB_SHEET = { MRS: 'TB MRS CY', MRSFR: 'TB MRSFR CY', TRUST: 'TB TRUST CY' };
+  const S = { state: 'idle', bundle: null, result: null, err: '', page: 1, pdfDoc: null, busy: '', inputs: null };
+  window.__AFS = S;
+  const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const R = n => n === null || n === undefined || n === '' ? '–' : (n < 0 ? '(' : '') + Math.round(Math.abs(n)).toLocaleString('en-ZA').replace(/ /g, ' ') + (n < 0 ? ')' : '');
+  const b64ToBuf = b => Uint8Array.from(atob(b), c => c.charCodeAt(0)).buffer;
+  const bufToB64 = buf => { const a = new Uint8Array(buf); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); };
+  const loadScript = src => new Promise((res, rej) => { if (document.querySelector('script[src="' + src + '"]')) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); });
+
+  // ---------- storage of dropped inputs (PRIVATE) ----------
+  const IDB = () => new Promise((res, rej) => { const r = indexedDB.open('mrs-afs', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  async function idbGet(k) { try { const d = await IDB(); return await new Promise(res => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch (e) { return undefined; } }
+  async function idbSet(k, v) { try { const d = await IDB(); await new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; }); } catch (e) { } }
+  async function loadInputs() {
+    let best = await idbGet('inputs') || null;
+    try { const C = window.__app && window.__app.col(); if (C) { const d = await C.doc('afs-inputs').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v && v.inputs && (!best || v.inputs.date > best.date)) best = v.inputs; } } catch (e) { }
+    return best;
+  }
+  async function saveInputs(inp) {
+    await idbSet('inputs', inp);
+    try { const C = window.__app && window.__app.col(); if (C) await C.doc('afs-inputs').set({ kind: 'afs', inputs: inp }); } catch (e) { }
+  }
+
+  // ---------- bundle ----------
+  async function loadBundle() {
+    if (window.__afsBundle) return window.__afsBundle();
+    const r = await fetch('afs/bundle.json', { cache: 'no-store' }); if (!r.ok) throw new Error('AFS files not found');
+    const b = await r.json();
+    const get = async p => { const r = await fetch('afs/' + p, { cache: 'no-store' }); if (!r.ok) throw new Error('AFS file missing: ' + p); return /\.json$/.test(p) ? b64ToBuf((await r.json()).b64) : r.arrayBuffer(); };
+    return { meta: b, pdf: await get(b.pdf), xlsx: await get(b.xlsx), template: CAN_EDIT && b.template ? await get(b.template) : null };
+  }
+
+  // ---------- trial balance extraction from dropped workbooks / CSV ----------
+  function tbFromRows(rows) {
+    // find header row: Account … Debit … Credit
+    for (let i = 0; i < Math.min(rows.length, 25); i++) {
+      const r = (rows[i] || []).map(x => String(x ?? '').trim().toLowerCase());
+      const ia = r.findIndex(x => /^account( n(o|umber)\.?)?$|^acc(ount)? ?(no|code)\.?$/.test(x)), ic = r.findIndex(x => /^debits?$/.test(x)), ik = r.findIndex(x => /^credits?$/.test(x));
+      if (ia >= 0 && ic >= 0 && ik >= 0) {
+        const id = r.findIndex((x, j) => j !== ia && /desc|name/.test(x));
+        const out = [];
+        for (let j = i + 1; j < rows.length; j++) {
+          const row = rows[j] || []; const a = row[ia], d = row[ic], c = row[ik];
+          if ((a === undefined || a === null || String(a).trim() === '') && (d === undefined || d === null || d === '') && (c === undefined || c === null || c === '')) { if (out.length && rows.slice(j, j + 3).every(x => !x || !x.length || x.every(v => v === null || v === undefined || v === ''))) break; continue; }
+          const num = x => typeof x === 'number' ? x : x === null || x === undefined || x === '' ? null : (isNaN(+String(x).replace(/[,\s]/g, '')) ? x : +String(x).replace(/[,\s]/g, ''));
+          out.push([a === undefined ? null : (typeof a === 'number' ? String(a) : a), id >= 0 ? (row[id] ?? null) : null, num(d), num(c)]);
+        }
+        return out.length ? out : null;
+      }
+    }
+    return null;
+  }
+  function entityOf(s) { s = s.toUpperCase(); return /TRUST/.test(s) ? 'TRUST' : /SFR|FIRE|MRSFR/.test(s) ? 'MRSFR' : /MRS|RESCUE/.test(s) ? 'MRS' : null; }
+  function sheetRows(sh, X) { const rows = []; for (const [a, c] of sh.cells) { const [col, row] = X.splitAddr(a); const v = c.v; if (v === undefined) continue; (rows[row - 1] = rows[row - 1] || [])[col - 1] = v; } for (let i = 0; i < rows.length; i++) if (!rows[i]) rows[i] = []; return rows; }
+  function csvRows(t) { return t.split(/\r?\n/).map(l => { const o = []; let cur = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',' || ch === ';' || ch === '\t') { o.push(cur); cur = ''; } else cur += ch; } o.push(cur); return o.map(v => v.trim() === '' ? null : (isNaN(+v.replace(/[,\s]/g, '')) || /^[0-9A-Z]{2,}-/i.test(v) ? v : (/^\d{4}$/.test(v) ? v : +v.replace(/[,\s]/g, '')))); }); }
+
+  const XLS_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+  const ACCT = /^[0-9A-Z]{4}(-[0-9A-Z]{3,5})?$/i;
+  // SAGE / Crystal Reports trial balance without a header row: account in col A, description, then debits and credits
+  function headerlessTb(rows) {
+    const acct = row => { let a = row && row[0]; if (typeof a === 'number') a = String(Math.round(a)); return typeof a === 'string' && ACCT.test(a.trim()) ? a.trim() : null; };
+    const isNum = v => typeof v === 'number' || (typeof v === 'string' && /^-?[\d,]+(\.\d+)?$/.test(v.trim()));
+    const toNum = v => typeof v === 'number' ? v : isNum(v) ? +String(v).replace(/,/g, '') : 0;
+    const lines = rows.filter(acct); if (lines.length < 5) return null;
+    const width = Math.max(...lines.map(r => r.length)), share = [];
+    for (let c = 1; c < width; c++) share[c] = lines.filter(r => isNum(r[c])).length / lines.length;
+    const cols = share.map((v, c) => [c, v]).filter(x => x[1] >= 0.8).map(x => x[0]).sort((a, b) => a - b);
+    if (cols.length < 2) return null;
+    const [cd, cc] = cols.slice(0, 2);
+    return lines.map(r => [acct(r), (r.slice(1, cd).find(v => typeof v === 'string' && v.trim()) || '').trim() || null, toNum(r[cd]), toNum(r[cc])]);
+  }
+  async function workbookSheets(f) {
+    const buf = await f.arrayBuffer();
+    if (/\.xls$/i.test(f.name)) {
+      if (!window.XLSX) await loadScript(XLS_URL);
+      const wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+      return { buf, sheets: wb.SheetNames.map(n => ({ name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) })) };
+    }
+    const wb = await XLSXIO.read(buf, JSZip);
+    return { buf, sheets: wb.sheets.map(sh => ({ name: sh.name, rows: sheetRows(sh, XLSXIO) })) };
+  }
+  // returns {kind:'template', buf} | {kind:'tb', tbs:{ENT:rows}} | {kind:'skip', msg} | null
+  async function inspectFile(f) {
+    if (/\.csv$/i.test(f.name)) { const rows = csvRows(await f.text()); const t = tbFromRows(rows) || headerlessTb(rows); const e = entityOf(f.name); return t && e ? { kind: 'tb', tbs: { [e]: t } } : null; }
+    if (!/\.(xlsx|xlsm|xls)$/i.test(f.name)) return null;
+    let W; try { W = await workbookSheets(f); } catch (e) { return null; }
+    const names = W.sheets.map(s => s.name.trim());
+    if (names.includes('TB MRS CY') && names.some(n => /^AFS /.test(n))) return { kind: 'template', buf: W.buf };
+    const tbs = {};
+    for (const sh of W.sheets) {                              // Statement of Earnings: the current TB sheet only
+      const m = /^TB\s*(MRS|SFR|MRSFR|TRUST)$/i.exec(sh.name.trim()); if (!m) continue;
+      const rows = tbFromRows(sh.rows) || headerlessTb(sh.rows); if (!rows) continue;
+      tbs[{ MRS: 'MRS', SFR: 'MRSFR', MRSFR: 'MRSFR', TRUST: 'TRUST' }[m[1].toUpperCase()]] = rows;
+    }
+    if (!Object.keys(tbs).length && /trust/i.test(f.name)) {   // Trust trial balance export
+      let best = null; for (const sh of W.sheets) { const r = tbFromRows(sh.rows) || headerlessTb(sh.rows); if (r && (!best || r.length > best.length)) best = r; }
+      if (best) tbs.TRUST = best;
+    }
+    if (Object.keys(tbs).length) return { kind: 'tb', tbs };
+    if (/statement.of.earnings/i.test(f.name)) return { kind: 'skip', msg: `${f.name}: no TB MRS / TB SFR sheet, so not used for the AFS${names.some(n => /consol/i.test(n)) ? ' (the AFS does its own MRS + MRSFR consolidation from the stand-alone files)' : ''}` };
+    return null;
+  }
+
+  // ---------- recalculation ----------
+  async function recalc(templateBuf, inputs) {
+    if (!window.HyperFormula) await loadScript(HF_URL);
+    const X = XLSXIO, E = AFSEngine;
+    const wb = await X.read(templateBuf.slice(0), JSZip);
+    const replace = {};
+    for (const [e, rows] of Object.entries((inputs && inputs.tb) || {})) {
+      const sh = wb.sheets.find(s => s.name === TB_SHEET[e]); if (!sh) continue;
+      const arr = E.toArrays(sh, X);
+      const maxRow = Math.max(arr.length, rows.length + 1);
+      for (let r = 1; r < maxRow; r++) { arr[r] = arr[r] || []; for (let c = 0; c < 4; c++) arr[r][c] = r - 1 < rows.length ? (rows[r - 1][c] === undefined ? null : (c === 0 && rows[r - 1][c] !== null ? E.inputFor({ v: String(rows[r - 1][c]) }) : rows[r - 1][c])) : null; }
+      replace[sh.name] = arr;
+    }
+    const hf = E.build(window.HyperFormula, wb, X, replace);
+    return { wb, hf, replace };
+  }
+  function cellVal(hf, sheet, r, c) { const id = hf.getSheetId(sheet); if (id === undefined) return null; const v = hf.getCellValue({ sheet: id, row: r - 1, col: c - 1 }); return v && typeof v === 'object' ? null : v; }
+
+  function figuresAndChecks(wb, val) {
+    const X = XLSXIO, fig = {};
+    const pick = (sheet, re) => {
+      const sh = wb.sheets.find(s => s.name === sheet); if (!sh) return null;
+      const rows = [...new Set([...sh.cells.keys()].filter(a => /^A\d+$/.test(a)).map(a => +a.slice(1)))].sort((a, b) => a - b);
+      for (const r of rows) { const c = sh.cells.get('A' + r); const t = c.f !== undefined ? val(sheet, r, 1) : c.v; if (typeof t === 'string' && re.test(t.trim())) { const nums = []; for (let k = 2; k <= 8; k++) { const cc = sh.cells.get(X.colName(k) + r); if (!cc) continue; const v = cc.f !== undefined ? val(sheet, r, k) : cc.v; if (typeof v === 'number') nums.push(v); } if (nums.length >= 2) return { label: t.trim(), cy: nums[nums.length - 2], py: nums[nums.length - 1] }; } }
+      return null;
+    };
+    for (const [k, , sheet] of ENT) fig[k] = {
+      ta: pick(sheet, /^Total Assets$/i), tl: pick(sheet, /^Total Liabilities$/i),
+      rev: pick(sheet, /^(Revenue|Sales\b.*)$/i),
+      pbt: pick(sheet, /^(Profit|Loss|\(Loss\)|Surplus|Deficit|\(Deficit\)).*before tax(ation)?$/i),
+      net: pick(sheet, /^(Total comprehensive (income|loss|\(loss\)).*for the year|(Profit|Loss|Surplus|Deficit|\(Deficit\)) for the year)$/i)
+    };
+    const chk = wb.sheets.find(s => s.name === 'Checks'); const checks = [];
+    if (chk) for (let r = 4; r <= 60; r++) { const st = chk.cells.get('E' + r); if (!st) continue; const s = st.f !== undefined ? val('Checks', r, 5) : st.v; if (s !== 'OK' && s !== 'CHECK') continue; const ent = (chk.cells.get('A' + r) || {}).v, what = (chk.cells.get('B' + r) || {}).v; const cy = val('Checks', r, 3), py = val('Checks', r, 4); checks.push({ ent, what, ok: s === 'OK', cy, py }); }
+    const ctl = wb.sheets.find(s => s.name === 'Control'); const year = ctl ? val('Control', 4, 3) || (ctl.cells.get('C4') || {}).v : '';
+    return { fig, checks, year };
+  }
+
+  // page titles for the viewer index
+  function pageIndex(wb, val, pdfIndex) {
+    const X = XLSXIO, out = [];
+    const re = /^(General Information|Contents|Index|Directors' Responsibilities and Approval|Trustees' Responsibilities and Approval|Directors' Report|Trustees' Report|Independent Auditor's Report|(Consolidated )?Statement of Financial Position|(Consolidated )?Statement of (Profit or Loss|Comprehensive Income)|(Consolidated )?Statement of Changes in Equity|(Consolidated )?Statement of Cash Flows|Accounting Policies|Notes to the|(Consolidated )?Detailed Income Statement|Tax Computation)/i;
+    for (const it of pdfIndex) {
+      const sh = wb.sheets.find(s => s.name === it.sheet); const L = AFSPDF.layout(sh, X); const ent = ENT.find(e => e[2] === it.sheet);
+      L.pages.forEach(([r1, r2], i) => {
+        let title = i === 0 ? 'Cover' : '';
+        for (let r = r1; r <= Math.min(r2, r1 + 14) && !title; r++) for (let c = 1; c <= 2 && !title; c++) { const cc = sh.cells.get(X.colName(c) + r); if (!cc) continue; const t = cc.f !== undefined ? val(sh.name, r, c) : cc.v; if (typeof t === 'string' && re.test(t.trim())) title = t.trim().replace(/ as at .*| for the year.*/i, '').replace(/^Notes to the .*/i, 'Notes'); }
+        out.push({ page: it.from + i, ent: ent ? ent[0] : '', title });
+      });
+    }
+    let last = {}; for (const p of out) { if (!p.title) p.title = last[p.ent] || ''; last[p.ent] = p.title; }
+    return out;
+  }
+
+  async function makeOutputs(calc, inputs) {
+    const { wb, hf, replace } = calc, X = XLSXIO, E = AFSEngine;
+    const val = (s, r, c) => cellVal(hf, s, r, c);
+    // PDF
+    const { jsPDF } = window.jspdf;
+    const sheetsForValue = (s, r, c) => { const v = val(s, r, c); return v === null ? '' : v; };
+    const { doc, index } = await AFSPDF.build(jsPDF, wb, X, ENT.map(e => e[2]), sheetsForValue, E.formatValue);
+    const pdf = doc.output('arraybuffer');
+    // Excel: new trial balances + every formula's cached result
+    const edits = {};
+    for (const sh of wb.sheets) {
+      const res = {}; const id = hf.getSheetId(sh.name);
+      for (const [a, c] of sh.cells) if (c.f !== undefined) { const [cc, rr] = X.splitAddr(a); const v = hf.getCellValue({ sheet: id, row: rr - 1, col: cc - 1 }); res[a] = v && typeof v === 'object' ? null : v; }
+      edits[sh.name] = { results: res };
+      if (replace[sh.name]) edits[sh.name].tbRows = replace[sh.name];
+    }
+    const meta = Object.assign(figuresAndChecks(wb, val), { pages: index, index: pageIndex(wb, val, index), sources: (inputs && inputs.files) || [], date: (inputs && inputs.date) || null });
+    return { pdf, meta, wb, edits };
+  }
+  async function excelFrom(result) {
+    const X = XLSXIO, wb = result.wb, edits = {};
+    for (const [name, e] of Object.entries(result.edits)) {
+      edits[name] = { results: e.results };
+      if (e.tbRows) { const sv = {}; for (let r = 1; r < e.tbRows.length; r++) for (let c = 0; c < 4; c++) { let v = (e.tbRows[r] || [])[c]; if (typeof v === 'string' && v[0] === "'") v = v.slice(1); sv[X.colName(c + 1) + (r + 1)] = v === undefined ? null : v; } edits[name].setValues = sv; }
+    }
+    return X.write(wb, edits, JSZip, 'arraybuffer');
+  }
+
+  // ---------- load / update ----------
+  async function ensure() {
+    if (S.state === 'loading' || S.state === 'ready') return;
+    S.state = 'loading'; refresh();
+    try {
+      S.bundle = await loadBundle();
+      if (CAN_EDIT) {
+        S.inputs = await loadInputs();
+        const tpl = await idbGet('template');
+        if (tpl && (!S.bundle.meta.built || tpl.date > S.bundle.meta.built)) S.bundle.template = tpl.buf;
+        if (S.inputs && (!S.bundle.meta.built || S.inputs.date > S.bundle.meta.built || (tpl && tpl.date > S.bundle.meta.built))) await rebuild('Updating the AFS from the latest trial balances…');
+      }
+      S.state = 'ready';
+    } catch (e) { S.state = 'error'; S.err = e.message || String(e); }
+    refresh();
+  }
+  async function rebuild(msg) {
+    if (!S.bundle || !S.bundle.template) throw new Error('The AFS workbook is not available in this app.');
+    S.busy = msg || 'Recalculating the AFS…'; refresh();
+    await new Promise(r => setTimeout(r, 30));
+    const calc = await recalc(S.bundle.template, S.inputs);
+    const out = await makeOutputs(calc, S.inputs);
+    S.result = out; S.bundle.pdf = out.pdf; S.bundle.xlsx = null; S.bundle.meta = Object.assign({}, S.bundle.meta, out.meta, { live: true });
+    S.pdfDoc = null; S.busy = '';
+  }
+  // called from Data Input; returns messages, and the files it did not take
+  async function takeFiles(files) {
+    if (!CAN_EDIT) return { msgs: [], rest: files };
+    const rest = [], msgs = []; let changed = false; const inp = Object.assign({ tb: {}, files: [] }, S.inputs || await loadInputs() || {});
+    inp.tb = Object.assign({}, inp.tb); inp.files = [...(inp.files || [])];
+    for (const f of files) {
+      if (!/\.(xlsx|xlsm|xls|csv)$/i.test(f.name)) { rest.push(f); continue; }
+      let r = null; try { r = await inspectFile(f); } catch (e) { r = null; }
+      if (!r) { rest.push(f); continue; }
+      if (r.kind === 'skip') { msgs.push(r.msg); continue; }
+      if (r.kind === 'template') { await idbSet('template', { buf: r.buf, name: f.name, date: new Date().toISOString() }); msgs.push(`AFS workbook: ${f.name} (now used for the AFS)`); changed = true; if (S.bundle) S.bundle.template = r.buf; continue; }
+      for (const [e, rows] of Object.entries(r.tbs)) { inp.tb[e] = rows; inp.files = inp.files.filter(x => x.ent !== e).concat([{ ent: e, name: f.name, rows: rows.length }]); msgs.push(`AFS: ${e === 'MRSFR' ? 'MRSFR' : e === 'TRUST' ? 'Trust' : 'MRS'} trial balance from ${f.name} (${rows.length} lines)`); }
+      changed = true;
+    }
+    if (changed) {
+      inp.date = new Date().toISOString(); S.inputs = inp; await saveInputs(inp);
+      try { if (!S.bundle) S.bundle = await loadBundle(); const tpl = await idbGet('template'); if (tpl) S.bundle.template = tpl.buf; await rebuild(); S.state = 'ready'; }
+      catch (e) { S.state = 'error'; S.err = e.message || String(e); }
+      refresh();
+    }
+    return { msgs, rest, changed };
+  }
+  window.__afsTakeFiles = takeFiles;
+  window.__AFS_API = { inspectFile, recalc, makeOutputs, excelFrom, figuresAndChecks, tbFromRows };
+  if (typeof document === 'undefined') return;
+
+  // ---------- downloads ----------
+  async function save(name, buf, type) {
+    try { const dl = window.__app && window.__app.downloads(); if (dl) { await dl.save({ filename: name, data: buf }); return; } } catch (e) { }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  async function dlExcel() {
+    try {
+      S.busy = 'Preparing the Excel file…'; refresh();
+      let buf = S.bundle.xlsx;
+      if (!buf && S.result) buf = await excelFrom(S.result);
+      S.bundle.xlsx = buf; S.busy = ''; refresh();
+      await save(`MRS_Group_AFS_F${S.bundle.meta.year || ''}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    } catch (e) { S.busy = ''; S.err = 'Excel: ' + (e.message || e); refresh(); }
+  }
+  async function dlPdf() { await save(`MRS_Group_AFS_F${S.bundle.meta.year || ''}.pdf`, S.bundle.pdf.slice(0), 'application/pdf'); }
+
+  // ---------- viewer ----------
+  async function drawPage() {
+    const cv = document.getElementById('afscv'); if (!cv || !window.pdfjsLib) return;
+    try {
+      if (!S.pdfDoc) S.pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(S.bundle.pdf.slice(0)), verbosity: 0 }).promise;
+      const n = S.pdfDoc.numPages; S.page = Math.min(Math.max(1, S.page), n);
+      const pg = await S.pdfDoc.getPage(S.page); const wrap = cv.parentElement; const w = Math.min(wrap.clientWidth || 800, 900);
+      const vp0 = pg.getViewport({ scale: 1 }); const sc = w / vp0.width * (window.devicePixelRatio || 1); const vp = pg.getViewport({ scale: sc });
+      cv.width = vp.width; cv.height = vp.height; cv.style.width = (vp.width / (window.devicePixelRatio || 1)) + 'px';
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      const lab = document.getElementById('afspg'); if (lab) lab.textContent = `Page ${S.page} of ${n}`;
+      const it = (S.bundle.meta.index || []).find(p => p.page === S.page); const t = document.getElementById('afspt'); if (t) t.textContent = it ? `${(ENT.find(e => e[0] === it.ent) || [, ''])[1]} · ${it.title}` : '';
+      document.querySelectorAll('[data-afsgo]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.afsgo === S.page)));
+    } catch (e) { }
+  }
+
+  // ---------- view ----------
+  function view() {
+    if (S.state === 'idle') { setTimeout(ensure, 0); }
+    const head = `<div class="ihead"><div class="ttl"><img class="hbadge" src="mrs-badge.png" alt="Mines Rescue Services badge"><div><h2>Annual Financial Statements</h2><p class="note" style="margin:0">MRS (Pty) Ltd · MRSFR (Pty) Ltd · MRS Trust · consolidated MRS + MRSFR</p></div></div></div>`;
+    if (S.state === 'loading' || (S.busy && !S.bundle)) return head + `<p class="muted">${h(S.busy || 'Loading the AFS…')}</p>`;
+    if (S.state === 'error' && !S.bundle) return head + `<p class="neg">${h(S.err)}</p>`;
+    if (!S.bundle) return head + '<p class="muted">Loading the AFS…</p>';
+    const m = S.bundle.meta, F = m.fig || {};
+    const yr = +m.year || 0;
+    const rowsFig = ENT.map(([k, name]) => { const f = F[k] || {}; const eq = f.ta && f.tl ? { cy: f.ta.cy - f.tl.cy, py: f.ta.py - f.tl.py } : null; const cell = x => `<td class="num">${R(x && x.cy)}</td><td class="num muted">${R(x && x.py)}</td>`; return `<tr><td>${h(name)}</td>${cell(f.ta)}${cell(f.tl)}${cell(eq)}${cell(f.pbt)}${cell(f.net)}</tr>`; }).join('');
+    const bad = (m.checks || []).filter(c => !c.ok);
+    const checks = (m.checks || []).length ? `<details class="inotes" ${bad.length ? 'open' : ''}><summary>Checks: ${(m.checks.length - bad.length)} OK${bad.length ? `, <span class="neg">${bad.length} to look at</span>` : ''}</summary>${bad.length ? `<div class="tscroll"><table class="rt"><thead><tr><th>Entity</th><th>Check</th><th class="num">F${yr}</th><th class="num">F${yr - 1}</th></tr></thead><tbody>${bad.map(c => `<tr><td>${h(c.ent)}</td><td>${h(c.what)}</td><td class="num">${R(c.cy)}</td><td class="num">${R(c.py)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">All checks show OK.</p>'}</details>` : '';
+    const idx = m.index || []; const groups = ENT.map(([k, name]) => { const items = []; const seen = new Set(); for (const p of idx) if (p.ent === k && p.title && !seen.has(p.title)) { seen.add(p.title); items.push(p); } return items.length ? `<div class="afsgrp"><b>${h(k === 'CONS' ? 'Consolidated' : k === 'TRUST' ? 'Trust' : k)}</b>${items.map(p => `<button class="chip2" data-afsgo="${p.page}" aria-pressed="false">${h(p.title.replace(/^(Consolidated )?Statement of /, '').replace(/Directors'|Trustees'/, '').trim())}</button>`).join('')}</div>` : ''; }).join('');
+    const src = (m.sources || []).length ? `Updated ${m.date ? new Date(m.date).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) : ''} from ${m.sources.map(s => h(s.name)).join(', ')}.` : (m.basis ? h(m.basis) : '');
+    const drop = CAN_EDIT ? `<p class="note">To update: drop the latest <b>Statement of Earnings</b> workbook(s) (with the TB MRS / TB SFR sheets) and the <b>Trust trial balance</b> on <b>Data Input</b>. The AFS, this PDF and the Excel file recalculate here.${m.live ? ' <b>This app\'s figures are from your latest files</b>; ask Claude to update the TEAM app.' : ''}</p>` : '';
+    return head + `
+      ${S.busy ? `<p class="note"><b>${h(S.busy)}</b></p>` : ''}${S.err && S.state === 'error' ? `<p class="neg">${h(S.err)}</p>` : ''}
+      <div class="fctl"><button class="btn" id="afsxl" type="button">Download Excel</button><button class="btn" id="afspdf" type="button">Download PDF</button><span class="note" style="margin:0">${src}</span></div>
+      <h3 class="rh">Key figures (Rand) <span class="note" style="font-weight:400">F${yr} and, in grey, F${yr - 1}</span></h3>
+      <div class="tscroll"><table class="rt afsfig"><thead><tr><th>Entity</th><th class="num" colspan="2">Total assets</th><th class="num" colspan="2">Total liabilities</th><th class="num" colspan="2">Equity</th><th class="num" colspan="2">Before tax</th><th class="num" colspan="2">For the year</th></tr></thead><tbody>${rowsFig}</tbody></table></div>
+      ${checks}${drop}
+      <h3 class="rh">The AFS</h3>
+      <div class="afsidx">${groups}</div>
+      <div class="afsbar"><button class="chip2" id="afsprev" type="button">‹ Previous</button><span id="afspg" class="note" style="margin:0"></span><button class="chip2" id="afsnext" type="button">Next ›</button><span id="afspt" class="note" style="margin:0"></span></div>
+      <div class="afsview"><canvas id="afscv" aria-label="AFS page"></canvas></div>`;
+  }
+  const curTab = () => window.__app ? window.__app.getTab() : '';
+  function refresh() { if (curTab() === 'afs') { const v = document.getElementById('view'); if (v) { v.innerHTML = view(); bind(); } } }
+  function bind() {
+    const q = id => document.getElementById(id);
+    if (q('afsxl')) q('afsxl').onclick = dlExcel; if (q('afspdf')) q('afspdf').onclick = dlPdf;
+    if (q('afsprev')) q('afsprev').onclick = () => { S.page--; drawPage(); };
+    if (q('afsnext')) q('afsnext').onclick = () => { S.page++; drawPage(); };
+    document.querySelectorAll('[data-afsgo]').forEach(b => b.onclick = () => { S.page = +b.dataset.afsgo; drawPage(); q('afscv').parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    if (q('afscv')) drawPage();
+  }
+
+  // ---------- hook into the app ----------
+  const st = document.createElement('style');
+  st.textContent = `.afsidx{display:grid;gap:8px;margin:0 0 10px}.afsgrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.afsgrp b{min-width:110px;font-size:13.5px}.afsgrp .chip2{min-height:32px;font-size:13px;padding:0 10px}
+  .afsbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}.afsview{background:light-dark(#e9edf1,#0b1622);border:1px solid var(--rule);border-radius:10px;padding:12px;display:flex;justify-content:center;overflow:auto}
+  .afsview{scroll-margin-top:230px}.afsview canvas{background:#fff;box-shadow:0 2px 10px #0003;max-width:100%;height:auto}table.afsfig td:first-child{white-space:normal;min-width:180px}table.afsfig td.muted{color:var(--mute)}`;
+  document.head.appendChild(st);
+  const tb = document.getElementById('tabs');
+  if (tb && !tb.querySelector('[data-t="afs"]')) {
+    const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.dataset.t = 'afs'; b.textContent = 'AFS';
+    const after = tb.querySelector('[data-t="bsg"]'); if (after && after.nextSibling) tb.insertBefore(b, after.nextSibling); else tb.appendChild(b);
+  }
+  window.__afsAfterRender = t => { if (t === 'afs') { const v = document.getElementById('view'); if (v) { v.innerHTML = view(); bind(); } } };
+  if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
+    const all = [...files];
+    const cand = all.filter(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name) && !/^~\$|^\./.test(f.name));
+    if (!cand.length) return origAdd(files, folder);
+    const toast = (t, ms) => { try { window.__app.toast(t, ms); } catch (e) { } };
+    toast('Checking for AFS files…', 0);
+    const r = await takeFiles(cand);
+    const others = all.filter(f => !cand.includes(f) || r.rest.includes(f));
+    if (r.msgs.length) toast(r.msgs.join(' · ') + (S.state === 'error' ? ' — ' + S.err : ' — AFS updated.'), 9000);
+    if (others.length) return origAdd(others, folder);
+    if (r.changed && window.__app) { window.__app.setTab('afs'); window.__app.render(); }
+  };
+})();
+
+</script></body></html>
