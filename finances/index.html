@@ -7,6 +7,7 @@
 #lgate h2{margin:0;font-size:22px}#lgate p{margin:0;font-size:13.5px;color:#59636e}
 #lgate label{display:grid;gap:4px;font-size:14px;font-weight:600}
 #lgate input[type=password]{font:inherit;font-size:16px;min-height:44px;border:1px solid #d1d9e0;border-radius:8px;padding:0 12px;letter-spacing:.08em;background:#f6f8fa}
+#lgate select{font:inherit;font-size:16px;min-height:44px;border:1px solid #d1d9e0;border-radius:8px;padding:0 10px;background:#f6f8fa;color:#1f2328}
 #lgate label.k{display:flex;gap:8px;align-items:center;font-weight:400}
 #lgate button{font:inherit;font-weight:700;font-size:16px;min-height:44px;border:0;border-radius:8px;background:#8fd3ff;color:#0a2540;cursor:pointer}
 #lgate .err{color:#cf222e;font-size:13.5px;min-height:1em}
@@ -27,8 +28,8 @@ body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
     KEYS || realFetch('keys.json', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(k){ return KEYS = k; }),
     ENC || realFetch('data.enc.json', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(e){ return ENC = e; })
   ]); }
-  async function unwrap(code){
-    var u = KEYS.users[0], norm = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  async function unwrap(name, code){
+    var u = KEYS.users.find(function(x){ return x.n === name; }); if (!u) throw new Error('name'); var norm = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
     var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm), 'PBKDF2', false, ['deriveKey']);
     var kek = await crypto.subtle.deriveKey({name:'PBKDF2', salt:b64(u.s), iterations:KEYS.iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
     return crypto.subtle.decrypt({name:'AES-GCM', iv:b64(u.i), additionalData:new TextEncoder().encode('mrs-key')}, kek, b64(u.w));
@@ -43,20 +44,22 @@ body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
   document.addEventListener('DOMContentLoaded', function(){
     var g = document.createElement('div'); g.id = 'lgate';
     g.innerHTML = '<form autocomplete="off"><img src="mrs-badge.png" alt="Mines Rescue Services badge"><h2>MRS Finances</h2><p>Enter your access code to open the figures.</p>'
+      + '<label>Your name<select id="lname" required><option value="">Choose…</option></select></label>'
       + '<label>Access code<input type="password" id="lcode" placeholder="XXXX-XXXX" autocomplete="current-password"></label>'
       + '<label class="k"><input type="checkbox" id="lrem"> Stay unlocked on this device</label>'
       + '<button type="submit" id="lbtn">Open</button><div class="err" id="lerr" role="alert"></div></form>';
     document.body.appendChild(g); document.body.classList.add('lgated');
     var saved = null; try { saved = localStorage.getItem('mrs-cfo-key'); } catch (e) {}
     if (saved) open(b64(saved)).catch(function(){ try { localStorage.removeItem('mrs-cfo-key'); } catch (e) {} });
-    loadFiles().catch(function(){ document.getElementById('lerr').textContent = 'Could not load the app. Check your connection and try again.'; });
+    loadFiles().then(function(){ var sel = document.getElementById('lname'); KEYS.users.forEach(function(u){ var o = document.createElement('option'); o.textContent = u.n; sel.appendChild(o); }); try { var ln = localStorage.getItem('mrs-cfo-name'); if (ln) sel.value = ln; } catch (e) {} }).catch(function(){ document.getElementById('lerr').textContent = 'Could not load the app. Check your connection and try again.'; });
     g.querySelector('form').addEventListener('submit', async function(e){
       e.preventDefault(); var btn = document.getElementById('lbtn'), err = document.getElementById('lerr'), c = document.getElementById('lcode');
       err.textContent = ''; btn.disabled = true; btn.textContent = 'Checking…';
-      try { await loadFiles(); var raw = await unwrap(c.value);
+      var nm = document.getElementById('lname').value; if (!nm) { err.textContent = 'Choose your name.'; btn.disabled = false; btn.textContent = 'Open'; return; }
+      try { await loadFiles(); var raw = await unwrap(nm, c.value); try { localStorage.setItem('mrs-cfo-name', nm); } catch (x) {}
         if (document.getElementById('lrem').checked) { try { localStorage.setItem('mrs-cfo-key', ub64(raw)); } catch (x) {} }
         c.value = ''; await open(raw);
-      } catch (x) { err.textContent = 'That access code does not match.'; }
+      } catch (x) { err.textContent = 'That name and access code do not match.'; }
       finally { btn.disabled = false; btn.textContent = 'Open'; }
     });
   });
