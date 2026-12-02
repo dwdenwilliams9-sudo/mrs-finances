@@ -3886,7 +3886,7 @@ window.__afsBundle = async function () {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-afs') }, window.__mrsDataKey, b64(enc.ct));
   const d = JSON.parse(new TextDecoder().decode(pt));
   const buf = s => s ? b64(s).buffer : null;
-  return { meta: d.meta, pdf: buf(d.pdf), xlsx: buf(d.xlsx), template: window.__AFS_EDIT ? buf(d.template) : null };
+  return { meta: d.meta, pdf: buf(d.pdf), xlsx: buf(d.xlsx), template: window.__AFS_EDIT ? buf(d.template) : null, teamKey: d.teamKey || null };
 };
 </script><script>// Minimal .xlsx reader/writer for the AFS workbook (formulas, values, styles, print setup).
 // Works in the browser (window.JSZip) and in Node (require('jszip')).
@@ -4536,6 +4536,52 @@ window.__afsBundle = async function () {
   window.__AFS_API = { inspectFile, recalc, makeOutputs, excelFrom, figuresAndChecks, tbFromRows };
   if (typeof document === 'undefined') return;
 
+  // ---------- publish to GitHub (GitHub PRIVATE app only) ----------
+  const GH = () => window.__AFS_PUBLISH;
+  const tokenGet = () => { try { return localStorage.getItem('mrs-gh-token') || ''; } catch (e) { return ''; } };
+  const tokenSet = t => { try { t ? localStorage.setItem('mrs-gh-token', t) : localStorage.removeItem('mrs-gh-token'); } catch (e) { } };
+  async function encJson(key, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('mrs-afs') }, key, new TextEncoder().encode(JSON.stringify(obj)));
+    return JSON.stringify({ iv: bufToB64(iv), ct: bufToB64(ct) });
+  }
+  async function gh(token, method, path, body) {
+    const r = await fetch('https://api.github.com/repos/' + GH().repo + path, { method, headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) { let m = ''; try { m = (await r.json()).message; } catch (e) { } throw new Error(r.status === 401 ? 'GitHub did not accept the access key (it may have expired). Enter a new one.' : r.status === 403 || r.status === 404 ? 'This access key may not change the mrs-finances repository (' + (m || r.status) + ').' : 'GitHub: ' + (m || r.status)); }
+    return r.json();
+  }
+  async function publishTeam(newToken) {
+    const P = GH(); if (!P) return;
+    const token = newToken || tokenGet();
+    if (!token) { S.askToken = true; refresh(); return; }
+    if (!S.bundle || !S.bundle.teamKey || !window.__mrsDataKey) { S.pubMsg = 'Open the app with your access code first.'; refresh(); return; }
+    try {
+      S.busy = 'Publishing to the TEAM app… (1/3 preparing files)'; S.pubMsg = ''; refresh();
+      let xlsx = S.bundle.xlsx; if (!xlsx && S.result) xlsx = await excelFrom(S.result); S.bundle.xlsx = xlsx;
+      if (!xlsx || !S.bundle.pdf) throw new Error('Nothing to publish yet.');
+      const who = (() => { try { return JSON.parse(localStorage.getItem('mrs-cfo-name') || 'null'); } catch (e) { return null; } })();
+      const meta = Object.assign({}, S.bundle.meta, { built: new Date().toISOString(), live: false, published: new Date().toISOString() });
+      const teamKey = await crypto.subtle.importKey('raw', b64ToBuf(S.bundle.teamKey), 'AES-GCM', false, ['encrypt']);
+      const pdf64 = bufToB64(S.bundle.pdf), x64 = bufToB64(xlsx);
+      const teamFile = await encJson(teamKey, { meta, pdf: pdf64, xlsx: x64, template: null });
+      const privFile = await encJson(window.__mrsDataKey, { meta, pdf: pdf64, xlsx: x64, template: S.bundle.template ? bufToB64(S.bundle.template) : null, teamKey: S.bundle.teamKey });
+      S.busy = 'Publishing to the TEAM app… (2/3 uploading)'; refresh();
+      const ref = await gh(token, 'GET', '/git/ref/heads/main');
+      const head = await gh(token, 'GET', '/git/commits/' + ref.object.sha);
+      const b1 = await gh(token, 'POST', '/git/blobs', { content: btoa(unescape(encodeURIComponent(teamFile))), encoding: 'base64' });
+      const b2 = await gh(token, 'POST', '/git/blobs', { content: btoa(unescape(encodeURIComponent(privFile))), encoding: 'base64' });
+      S.busy = 'Publishing to the TEAM app… (3/3 saving)'; refresh();
+      const tree = await gh(token, 'POST', '/git/trees', { base_tree: head.tree.sha, tree: [{ path: P.staffPath, mode: '100644', type: 'blob', sha: b1.sha }, { path: P.privatePath, mode: '100644', type: 'blob', sha: b2.sha }] });
+      const src = (meta.sources || []).map(x => x.name).join(', ');
+      const commit = await gh(token, 'POST', '/git/commits', { message: 'AFS update published from the PRIVATE app' + (src ? '\n\nFrom: ' + src : ''), tree: tree.sha, parents: [ref.object.sha] });
+      await gh(token, 'PATCH', '/git/refs/heads/main', { sha: commit.sha });
+      if (newToken && S.saveToken) tokenSet(newToken);
+      S.bundle.meta = meta; S.askToken = false; S.busy = '';
+      S.pubMsg = 'Published. The TEAM app shows this AFS within about a minute (staff may need to reload).';
+    } catch (e) { S.busy = ''; S.pubMsg = e.message || String(e); if (/access key/.test(S.pubMsg)) { tokenSet(''); S.askToken = true; } }
+    refresh();
+  }
+
   // ---------- downloads ----------
   async function save(name, buf, type) {
     try { const dl = window.__app && window.__app.downloads(); if (dl) { await dl.save({ filename: name, data: buf }); return; } } catch (e) { }
@@ -4588,7 +4634,9 @@ window.__afsBundle = async function () {
       <div class="fctl"><button class="btn" id="afsxl" type="button">Download Excel</button><button class="btn" id="afspdf" type="button">Download PDF</button><span class="note" style="margin:0">${src}</span></div>
       <h3 class="rh">Key figures (Rand) <span class="note" style="font-weight:400">F${yr} and, in grey, F${yr - 1}</span></h3>
       <div class="tscroll"><table class="rt afsfig"><thead><tr><th>Entity</th><th class="num" colspan="2">Total assets</th><th class="num" colspan="2">Total liabilities</th><th class="num" colspan="2">Equity</th><th class="num" colspan="2">Before tax</th><th class="num" colspan="2">For the year</th></tr></thead><tbody>${rowsFig}</tbody></table></div>
-      ${checks}${drop}
+      ${checks}${drop}${GH() && CAN_EDIT ? `<div class="afspub"><div class="fctl" style="margin:0"><button class="btn" id="afspub" type="button" ${S.busy ? 'disabled' : ''}>Publish to TEAM app</button><span class="note" style="margin:0">${m.published ? 'Last published ' + h(new Date(m.published).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })) + '. ' : ''}Sends this AFS to the staff app and to the other PRIVATE devices.</span></div>
+        ${S.askToken ? `<form id="afstok" class="afstok"><label>GitHub access key<input type="password" id="afstokv" autocomplete="off" placeholder="github_pat_…" required></label><label class="chk"><input type="checkbox" id="afstoks" checked> Remember on this device</label><button class="btn" type="submit">Publish</button><button class="chip2" type="button" id="afstokc">Cancel</button><p class="note" style="margin:0">Needed once per device: a fine-grained GitHub access key for the <b>mrs-finances</b> repository with <b>Contents: Read and write</b>.</p></form>` : ''}
+        ${S.pubMsg ? `<p class="note"><b>${h(S.pubMsg)}</b>${tokenGet() ? ' <button class="chip2" type="button" id="afstokx">Forget access key</button>' : ''}</p>` : ''}</div>` : ''}
       <h3 class="rh">The AFS</h3>
       <div class="afsidx">${groups}</div>
       <div class="afsbar"><button class="chip2" id="afsprev" type="button">‹ Previous</button><span id="afspg" class="note" style="margin:0"></span><button class="chip2" id="afsnext" type="button">Next ›</button><span id="afspt" class="note" style="margin:0"></span></div>
@@ -4602,6 +4650,10 @@ window.__afsBundle = async function () {
     if (q('afsprev')) q('afsprev').onclick = () => { S.page--; drawPage(); };
     if (q('afsnext')) q('afsnext').onclick = () => { S.page++; drawPage(); };
     document.querySelectorAll('[data-afsgo]').forEach(b => b.onclick = () => { S.page = +b.dataset.afsgo; drawPage(); q('afscv').parentElement.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    if (q('afspub')) q('afspub').onclick = () => publishTeam();
+    if (q('afstok')) q('afstok').onsubmit = e => { e.preventDefault(); S.saveToken = q('afstoks').checked; const v = q('afstokv').value.trim(); q('afstokv').value = ''; if (v) publishTeam(v); };
+    if (q('afstokc')) q('afstokc').onclick = () => { S.askToken = false; refresh(); };
+    if (q('afstokx')) q('afstokx').onclick = () => { tokenSet(''); S.pubMsg = 'Access key forgotten on this device.'; refresh(); };
     if (q('afscv')) drawPage();
   }
 
@@ -4609,7 +4661,7 @@ window.__afsBundle = async function () {
   const st = document.createElement('style');
   st.textContent = `.afsidx{display:grid;gap:8px;margin:0 0 10px}.afsgrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.afsgrp b{min-width:110px;font-size:13.5px}.afsgrp .chip2{min-height:32px;font-size:13px;padding:0 10px}
   .afsbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}.afsview{background:light-dark(#e9edf1,#0b1622);border:1px solid var(--rule);border-radius:10px;padding:12px;display:flex;justify-content:center;overflow:auto}
-  .afsview{scroll-margin-top:230px}.afsview canvas{background:#fff;box-shadow:0 2px 10px #0003;max-width:100%;height:auto}table.afsfig td:first-child{white-space:normal;min-width:180px}table.afsfig td.muted{color:var(--mute)}`;
+  .afsview{scroll-margin-top:230px}.afspub{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--panel)}.afstok{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin-top:10px}.afstok label{display:grid;gap:4px;font-size:13.5px;font-weight:600}.afstok label.chk{display:flex}.afstok input[type=password]{min-height:40px;border:1px solid var(--rule);border-radius:8px;padding:0 10px;font:inherit;min-width:260px;background:var(--bg);color:var(--ink)}.afsview canvas{background:#fff;box-shadow:0 2px 10px #0003;max-width:100%;height:auto}table.afsfig td:first-child{white-space:normal;min-width:180px}table.afsfig td.muted{color:var(--mute)}`;
   document.head.appendChild(st);
   const tb = document.getElementById('tabs');
   if (tb && !tb.querySelector('[data-t="afs"]')) {
