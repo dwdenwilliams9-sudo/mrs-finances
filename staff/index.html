@@ -3,7 +3,7 @@
 <title>MRS Finances (Staff)</title>
 <link rel="icon" type="image/png" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@300..900&family=Hubot+Sans:wght@400..900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=Great+Vibes&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@300..900&family=Hubot+Sans:wght@400..900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -3296,6 +3296,7 @@ function stmtView(kind) {
     return `<tr class="${cls}"><td>${tg}<button class="lnk2 fgo" data-fgo="${l.r}" title="Show the graph for this line">${esc(l.l)}</button>${acc}</td>${tds}</tr>`;
   }).join('');
   return `${head}<div class="ihead"><div class="ttl">${finBadge()}<div><h2>${esc(ttl)}</h2><p class="note" style="margin:0">${esc(e.title)}${finStation() ? ' – ' + esc(stnLabel(finStation())) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.</p></div></div></div>
+  ${kind === 'is' ? `<div class="rgrid" style="grid-template-columns:1fr;margin-bottom:12px">${isProfitChart()}</div>` : ''}
   <div class="togbar">${(() => { const ks = finTree(kind).filter(x => x.key && (finSel.det || x.cls !== 'ch')).map(x => x.key); const anyOpen = ks.some(k => !finColl.has(k)); return ks.length ? `<button class="lnk2" data-fcollall="${anyOpen ? 'c' : 'e'}">${anyOpen ? '− Collapse all' : '+ Expand all'}</button>${ks.some(k => finColl.has(k)) && anyOpen ? ' <button class="lnk2" data-fcollall="e">+ Expand all</button>' : ''}` : ''; })()}</div>
   <div class="scroll"><table class="fin"><thead><tr><th>${kind === 'is' ? 'Statement of financial performance' : 'Statement of financial position'}</th>${th}</tr></thead><tbody>${body}</tbody></table></div>
   <p class="note">${esc(finNote(kind))} Select a line name to see its graph.</p>`;
@@ -3700,6 +3701,110 @@ function rvGauge(g, bands) {
   const tip = `${g.title}\n${val}${g.act != null ? `\nActual: ${rvR(g.act)}\nBudget: ${rvR(g.bud)}` : ''}\nZone: ${zone}`;
   return `<div class="gauge" data-tip="${esc(tip)}"><b>${esc(g.title)}</b><svg viewBox="0 0 220 122" role="img" aria-label="${esc(g.title + ': ' + val)}">${segs}<line x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="7" fill="var(--ink)"/></svg><span class="gv">${esc(val)}</span><span class="gz"><i style="background:${GCOL[zone] || 'var(--mute)'}"></i>${esc(zone)} zone</span>${g.act != null ? `<small>${esc(rvM(g.act))} actual vs ${esc(rvM(g.bud))} budget</small>` : ''}</div>`;
 }
+// ----- Year-on-year profit chart (Excel style: blue actual bars, red budget line, data table underneath)
+const yoyM = v => (v < 0 ? '−' : '') + 'R' + (Math.abs(v) / 1e6).toFixed(1).replace('.', ',');
+const yoyR = v => v == null ? '–' : (v < 0 ? '−' : '') + 'R' + Math.round(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function yoyChart(o) {
+  // o: { title, cats: [{ lab, a, b, fc }], actLab, budLab, note }
+  { const fb = o.cats.findIndex(c => c.b != null && Math.abs(c.b) >= 1); o.cats.forEach((c, i) => { if (c.b != null && Math.abs(c.b) < 1) c.b = fb < 0 || i < fb ? null : 0; }); }
+  const C = o.cats.filter(c => c.a != null || c.b != null);
+  if (!C.length) return '';
+  const W = 1100, L = 178, Rm = 16, top = 78, ph = 300, axisH = 26, rowH = 30, H = top + ph + axisH + rowH * 2 + 8;
+  const n = C.length, cw = (W - L - Rm) / n, bw = Math.min(90, cw * 0.4);
+  const vals = C.flatMap(c => [c.a, c.b]).filter(v => v != null).map(v => v / 1e6);
+  const vlo = Math.min(0, ...vals), vhi = Math.max(0, ...vals), raw = (vhi - vlo || 1) / 6, p10 = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * p10).find(m => m >= raw);
+  const lo = Math.floor(vlo / step) * step, hi = Math.ceil(vhi * 1.08 / step) * step, y = v => top + (hi - v / 1e6) / (hi - lo) * ph, y0 = y(0);
+  let g = '';
+  // header: Mines Rescue Services South Africa + title
+  g += `<text x="${W / 2}" y="24" text-anchor="middle"><tspan style="font-family:'Arial Black',Arial,sans-serif;font-weight:900;font-size:19px;fill:#c00000">MINES RESCUE SERVICES</tspan><tspan dx="8" style="font-family:'Great Vibes',cursive;font-size:25px;fill:var(--ink)">South Africa</tspan></text>`;
+  g += `<text x="${W / 2}" y="60" text-anchor="middle" style="font-size:24px;font-weight:800;fill:var(--ink)">${esc(o.title)}</text>`;
+  // gridlines and y-axis
+  for (let k = 0, v = lo; v <= hi + 1e-9; k++, v = lo + k * step / 2) {
+    const yy = top + (hi - v) / (hi - lo) * ph, major = Math.abs((v - lo) / step - Math.round((v - lo) / step)) < 1e-6;
+    g += `<line x1="${L}" x2="${W - Rm}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="var(--rule)" stroke-width="${major ? 1.2 : 0.6}"/>`;
+    if (major) g += `<text x="${L - 10}" y="${(yy + 5).toFixed(1)}" text-anchor="end" style="font-size:15px;font-weight:700;fill:var(--ink)">${v < 0 ? '−' : ''}R${Math.abs(v).toFixed(1).replace('.', ',')}</text>`;
+  }
+  g += `<text transform="translate(34 ${top + ph / 2}) rotate(-90)" text-anchor="middle" style="font-size:16px;font-weight:800;fill:var(--ink)">PROFIT - Rand Million</text>`;
+  // bars
+  C.forEach((c, i) => {
+    const cx = L + cw * (i + 0.5);
+    if (c.a != null) {
+      const yt = y(c.a), h = Math.abs(yt - y0), yy = Math.min(yt, y0);
+      g += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(h, 0.5).toFixed(1)}" fill="#4f81bd"${c.fc ? ' fill-opacity="0.45" stroke="#4f81bd" stroke-dasharray="5 4"' : ''}/>`;
+      const ly = c.a >= 0 ? yy + 22 : yy + h - 8;
+      const inside = h > 30;
+      g += `<text x="${cx.toFixed(1)}" y="${(inside ? ly : (c.a >= 0 ? yy - 6 : yy + h + 18)).toFixed(1)}" text-anchor="middle" style="font-size:17px;font-weight:800;fill:${inside && !c.fc ? '#0b1622' : 'var(--ink)'};paint-order:stroke;stroke:${inside && !c.fc ? '#4f81bd' : 'var(--bg)'};stroke-width:3px">${yoyM(c.a)}</text>`;
+    }
+  });
+  // budget line
+  const pts = C.map((c, i) => c.b == null ? null : [L + cw * (i + 0.5), y(c.b), c.b]);
+  let d = '', pen = false;
+  pts.forEach(p => { if (!p) { pen = false; return; } d += `${pen ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`; pen = true; });
+  if (d) g += `<path d="${d}" fill="none" stroke="#ff0000" stroke-width="3.5" stroke-linejoin="round"/>`;
+  pts.forEach((p, i) => { if (!p) return; const c = C[i], bt = c.a == null ? y0 : Math.min(y(c.a), y0), below = p[1] > bt - 4 && p[1] < y0 + 4 ? false : p[1] >= bt, last = i === n - 1, ly = below && !last ? p[1] + 24 : p[1] - 10; g += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5" fill="#c0504d"/><text x="${(p[0] + (last ? -10 : 10)).toFixed(1)}" y="${ly.toFixed(1)}"${last ? ' text-anchor="end"' : ''} style="font-size:15px;font-weight:800;fill:#c00000;paint-order:stroke;stroke:var(--bg);stroke-width:4px">${yoyM(p[2])}</text>`; });
+  // x-axis line and category labels
+  g += `<line x1="${L}" x2="${W - Rm}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="var(--mute)" stroke-width="1.5"/>`;
+  const ty = top + ph;
+  C.forEach((c, i) => { g += `<text x="${(L + cw * (i + 0.5)).toFixed(1)}" y="${ty + 20}" text-anchor="middle" style="font-size:15px;font-weight:800;fill:${c.sel ? '#c00000' : 'var(--ink)'}${c.sel ? ';text-decoration:underline' : ''}">${esc(c.lab)}</text>`; });
+  // data table
+  const t0 = ty + axisH;
+  g += `<rect x="4" y="${t0}" width="${W - 8 - Rm + 12}" height="${rowH * 2}" fill="none" stroke="var(--rule)"/>`;
+  g += `<line x1="4" x2="${W - Rm + 4}" y1="${t0 + rowH}" y2="${t0 + rowH}" stroke="var(--rule)"/>`;
+  for (let i = 0; i <= n; i++) { const x = L + cw * i; g += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${ty}" y2="${t0 + rowH * 2}" stroke="var(--rule)"/>`; }
+  g += `<rect x="10" y="${t0 + 10}" width="22" height="11" fill="#4f81bd"/><text x="38" y="${t0 + 21}" style="font-size:13.5px;font-weight:800;fill:var(--ink)">${esc(o.actLab)}</text>`;
+  g += `<line x1="10" x2="32" y1="${t0 + rowH + 15}" y2="${t0 + rowH + 15}" stroke="#ff0000" stroke-width="3"/><circle cx="21" cy="${t0 + rowH + 15}" r="4" fill="#c0504d"/><text x="38" y="${t0 + rowH + 21}" style="font-size:13.5px;font-weight:800;fill:var(--ink)">${esc(o.budLab)}</text>`;
+  C.forEach((c, i) => {
+    const cx = (L + cw * (i + 0.5)).toFixed(1);
+    g += `<text x="${cx}" y="${t0 + 21}" text-anchor="middle" style="font-size:13.5px;font-weight:700;fill:var(--ink)${c.fc ? ';font-style:italic' : ''}">${yoyR(c.a)}</text>`;
+    g += `<text x="${cx}" y="${t0 + rowH + 21}" text-anchor="middle" style="font-size:13.5px;font-weight:700;fill:var(--ink)">${yoyR(c.b)}</text>`;
+  });
+  // hover tips
+  C.forEach((c, i) => {
+    const tip = `${c.lab}\n${c.fc ? 'Forecast' : o.actLab}: ${yoyR(c.a)}\n${o.budLab}: ${yoyR(c.b)}`;
+    g += `<g data-tip="${esc(tip)}"><rect class="hit" x="${(L + cw * i).toFixed(1)}" y="${top}" width="${cw.toFixed(1)}" height="${ph + axisH + rowH * 2}"/></g>`;
+  });
+  return `<figure class="rcard wide yoy"><figcaption>${esc(o.cap || o.title)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title)}">${g}</svg>${o.note ? `<p class="rnote">${esc(o.note)}</p>` : ''}</figure>`;
+}
+// Dashboard: profit/(loss) before interco and tax, MRS Consolidated; F2027 follows the review month selected
+function dashProfitChart() {
+  if (!FIN || !FIN.ents || !FIN.ents.cons) return '';
+  const l = FIN.ents.cons.is.find(r => r.r === 88);
+  if (!l) return '';
+  const y0 = FIN.y0is, last = y0 + l.a.length - 1, cats = [];
+  for (let yr = 2018; yr < last; yr++) cats.push({ lab: 'F' + yr, a: l.a[yr - y0], b: l.b ? l.b[yr - 2018] : null });
+  let ya = l.ya, yb = l.yb, fa = l.fc, fb = l.b ? l.b[last - 2018] : null, mon = '';
+  const P = REV && REV.dash && REV.dash.pl && REV.dash.pl.series, key = REVALL && REVALL.data ? Object.keys(REVALL.data).find(k => REVALL.data[k] === REV) : null;
+  if (P && key) {
+    const s = n => (P.find(x => n === 'Profit' ? /^Profit/i.test(x.name) : x.name === n) || {}).vals || [], m = rvFyMonths(key), sum = (v, k) => v.slice(0, k).reduce((t, x) => t + (+x || 0), 0);
+    const pa = s('Profit'), pb = s('Budget');
+    if (pa.length) { ya = sum(pa, m); fa = sum(pa, 12); }
+    if (pb.length) { yb = sum(pb, m); fb = sum(pb, 12); }
+    mon = ` to ${MON3F[(+key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
+  }
+  cats.push({ lab: `F${last} YTD`, a: ya, b: yb });
+  if (fa != null) cats.push({ lab: `F${last} Fc`, a: fa, b: fb, fc: true });
+  return yoyChart({ title: 'MRS Consolidated - Surplus/(Deficit) before Interco and Tax', cap: `Year-on-year operating profit/(loss) before tax and interco · MRS Consolidated (MRS + MRSFR)${mon ? ' · YTD' + mon : ''}`,
+    cats, actLab: 'MRS Actual-Profit', budLab: 'MRS Budget-Profit',
+    note: `Operating profit/(loss) before tax and intercompany items. Past years are full years (July–June); F${last} YTD is to the review month selected, against the year-to-date budget, and F${last} Fc is the full-year forecast against the full-year budget. Bar labels in R million; the table shows the exact Rand amounts.` });
+}
+// Income Statement tab: operating profit/(loss) before tax and interco for the entity / station selected (Trust: before tax; it has no interco line)
+function isProfitChart() {
+  if (!FIN) return '';
+  const trust = finIsTrust(), st = finStation(), L = finLines('is') || [], l = L.find(r => r.r === (trust ? 24 : 88));
+  if (!l || !l.a) return '';
+  const y0 = finY0('is'), last = y0 + l.a.length - 1, cats = [];
+  for (let yr = Math.max(2018, y0); yr < last; yr++) cats.push({ lab: 'F' + yr, a: l.a[yr - y0], b: !trust && l.b ? l.b[yr - 2018] : null, sel: finSel.y === yr });
+  if (trust) cats.push({ lab: `F${last} to date`, a: l.a[last - y0], b: null, sel: finSel.y === last });
+  else {
+    cats.push({ lab: `F${last} YTD`, a: l.ya ?? l.a[last - y0], b: l.yb ?? null, sel: finSel.y === last });
+    if (!st && l.fc != null) cats.push({ lab: `F${last} Fc`, a: l.fc, b: l.b ? l.b[last - 2018] : null, fc: true });
+  }
+  const nm = entLabel(), what = trust ? 'Operating Profit/(Loss) before Tax' : 'Operating Profit/(Loss) before Tax and Interco';
+  return yoyChart({ title: `${nm} - ${what}`, cap: `Year-on-year ${what.toLowerCase()} · ${nm}`,
+    cats, actLab: 'Actual-Profit', budLab: trust ? 'Budget-Profit (n/a)' : 'Budget-Profit',
+    note: `${what} for ${nm}${trust ? ' (the Trust has no intercompany line)' : ''}. Past years are full years (July–June); F${last} ${trust ? 'is to date' : 'YTD is against the year-to-date budget' + (!st && l.fc != null ? `, and F${last} Fc is the full-year forecast against the full-year budget` : '')}. Bar labels in R million; the table shows the exact Rand amounts.` });
+}
 function revDash() {
   if (!REV) return REV_ERR ? `<p class="bad">Could not load the monthly review (${esc(REV_ERR)}).</p>` : '<p class="muted">Locked. Enter your access code to view the monthly review.</p>';
   const D = REV.dash, G = D.gauges, F = D.fcst;
@@ -3717,7 +3822,7 @@ function revDash() {
   const m = D.debt.months.filter((_, i) => D.debt.bal[i]), dch = { t: 'chart', title: `Debtors: month-end balance, receipts and recovery rate (${rvFY()})`, cats: m, series: [{ name: 'Debtors outstanding', type: 'bar', vals: D.debt.bal.slice(0, m.length), fmt: '"R"' }, { name: 'Received', type: 'bar', vals: D.debt.rec.slice(0, m.length), fmt: '"R"' }, { name: 'Recovery rate', type: 'line', y2: true, vals: D.debt.rate.slice(0, m.length), fmt: '0%' }] };
   const links = `<div class="rlinks">${REV_TABS.map(([id, l]) => `<button class="chip2" data-t="rv-${id}">${esc(l)} →</button>`).join('')}</div>`;
   return `${rvHead('Dashboard · Monthly Financial Review', `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}.`)}
-  <div class="rgrid">${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvChart(Object.assign(pl, { note: `Solid bars: actual to ${m[m.length - 1]}. Faded bars: forecast for the rest of ${rvFY()}. Dashed line: prior year.` }), { keepTail: true, fcFrom: m.length })}${rvChart(dch)}</div>
+  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvChart(Object.assign(pl, { note: `Solid bars: actual to ${m[m.length - 1]}. Faded bars: forecast for the rest of ${rvFY()}. Dashed line: prior year.` }), { keepTail: true, fcFrom: m.length })}${rvChart(dch)}</div>
   <h3 class="rh">Review sections</h3>${links}`;
 }
 // header tiles for the dashboard and review tabs
