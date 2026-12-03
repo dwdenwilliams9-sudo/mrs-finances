@@ -4973,17 +4973,18 @@ window.__afsBundle = async function () {
 })();
 
 </script><style id="logout-css">
-.plate{position:relative}.plate>.wrap{padding-top:34px}
-#logoutb{position:absolute;top:10px;right:max(2.5vw,16px);z-index:6;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px;border-radius:8px;border:1px solid #ff9db5;background:transparent;color:#fff;font:600 14px "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
-#logoutb:hover{background:#ff5c8a;border-color:#ff5c8a}#logoutb:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}#logoutb svg{width:16px;height:16px}
-@media print{#logoutb{display:none!important}.plate>.wrap{padding-top:0}}
+.bar.top{grid-template-columns:auto minmax(0,1fr) auto auto}
+#logoutb{grid-column:4;grid-row:1;align-self:center;justify-self:end;display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border-radius:7px;border:1px solid #ff9db5;background:transparent;color:#fff;font:600 12.5px "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#logoutb:hover{background:#ff5c8a;border-color:#ff5c8a}#logoutb:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}#logoutb svg{width:14px;height:14px}
+@media(max-width:900px){.bar.top{grid-template-columns:auto minmax(0,1fr) auto}#logoutb{grid-column:3}}
+@media print{#logoutb{display:none!important}}
 </style>
 <script id="logout-js">
 (function(){
-var p=document.querySelector('section.plate');if(!p||document.getElementById('logoutb'))return;
+var p=document.querySelector('section.plate .bar.top');if(!p||document.getElementById('logoutb'))return;
 var b=document.createElement('button');b.id='logoutb';b.type='button';b.title='Log out and lock the app';
 b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Log out';
-p.insertBefore(b,p.firstChild);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
+p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
 </body></html>
