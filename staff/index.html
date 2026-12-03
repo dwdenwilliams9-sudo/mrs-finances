@@ -2675,22 +2675,26 @@ function finPlate() {
   const vr = (a, b) => b > 0 ? fmtP((a - b) / b) : (a - b >= 0 ? '+' : '−') + M(Math.abs(a - b));
   const line = (lab, a, b, lowGood, fmt) => b == null ? (lab === 'Budget' && trust ? '' : `<small>${esc(lab)}: –</small>`) : `<small>${esc(lab)} ${esc((fmt || M)(b))}${a == null ? '' : `<i class="${(lowGood ? a <= b : a >= b) ? 'up' : 'dn'}">${esc(fmt ? ((a - b) * 100 >= 0 ? '+' : '−') + Math.abs((a - b) * 100).toFixed(1).replace('.', ',') + ' pts' : vr(a, b))}</i>`}</small>`;
   const tile = (lab, a, bud, pyv, lowGood, fmt) => `<div class="kpi"><span>${esc(lab)}</span><b>${esc((fmt || M)(a))}</b>${line('Budget', a, bud, lowGood, fmt)}${line(pyl, a, pyv, lowGood, fmt)}</div>`;
-  const m = w => { const i = val(rInc, w), p = val(rPbt, w); return i ? p / i : null; };
+  // MRS / MRSFR / Consolidated / stations: income and expenditure excl interco, profit before tax & interco (row 88), so income − expenditure = profit, as on the chart
+  const vx = (get, k) => { const g = r => get(r) ?? null, z = r => +get(r) || 0; if (trust) return g(k === 'inc' ? rInc : k === 'exp' ? rExp : rPbt);
+    if (k === 'inc') { const v = g(6); return v == null ? null : v - z(22); } if (k === 'exp') { const v = g(33); return v == null ? null : v - z(39) - z(49); } return g(88); };
+  const vv = (k, w) => vx(r => val(r, w), k), xl = trust ? '' : ' (excl interco)', pl = trust ? 'Operating Profit Before Tax' : 'Operating Profit Before Tax & Interco';
+  const m = w => { const i = vv('inc', w), p = vv('pbt', w); return i ? p / i : null; };
   const T = [
-    tile('Operating Income' + actLab, val(rInc, 'act'), val(rInc, 'bud'), val(rInc, 'py')),
-    tile('Operating Expenditure' + actLab, val(rExp, 'act'), val(rExp, 'bud'), val(rExp, 'py'), true),
-    tile('Operating Profit Before Tax' + actLab, val(rPbt, 'act'), val(rPbt, 'bud'), val(rPbt, 'py'))];
+    tile('Operating Income' + xl + actLab, vv('inc', 'act'), vv('inc', 'bud'), vv('inc', 'py')),
+    tile('Operating Expenditure' + xl + actLab, vv('exp', 'act'), vv('exp', 'bud'), vv('exp', 'py'), true),
+    tile(pl + actLab, vv('pbt', 'act'), vv('pbt', 'bud'), vv('pbt', 'py'))];
   if (trust) T.push(tile('Profit After Tax' + actLab, A(f(rPat), y), null, A(f(rPat), py)));
   else T.push(tile('Profit Margin' + actLab, m('act'), m('bud'), m('py'), false, P));
   if (cur && !trust) {
     // second row: full-year F2027 forecast (budget for stations, which have no forecast) against full-year budget and F2026
     const fy = r => stn ? B(f(r), y) : f(r).fc ?? null, fb = r => stn ? null : B(f(r), y), fp = r => A(f(r), py), fl = stn ? 'F2027 Budget' : 'F2027 Forecast';
-    const mg = g => { const i = g(rInc), p = g(rPbt); return i ? p / i : null; };
+    const mg = g => { const i = vx(g, 'inc'), p = vx(g, 'pbt'); return i ? p / i : null; };
     const t2 = (lab, a, b, pv, lowGood, fmt) => `<div class="kpi"><span>${esc(lab)}</span><b>${esc((fmt || M)(a))}</b>${stn ? '<small>Full Year (stations have no forecast)</small>' : line('Budget', a, b, lowGood, fmt)}${line('PY F2026', a, pv, lowGood, fmt)}</div>`;
-    T.push(t2(fl + ' Operating Income', fy(rInc), fb(rInc), fp(rInc)), t2(fl + ' Operating Expenditure', fy(rExp), fb(rExp), fp(rExp), true),
-      t2(fl + ' Operating Profit Before Tax', fy(rPbt), fb(rPbt), fp(rPbt)), t2(fl + ' Profit Margin', mg(fy), stn ? null : mg(fb), mg(fp), false, P));
+    T.push(t2(fl + ' Operating Income' + xl, vx(fy, 'inc'), vx(fb, 'inc'), vx(fp, 'inc')), t2(fl + ' Operating Expenditure' + xl, vx(fy, 'exp'), vx(fb, 'exp'), vx(fp, 'exp'), true),
+      t2(fl + ' ' + pl, vx(fy, 'pbt'), vx(fb, 'pbt'), vx(fp, 'pbt')), t2(fl + ' Profit Margin', mg(fy), stn ? null : mg(fb), mg(fp), false, P));
   }
-  const ai = val(rInc, 'act'), bi = val(rInc, 'bud'), rv = bi > 0 ? (ai - bi) / bi : null;
+  const ai = vv('inc', 'act'), bi = vv('inc', 'bud'), rv = bi > 0 ? (ai - bi) / bi : null;
   const when = ytd ? `to ${per}` : trust && cur ? 'F2027 to date' : `F${y}`;
   $('#headline').textContent = `${entLabel()} ${when}: operating income ${M(ai)}${rv == null ? '' : `, ${Math.abs(rv * 100).toFixed(0)}% ${rv >= 0 ? 'above' : 'below'} budget`}`;
   $('#subline').textContent = `${e.title}${stn ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Income statement highlights for ${ytd ? ytdLabel(e.per, true) + ' of F2027' : trust && cur ? 'F2027 to date' : 'the F' + y + ' financial year'}; figures agree to the REVENUE, EXPENSES and PROFIT/(LOSS) BEFORE TAX lines below.`;
@@ -3827,13 +3831,17 @@ function revDash() {
 }
 // header tiles for the dashboard and review tabs
 function revTiles() {
-  const D = REV.dash, G = D.gauges, K = D.kpis, inc = G[0], exp = G[2], prof = inc.act - exp.act, pbud = inc.bud - exp.bud;
+  const D = REV.dash, G = D.gauges, K = D.kpis, inc = G[0], exp = G[2];
+  // profit before tax & interco: monthly profit (excl interco and tax) from the review, summed to the month selected — same as the Dashboard chart
+  const S = (D.pl && D.pl.series) || [], key = REVALL && REVALL.data ? Object.keys(REVALL.data).find(k => REVALL.data[k] === REV) : null, mo = key ? rvFyMonths(key) : 12;
+  const sm = re => { const s = S.find(x => re.test(x.name)); return s ? s.vals.slice(0, mo).reduce((t, x) => t + (+x || 0), 0) : null; };
+  const pa = sm(/^Profit/i), pb = sm(/^Budget$/i), prof = pa ?? inc.act - exp.act, pbud = pb ?? inc.bud - exp.bud, net = prof - (inc.act - exp.act);
   const t = (lab, v, sub, cls, tip) => `<div class="kpi"><span>${esc(lab)}</span><b${tip ? ` class="tipl" data-tip="${esc(tip)}" tabindex="0"` : ''}>${esc(v)}</b>${sub.map(s => `<small>${s}</small>`).join('')}</div>`;
   const dv = (a, b, lowGood) => { if (b <= 0) { const d = a - b; return `<i class="${(lowGood ? d <= 0 : d >= 0) ? 'up' : 'dn'}">${d >= 0 ? '+' : '−'}${rvM(Math.abs(d)).replace('−', '')}</i>`; } const p = (a - b) / Math.abs(b); return `<i class="${(lowGood ? a <= b : a >= b) ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${rvP(Math.abs(p), 0)}</i>`; };
   const T = [
     t('YTD Income', rvM(inc.act), [`Budget ${esc(rvM(inc.bud))} ${dv(inc.act, inc.bud)}`]),
-    t('− YTD Expenses', rvM(exp.act), [`Budget ${esc(rvM(exp.bud))} ${dv(exp.act, exp.bud, true)}`]),
-    t('= YTD Profit (excl interco & tax)', rvM(prof), [`Budget ${esc(rvM(pbud))} ${dv(prof, pbud)}`]),
+    t('YTD Expenses', rvM(exp.act), [`Budget ${esc(rvM(exp.bud))} ${dv(exp.act, exp.bud, true)}`]),
+    t('YTD Operating Profit before Tax & Interco', rvM(prof), [`Budget ${esc(rvM(pbud))} ${dv(prof, pbud)}`], '', `Income less expenses ${rvM(inc.act - exp.act)}, plus net intercompany items ${rvM(net)} (interest and rent between MRS, MRSFR and the Trust) = ${rvM(prof)}`),
     t('YTD Debtors Recovery Rate', rvP(G[4].pct), [`PY ${esc(rvP(G[5].pct))} ${G[4].pct >= G[5].pct ? '<i class="up">▲</i>' : '<i class="dn">▼</i>'}`]),
     t('Bank & Cash', rvM(K.cash[0]), [`MRS bank accounts at ${esc(K.cash[1])}`]),
     t('Debtors Outstanding', rvM(K.debtors[0]), [`At ${esc(K.debtors[1])}`]),
@@ -3851,7 +3859,7 @@ function revPlate() {
     $('#kpis').classList.add('k4'); return;
   }
   const { T, prof, inc, D } = revTiles();
-  $('#headline').textContent = `${D.month} review: YTD profit ${rvM(prof)}, income ${rvP(Math.abs(inc.pct), 0)} ${inc.pct >= 0 ? 'above' : 'below'} budget`;
+  $('#headline').textContent = `${D.month} review: YTD profit before tax & interco ${rvM(prof)}, income ${rvP(Math.abs(inc.pct), 0)} ${inc.pct >= 0 ? 'above' : 'below'} budget`;
   $('#subline').textContent = `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Figures from the monthly review workbook.`;
   $('#kpis').innerHTML = T.join(''); $('#kpis').classList.add('k4');
 }
