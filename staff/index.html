@@ -3064,9 +3064,9 @@ $('#xl').addEventListener('click', async () => {
   try {
     const wb = TX.length ? await buildWorkbook(ExcelJS, TX, STATUS, INV, null, null, null, null, { isYe }) : new ExcelJS.Workbook();
     for (const nm of [SHEETS.mtm, SHEETS.gr, SHEETS.inv]) { const w = wb.getWorksheet(nm); if (w) wb.removeWorksheet(w.id); }
-    stmtSheets(wb); allTabsSheets(wb);
-    { const ord = ['Dashboard', 'Income Statement', 'Balance Sheet', 'Graphs – IS', 'Graphs – BS'].concat(REV_TABS.map(x => x[1]), [SHEETS.sum, SHEETS.mtm, SHEETS.gr, SHEETS.tx, SHEETS.inv]); wb.worksheets.forEach(w => { const k = ord.indexOf(w.name); w.orderNo = k < 0 ? 100 + w.id : k; }); }
-    const buf = await wb.xlsx.writeBuffer();
+    stmtSheets(wb); allTabsSheets(wb); const pk = graphPickerSheets(wb);
+    { const ord = ['Dashboard', 'Graph Picker', 'Income Statement', 'Balance Sheet', 'Graphs – IS', 'Graphs – BS'].concat(REV_TABS.map(x => x[1]), [SHEETS.sum, SHEETS.mtm, SHEETS.gr, SHEETS.tx, SHEETS.inv, 'Graph Data']); wb.worksheets.forEach(w => { const k = ord.indexOf(w.name); w.orderNo = k < 0 ? 100 + w.id : k; }); }
+    const buf = await addPickerChart(window.JSZip, await wb.xlsx.writeBuffer(), pk);
     await downloads.save({ filename: `MRS-Finances-All-Tabs-${entLabel().replace(/[^A-Za-z0-9+]+/g, '-')}-F${finSel.y}${SUM.months.length ? '-' + SUM.months[SUM.months.length - 1] : ''}.xlsx`, data: buf }); }
   catch (e) { if (e && e.code !== 'declined') toast('Could not create the Excel file: ' + (e.message || e.code || e), 5000); }
 });
@@ -3529,6 +3529,91 @@ function allTabsSheets(wb) {
     const X = mk(lab, `${rvTitle(sec.title || lab)} · Monthly Review`, `MRS Consolidated · ${REV.dash.month} · ${rvAsAt()}`);
     let nc = 2; sec.blocks.forEach(b => { nc = Math.max(nc, block(X, b) || 0); }); widen(X, nc);
   });
+}
+// ----- Excel: "Graph Picker" sheet — choose any line item from a drop-down and the chart redraws (same graphs as the app)
+function graphPickerSheets(wb) {
+  if (!FIN) return null;
+  const Y = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027], trust = finIsTrust(), stn = !!finStation(), items = [];
+  for (const kind of ['is', 'bs']) for (const x of finGraphRows(kind)) {
+    const l = x.l, lab = (kind === 'is' ? 'IS · ' : 'BS · ') + l.l + (l.acc ? ` (${l.acc})` : '');
+    const a = Y.map(y => { let v = fv(l, 'a', y, kind); if (y === 2027 && kind === 'is' && !trust && !stn && l.fc != null) v = l.fc; return v == null || Math.abs(v) < 0.5 ? null : v; });
+    const b = Y.map(y => { if (kind !== 'is' || trust) return null; const v = fv(l, 'b', y, kind); return v == null || Math.abs(v) < 1 ? null : v; });
+    if (a.some(v => v != null) || b.some(v => v != null)) items.push({ lab, a, b });
+  }
+  if (!items.length) return null;
+  // labels must be unique for the drop-down
+  const seen = {}; items.forEach(it => { if (seen[it.lab]) it.lab += ' #' + (++seen[it.lab]); else seen[it.lab] = 1; });
+  const navy = 'FF0A2540', font = { name: 'Arial', size: 10 }, RF = '"R "#,##0;("R "#,##0);"–"';
+  // hidden data sheet: one row per line item, actuals then budgets (the drop-down list and the chart read from here)
+  const D = wb.addWorksheet('Graph Data', { state: 'hidden' }), setRow = (r, vals) => vals.forEach((v, i) => { D.getCell(r, i + 1).value = v == null ? null : v; });
+  setRow(1, ['Line item'].concat(Y.map(y => 'F' + y), Y.map(y => 'F' + y + ' Budget')));
+  items.forEach((it, i) => setRow(i + 2, [it.lab].concat(it.a, it.b)));
+  const N0 = 2, N = N0 + items.length, col = i => { let s = '', x = i; while (x > 0) { const r = (x - 1) % 26; s = String.fromCharCode(65 + r) + s; x = Math.floor((x - 1) / 26); } return s; };
+  // picker sheet
+  const P = wb.addWorksheet('Graph Picker', { views: [{ showGridLines: false, zoomScale: 90 }] });
+  P.pageSetup = { printArea: 'A1:K35', paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: { left: 0.315, right: 0.315, top: 0.354, bottom: 0.354, header: 0.315, footer: 0.315 } };
+  P.headerFooter = { oddFooter: '&LGraph Picker · ' + entLabel().replace(/&/g, '&&') + '&RPage &P of &N' };
+  P.getColumn(1).width = 16; for (let k = 2; k <= 11; k++) P.getColumn(k).width = 14;
+  P.getCell('A1').value = `Graph Picker · ${entLabel()}`; P.getCell('A1').font = { name: 'Arial', size: 14, bold: true, color: { argb: navy } };
+  P.getCell('A2').value = 'Pick a line item in the yellow cell (drop-down). The table and chart update by themselves. IS = Income Statement, BS = Balance Sheet. *F2027: ' + (!trust && !stn ? 'Income Statement full-year forecast, Balance Sheet current balance.' : 'year to date.');
+  P.getCell('A2').font = { ...font, italic: true, color: { argb: 'FF555555' } };
+  P.getCell('A3').value = 'Line item:'; P.getCell('A3').font = { ...font, bold: true };
+  P.mergeCells('B3:H3');
+  const pick = P.getCell('B3'); pick.value = items[0].lab;
+  pick.font = { name: 'Arial', size: 12, bold: true, color: { argb: navy } }; pick.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+  pick.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+  pick.dataValidation = { type: 'list', allowBlank: false, showErrorMessage: true, errorTitle: 'Line item', error: 'Pick a line item from the list.', formulae: [`'Graph Data'!$A$${N0}:$A$${N - 1}`] };
+  // table rows 5–7, formulas pull the chosen line (cached with the first item so it shows before Excel recalculates)
+  const hr = P.getRow(5); hr.getCell(1).value = 'Year'; Y.forEach((y, i) => hr.getCell(i + 2).value = 'F' + y + (y === 2027 ? '*' : ''));
+  for (let k = 1; k <= 11; k++) { const c = hr.getCell(k); c.font = { ...font, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: navy } }; c.alignment = { horizontal: 'center' }; }
+  const row = (r, lab, off, cached) => { const R = P.getRow(r); R.getCell(1).value = lab; R.getCell(1).font = { ...font, bold: true };
+    Y.forEach((y, i) => { const dc = col(i + 2 + off), c = R.getCell(i + 2), m = `MATCH($B$3,'Graph Data'!$A$${N0}:$A$${N - 1},0)`, rg = `'Graph Data'!$${dc}$${N0}:$${dc}$${N - 1}`;
+      c.value = { formula: `IFERROR(IF(INDEX(${rg},${m})="",NA(),INDEX(${rg},${m})),NA())`, result: cached[i] == null ? { error: '#N/A' } : cached[i] };
+      c.numFmt = RF; c.font = font; }); };
+  row(6, 'Actual', 0, items[0].a); row(7, 'Budget', Y.length, items[0].b);
+  P.getCell('A8').value = 'Blank years show as #N/A so the chart leaves a gap.'; P.getCell('A8').font = { name: 'Arial', size: 8, italic: true, color: { argb: 'FF888888' } };
+  for (let r = 6; r <= 7; r++) for (let k = 2; k <= 11; k++) P.getCell(r, k).border = { bottom: { style: 'hair', color: { argb: 'FFBFBFBF' } } };
+  wb.calcProperties = Object.assign(wb.calcProperties || {}, { fullCalcOnLoad: true });
+  return { sheet: 'Graph Picker', first: items[0], years: Y.map((y, i) => P.getRow(5).getCell(i + 2).value) };
+}
+// adds the native Excel chart (column = actual, red line = budget, title = the chosen line item) to the Graph Picker sheet
+async function addPickerChart(JSZip, buf, info) {
+  if (!info) return buf;
+  const zip = await JSZip.loadAsync(buf), X = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const wbXml = await zip.file('xl/workbook.xml').async('string'), rels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  const m = wbXml.match(/<sheet [^>]*name="Graph Picker"[^>]*r:id="([^"]+)"/) || wbXml.match(/<sheet [^>]*r:id="([^"]+)"[^>]*name="Graph Picker"/); if (!m) return buf;
+  const t = rels.match(new RegExp('Id="' + m[1] + '"[^>]*Target="([^"]+)"')) || rels.match(new RegExp('Target="([^"]+)"[^>]*Id="' + m[1] + '"'));
+  const sp = 'xl/' + t[1].replace(/^\/?xl\//, ''), sh = "'Graph Picker'";
+  const sc = a => `<c:strCache><c:ptCount val="${a.length}"/>${a.map((v, i) => `<c:pt idx="${i}"><c:v>${X(v)}</c:v></c:pt>`).join('')}</c:strCache>`;
+  const nc = a => `<c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="${a.length}"/>${a.map((v, i) => v == null ? '' : `<c:pt idx="${i}"><c:v>${Math.round(v)}</c:v></c:pt>`).join('')}</c:numCache>`;
+  const cat = `<c:cat><c:strRef><c:f>${sh}!$B$5:$K$5</c:f>${sc(info.years)}</c:strRef></c:cat>`;
+  const tx = (r, s) => `<c:tx><c:strRef><c:f>${sh}!$A$${r}</c:f>${sc([s])}</c:strRef></c:tx>`;
+  const rp = (sz, b, col) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="${b}"><a:solidFill><a:srgbClr val="${col}"/></a:solidFill><a:latin typeface="Arial"/></a:defRPr></a:pPr><a:endParaRPr lang="en-ZA"/></a:p></c:txPr>`;
+  const dl = (pos, col) => `<c:dLbls><c:numFmt formatCode="&quot;R&quot;#,##0.0,,;&quot;-R&quot;#,##0.0,," sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${rp(900, 1, col)}<c:dLblPos val="${pos}"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`;
+  const ax = '<c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="A6A6A6"/></a:solidFill></a:ln></c:spPr>';
+  const chart = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart>` +
+    `<c:title><c:tx><c:strRef><c:f>${sh}!$B$3</c:f>${sc([info.first.lab])}</c:strRef></c:tx><c:overlay val="0"/>${rp(1400, 1, '0A2540')}</c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>` +
+    `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/><c:ser><c:idx val="0"/><c:order val="0"/>${tx(6, 'Actual')}<c:spPr><a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/>${dl('outEnd', '1F3864')}${cat}<c:val><c:numRef><c:f>${sh}!$B$6:$K$6</c:f>${nc(info.first.a)}</c:numRef></c:val></c:ser><c:gapWidth val="80"/><c:axId val="901001"/><c:axId val="901002"/></c:barChart>` +
+    `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/><c:ser><c:idx val="1"/><c:order val="1"/>${tx(7, 'Budget')}<c:spPr><a:ln w="31750"><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr><a:solidFill><a:srgbClr val="C0504D"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:marker>${dl('t', 'C00000')}${cat}<c:val><c:numRef><c:f>${sh}!$B$7:$K$7</c:f>${nc(info.first.b)}</c:numRef></c:val><c:smooth val="0"/></c:ser><c:marker val="1"/><c:axId val="901001"/><c:axId val="901002"/></c:lineChart>` +
+    `<c:catAx><c:axId val="901001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/>${ax}${rp(1000, 1, '262626')}<c:crossAx val="901002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>` +
+    `<c:valAx><c:axId val="901002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln></c:spPr></c:majorGridlines>` +
+    `<c:title><c:tx><c:rich><a:bodyPr rot="-5400000" vert="horz"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1000" b="1"/></a:pPr><a:r><a:rPr lang="en-ZA" sz="1000" b="1"/><a:t>Rand Million</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>` +
+    `<c:numFmt formatCode="&quot;R&quot;#,##0.0,,;&quot;-R&quot;#,##0.0,," sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>${ax}${rp(1000, 1, '262626')}<c:crossAx val="901001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>` +
+    `</c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/>${rp(1000, 1, '262626')}</c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:chartSpace>`;
+  const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>9</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>11</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>34</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Line item chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rIdPC1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`;
+  const RH = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+  zip.file('xl/charts/chart911.xml', chart); zip.file('xl/drawings/drawing911.xml', drawing);
+  zip.file('xl/drawings/_rels/drawing911.xml.rels', RH + '<Relationship Id="rIdPC1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart911.xml"/></Relationships>');
+  let sx = await zip.file(sp).async('string'); const tag = '<drawing r:id="rIdDraw911"/>';
+  if (!/xmlns:r=/.test(sx)) sx = sx.replace('<worksheet ', '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ');
+  sx = /<(legacyDrawing|tableParts|extLst)/.test(sx) ? sx.replace(/<(legacyDrawing|tableParts|extLst)/, tag + '<$1') : sx.replace('</worksheet>', tag + '</worksheet>');
+  zip.file(sp, sx);
+  const rp2 = 'xl/worksheets/_rels/' + sp.split('/').pop() + '.rels', line = '<Relationship Id="rIdDraw911" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing911.xml"/>';
+  zip.file(rp2, zip.file(rp2) ? (await zip.file(rp2).async('string')).replace('</Relationships>', line + '</Relationships>') : RH + line + '</Relationships>');
+  let ct = await zip.file('[Content_Types].xml').async('string');
+  ct = ct.replace('</Types>', '<Override PartName="/xl/drawings/drawing911.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart911.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>');
+  zip.file('[Content_Types].xml', ct);
+  return zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
 }
 // ----- Excel sheets for the current selection
 function stmtSheets(wb) {
