@@ -3744,7 +3744,11 @@ function rvPanel(cats, ser, k, opt) {
     const pts = []; for (let i = 0; i < n; i++) { const v = val(s, i); if (v != null && !(v === 0 && s.zeroGap)) pts.push([pl + i * bw + bw / 2, yv(v), v]); }
     if (!pts.length) return;
     g += `<polyline points="${pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="${s.col}" stroke-width="2" stroke-dasharray="${s.dash || ''}" stroke-linejoin="round" pointer-events="none"/>` + pts.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5" fill="${s.col}" stroke="var(--bg)" stroke-width="1.5" pointer-events="none"/>`).join('');
-    const L = pts[pts.length - 1]; if (lines.length <= 3) g += `<text x="${Math.min(W - pr - 2, L[0] + 6).toFixed(1)}" y="${(L[1] - 7).toFixed(1)}" class="rdl" text-anchor="${L[0] + 40 > W ? 'end' : 'start'}">${rvFmtS(L[2], k)}</text>`;
+    if (!opt.nolab && lines.length <= 2 && pts.length <= 12) {
+      // data label on every point: above the point (the second line's labels go below), kept inside the chart
+      pts.forEach(q => { const t = rvFmtS(q[2], k), ly = j === 1 ? q[1] + 18 : Math.max(q[1] - 10, 11), tx = Math.min(W - pr - 14, Math.max(pl + 14, q[0]));
+        g += `<text x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" class="rdl" text-anchor="middle" pointer-events="none" style="paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round">${t}</text>`; });
+    } else { const L = pts[pts.length - 1]; if (lines.length <= 3) g += `<text x="${Math.min(W - pr - 2, L[0] + 6).toFixed(1)}" y="${(L[1] - 7).toFixed(1)}" class="rdl" text-anchor="${L[0] + 40 > W ? 'end' : 'start'}">${rvFmtS(L[2], k)}</text>`; }
   });
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label || 'Chart')}">${g}</svg>`;
 }
@@ -3994,9 +3998,11 @@ function revDash() {
   const pl = Object.assign({}, D.pl); pl.series = pl.series.map(s => Object.assign({}, s, { zeroGap: true, dash: s.name === 'Prior Year' ? '5 4' : '' }));
   // debtors: balance & receipts per month, recovery rate on its own panel
   const m = D.debt.months.filter((_, i) => D.debt.bal[i]), dch = { t: 'chart', title: `Debtors: month-end balance, receipts and recovery rate (${rvFY()})`, cats: m, series: [{ name: 'Debtors outstanding', type: 'bar', vals: D.debt.bal.slice(0, m.length), fmt: '"R"' }, { name: 'Received', type: 'bar', vals: D.debt.rec.slice(0, m.length), fmt: '"R"' }, { name: 'Recovery rate', type: 'line', y2: true, vals: D.debt.rate.slice(0, m.length), fmt: '0%' }] };
+  // YTD average debtors recovery rate by year: the same chart as on the Debtors review for the selected month
+  const aveRec = (REV.sections || []).flatMap(s => s.blocks || []).find(b => b.t === 'chart' && /YTD\s*AVE.*RECOVERY/i.test(b.title || ''));
   const links = `<div class="rlinks">${REV_TABS.map(([id, l]) => `<button class="chip2" data-t="rv-${id}">${esc(l)} →</button>`).join('')}</div>`;
   return `${rvHead('Dashboard · Monthly Financial Review', `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}.`)}
-  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvChart(Object.assign(pl, { note: `Solid bars: actual to ${m[m.length - 1]}. Faded bars: forecast for the rest of ${rvFY()}. Dashed line: prior year.` }), { keepTail: true, fcFrom: m.length })}${rvChart(dch)}</div>
+  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvChart(Object.assign(pl, { note: `Solid bars: actual to ${m[m.length - 1]}. Faded bars: forecast for the rest of ${rvFY()}. Dashed line: prior year.` }), { keepTail: true, fcFrom: m.length })}${rvChart(dch)}${aveRec ? rvBlock(aveRec) : ''}</div>
   <h3 class="rh">Review sections</h3>${links}`;
 }
 // header tiles for the dashboard and review tabs
