@@ -296,7 +296,7 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 <section class="band plate"><div class="wrap">
   <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><span class="atag team" title="Team version">TEAM</span><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns">
     <div class="addm" hidden><button class="btn" id="addb" aria-haspopup="menu" aria-expanded="false">+ Data Input ▾</button><div class="addmenu" id="addmenu" role="menu" hidden><label role="menuitem" for="file">Choose files…<span>PDF, CSV or workbook</span></label><label role="menuitem" for="dir">Choose a folder…<span>Reads every file in the folder and its subfolders</span></label></div></div><input id="file" type="file" accept="application/pdf,.pdf,.xlsx,.xlsm,.csv,text/csv" multiple hidden><input id="dir" type="file" webkitdirectory directory multiple hidden>
-    <button class="btn ghost" id="xl" hidden>Download Excel</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
+    <button class="btn ghost" id="xl" hidden title="Every tab in one Excel file (the AFS tab has its own Excel download)">Download Excel (all tabs)</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
     <div class="pbtns" id="pbtns"><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Monthly income and expenses"></svg></div>
@@ -3060,14 +3060,14 @@ $('#pvprint').addEventListener('click', async () => { if (!deskWin) return; try 
 $('#pr1').addEventListener('click', () => printPdf([tab]));
 $('#prall').addEventListener('click', () => printPdf([].concat(REV ? ['sum'] : [], FIN ? ['is', 'bs', 'isg', 'bsg'] : [], REV ? REV_TABS.map(x => 'rv-' + x[0]) : [])));
 $('#xl').addEventListener('click', async () => {
-  if (!downloads || (!TX.length && !FIN)) return;
+  if (!downloads || (!TX.length && !FIN && !REV)) return;
   try {
     const wb = TX.length ? await buildWorkbook(ExcelJS, TX, STATUS, INV, null, null, null, null, { isYe }) : new ExcelJS.Workbook();
     for (const nm of [SHEETS.mtm, SHEETS.gr, SHEETS.inv]) { const w = wb.getWorksheet(nm); if (w) wb.removeWorksheet(w.id); }
-    stmtSheets(wb);
-    { const ord = ['Income Statement', 'Balance Sheet', SHEETS.sum, SHEETS.mtm, SHEETS.gr, SHEETS.tx, SHEETS.inv]; wb.worksheets.forEach(w => { const k = ord.indexOf(w.name); w.orderNo = k < 0 ? 100 + w.id : k; }); }
+    stmtSheets(wb); allTabsSheets(wb);
+    { const ord = ['Dashboard', 'Income Statement', 'Balance Sheet', 'Graphs – IS', 'Graphs – BS'].concat(REV_TABS.map(x => x[1]), [SHEETS.sum, SHEETS.mtm, SHEETS.gr, SHEETS.tx, SHEETS.inv]); wb.worksheets.forEach(w => { const k = ord.indexOf(w.name); w.orderNo = k < 0 ? 100 + w.id : k; }); }
     const buf = await wb.xlsx.writeBuffer();
-    await downloads.save({ filename: `MRS-Finances-${entLabel().replace(/[^A-Za-z0-9+]+/g, '-')}-F${finSel.y}${SUM.months.length ? '-' + SUM.months[SUM.months.length - 1] : ''}.xlsx`, data: buf }); }
+    await downloads.save({ filename: `MRS-Finances-All-Tabs-${entLabel().replace(/[^A-Za-z0-9+]+/g, '-')}-F${finSel.y}${SUM.months.length ? '-' + SUM.months[SUM.months.length - 1] : ''}.xlsx`, data: buf }); }
   catch (e) { if (e && e.code !== 'declined') toast('Could not create the Excel file: ' + (e.message || e.code || e), 5000); }
 });
 {
@@ -3444,6 +3444,91 @@ function stmtPdf(doc, w, X) {
       doc.setTextColor(0);
     });
   }
+}
+// ----- Excel: every tab's information in one workbook (the AFS tab has its own Excel download)
+function allTabsSheets(wb) {
+  const navy = 'FF0A2540', pale = 'FFBDD7EE', font = { name: 'Arial', size: 10 }, RF = '"R "#,##0;("R "#,##0);"–"', PF = '0.0%;(0.0%);"–"', NF = '#,##0.##;(#,##0.##);"–"';
+  const used = new Set(wb.worksheets.map(w => w.name));
+  const sheetName = s => { let n = String(s).replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31), b = n, k = 2; while (used.has(n)) n = (b.slice(0, 28) + ' ' + k++); used.add(n); return n; };
+  const mk = (name, title, sub) => {
+    const X = wb.addWorksheet(sheetName(name), { views: [{ zoomScale: 80 }] });
+    X.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.315, right: 0.315, top: 0.354, bottom: 0.354, header: 0.315, footer: 0.315 } };
+    X.headerFooter = { oddFooter: '&L' + String(title).replace(/&/g, '&&') + '&RPage &P of &N' };
+    X.getColumn(1).width = 46;
+    X.getCell('A1').value = title; X.getCell('A1').font = { name: 'Arial', size: 14, bold: true, color: { argb: navy } };
+    if (sub) { X.getCell('A2').value = sub; X.getCell('A2').font = { ...font, italic: true, color: { argb: 'FF555555' } }; }
+    X._r = 4; return X;
+  };
+  const hdr = (X, vals) => { const row = X.getRow(X._r++); vals.forEach((v, i) => { const c = row.getCell(i + 1); c.value = v == null ? '' : String(v); c.font = { ...font, bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: navy } }; c.alignment = { horizontal: i ? 'center' : 'left', vertical: 'middle', wrapText: true }; }); return row; };
+  const ttl = (X, t, note) => { X._r++; const c = X.getCell(X._r++, 1); c.value = t; c.font = { name: 'Arial', size: 11, bold: true, color: { argb: navy } }; if (note) { const n = X.getCell(X._r++, 1); n.value = note; n.font = { ...font, italic: true, color: { argb: 'FF555555' } }; } };
+  const put = (X, vals, fmts, bold) => { const row = X.getRow(X._r++); vals.forEach((v, i) => { const c = row.getCell(i + 1); c.value = v == null || v === '' ? null : v; c.font = { ...font, bold: !!bold }; const f = fmts && fmts[i]; if (typeof v === 'number') c.numFmt = f === 'p' ? PF : f === 'n' ? NF : RF; }); return row; };
+  const widen = (X, n) => { for (let k = 2; k <= n; k++) if ((X.getColumn(k).width || 0) < 15) X.getColumn(k).width = 15; };
+  // a review / dashboard table block
+  const table = (X, b) => {
+    if (!b || !b.rows || !b.rows.length) return 0;
+    ttl(X, rvTitle(b.title), b.note);
+    const nc = Math.max(b.head ? b.head.length : 0, ...b.rows.map(r => r.v.length));
+    if (b.group) { const row = X.getRow(X._r++); let c = 1; b.group.forEach(([t, n]) => { const cell = row.getCell(c); cell.value = t; cell.font = { ...font, bold: true, color: { argb: navy } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: pale } }; cell.alignment = { horizontal: 'center' }; if (n > 1) X.mergeCells(X._r - 1, c, X._r - 1, c + n - 1); c += n; }); }
+    if (b.head) hdr(X, b.head.map(h => rvTitle(h || '')));
+    b.rows.forEach(r => { const f = String(r.v[0] == null ? '' : r.v[0]); put(X, r.v, r.k, /^(total|grand total|net|gross profit|balance)/i.test(f.trim())); });
+    return nc;
+  };
+  // a chart block: its data as a table (categories across, one row per series)
+  const chart = (X, b) => {
+    if (!b || !b.series || !b.series.length) return 0;
+    ttl(X, rvTitle(b.title) + ' (chart data)', b.note);
+    const cats = b.cats || b.series[0].cats || [];
+    hdr(X, ['Series'].concat(cats));
+    b.series.forEach(s => { const k = rvKind(Object.assign({ vals: [] }, s), b); put(X, [s.name].concat(s.vals || []), [''].concat((s.vals || []).map(() => k))); });
+    return cats.length + 1;
+  };
+  const block = (X, b) => b.t === 'table' ? table(X, b) : b.t === 'chart' ? chart(X, b) : (ttl(X, rvTitle(b.title), 'Picture in the app – not included in Excel.'), 1);
+  // 1. Dashboard
+  if (REV || FIN) {
+    const X = mk('Dashboard', 'Dashboard · Monthly Financial Review', REV ? `MRS Consolidated (MRS + MRSFR) · ${REV.dash.month} · ${rvAsAt()}` : 'MRS Consolidated (MRS + MRSFR)');
+    let nc = 3;
+    if (REV) {
+      const tmp = document.createElement('div'); tmp.innerHTML = revTiles().T.join('');
+      ttl(X, 'Header tiles'); hdr(X, ['Measure', 'Value', 'Detail']);
+      [...tmp.children].forEach(k => put(X, [k.querySelector('span').textContent, k.querySelector('b').textContent, [...k.querySelectorAll('small')].map(x => x.textContent).join(' ')]));
+      const G = REV.dash.gauges.filter(g => g && g.title);
+      if (G.length) { ttl(X, 'Gauges'); hdr(X, ['Measure', 'Actual', 'Budget', 'Variance to budget (debtors: recovery rate)']); G.forEach(g => put(X, [rvTitle(g.title), g.kind === 'rec' ? null : g.act, g.kind === 'rec' ? null : g.bud, g.pct], ['', 'r', 'r', 'p'])); }
+    }
+    // the year-on-year profit chart
+    const l = FIN && FIN.ents && FIN.ents.cons && FIN.ents.cons.is.find(r => r.r === 88);
+    if (l) {
+      const y0 = FIN.y0is, last = y0 + l.a.length - 1, cats = [];
+      for (let yr = 2018; yr < last; yr++) cats.push(['F' + yr, l.a[yr - y0], l.b ? l.b[yr - 2018] : null]);
+      ttl(X, 'MRS Consolidated – Surplus/(Deficit) before Interco and Tax (chart data)', 'Past years are full years (July–June); the dashboard chart adds F' + last + ' year to date and full-year forecast.');
+      hdr(X, ['Year'].concat(cats.map(c => c[0]))); put(X, ['MRS Actual-Profit'].concat(cats.map(c => c[1]))); put(X, ['MRS Budget-Profit'].concat(cats.map(c => c[2] && Math.abs(c[2]) >= 1 ? c[2] : null)));
+      nc = Math.max(nc, cats.length + 1);
+    }
+    if (REV) {
+      const D = REV.dash;
+      if (D.pl && D.pl.series) nc = Math.max(nc, chart(X, Object.assign({ title: D.pl.title || 'Profit/(Loss) excl interco and tax by month' }, D.pl)));
+      if (D.debt && D.debt.months) { ttl(X, 'Debtors balances and receipts'); hdr(X, ['Month'].concat(D.debt.months)); Object.keys(D.debt).filter(k => Array.isArray(D.debt[k]) && k !== 'months').forEach(k => put(X, [({ bal: 'Debtors balance', rec: 'Receipts' })[k] || k].concat(D.debt[k]), [''].concat(D.debt[k].map(v => Math.abs(v) <= 1.5 && v !== 0 ? 'p' : 'r')))); nc = Math.max(nc, D.debt.months.length + 1); }
+      if (D.fcst && D.fcst.hist) { ttl(X, 'Profit/(Loss) forecast (excl interco and tax)', 'R million; growth on the prior year.'); hdr(X, ['Year', 'Profit (R mil)', 'Growth']); D.fcst.hist.forEach(h => put(X, h, ['', 'n', 'p'])); }
+      [D.pyIE, D.pyRec].forEach(b => { if (b) nc = Math.max(nc, table(X, b)); });
+    }
+    widen(X, nc); X.getColumn(3).width = Math.max(X.getColumn(3).width || 0, 18);
+  }
+  // 2. Graphs tabs: every line item by financial year
+  if (FIN) for (const kind of ['is', 'bs']) {
+    const nm = kind === 'is' ? 'Income Statement' : 'Balance Sheet', rows = finGraphRows(kind);
+    if (!rows.length) continue;
+    const X = mk('Graphs – ' + (kind === 'is' ? 'IS' : 'BS'), `Graphs · ${nm} · ${entLabel()}`, `Every line item by financial year (the data behind the graphs). Amounts in Rand. ${finNote(kind)}`);
+    const S0 = finSeries(rows[0].l, kind), withB = kind === 'is' && !finIsTrust();
+    hdr(X, ['Line item'].concat(S0.map(s => `F${s.y}${s.t !== 'Actual' ? ' ' + s.t : ''}`), withB ? S0.map(s => `F${s.y} Budget`) : []));
+    rows.forEach(x => { const S = finSeries(x.l, kind); put(X, [x.l.l + (x.l.acc ? ` (${x.l.acc})` : '')].concat(S.map(s => s.v), withB ? S.map(s => s.b) : []), null, ['tot', 'net', 'subt'].includes(x.cls)); });
+    X.views = [{ state: 'frozen', xSplit: 1, ySplit: 4, zoomScale: 80 }];
+    widen(X, S0.length * (withB ? 2 : 1) + 1);
+  }
+  // 3. Monthly review tabs
+  if (REV && REV.sections) REV_TABS.forEach(([id, lab]) => {
+    const sec = REV.sections.find(s => s.id === id); if (!sec || !sec.blocks || !sec.blocks.length) return;
+    const X = mk(lab, `${rvTitle(sec.title || lab)} · Monthly Review`, `MRS Consolidated · ${REV.dash.month} · ${rvAsAt()}`);
+    let nc = 2; sec.blocks.forEach(b => { nc = Math.max(nc, block(X, b) || 0); }); widen(X, nc);
+  });
 }
 // ----- Excel sheets for the current selection
 function stmtSheets(wb) {
