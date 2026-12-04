@@ -131,8 +131,12 @@ body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
       finally { btn.disabled = false; btn.textContent = 'Save new code'; }
     });
     var saved = null; try { saved = localStorage.getItem('mrs-cfo-key'); } catch (e) {}
-    if (saved) open(b64(saved)).catch(function(){ try { localStorage.removeItem('mrs-cfo-key'); } catch (e) {} });
-    loadFiles().then(function(){ var sel = document.getElementById('lname'); KEYS.users.forEach(function(u){ var o = document.createElement('option'); o.textContent = u.n; sel.appendChild(o); }); try { var ln = localStorage.getItem('mrs-cfo-name'); if (ln) sel.value = ln; } catch (e) {} }).catch(function(){ document.getElementById('lerr').textContent = 'Could not load the app. Check your connection and try again.'; });
+    if (saved) {
+      var sname = ''; try { sname = localStorage.getItem('mrs-cfo-name') || ''; } catch (e) {}
+      var hint = document.createElement('p'); hint.textContent = 'This device stays unlocked' + (sname ? ' for ' + sname : '') + ': choose your name to open the app, or use Change my access code below.'; g.querySelector('form label').before(hint);
+      document.getElementById('lname').addEventListener('change', function(){ if (this.value && this.value === sname && document.body.classList.contains('lgated')) open(b64(saved)).catch(function(){ try { localStorage.removeItem('mrs-cfo-key'); } catch (e) {} hint.textContent = 'Enter your access code.'; }); });
+    }
+    loadFiles().then(function(){ var sel = document.getElementById('lname'); KEYS.users.forEach(function(u){ var o = document.createElement('option'); o.textContent = u.n; sel.appendChild(o); }); try { var ln = localStorage.getItem('mrs-cfo-name'); if (ln && !saved) sel.value = ln; } catch (e) {} }).catch(function(){ document.getElementById('lerr').textContent = 'Could not load the app. Check your connection and try again.'; });
     g.querySelector('form').addEventListener('submit', async function(e){
       e.preventDefault(); var btn = document.getElementById('lbtn'), err = document.getElementById('lerr'), c = document.getElementById('lcode');
       err.textContent = ''; btn.disabled = true; btn.textContent = 'Checking…';

@@ -3116,7 +3116,10 @@ async function unwrap(name, code) {
 fetch('keys.json', { cache: 'no-store' }).then(r => r.json()).then(async k => {
   KEYS = k; $('#gname').innerHTML = '<option value="">Choose…</option>' + k.users.map(u => `<option>${esc(u.n)}</option>`).join('');
   let saved = null; try { saved = JSON.parse(localStorage.getItem('mrs-staff-key') || 'null'); } catch (e) { }
-  if (saved && saved.k) { try { await openData(b64(saved.k)); $('#gname').value = saved.n || ''; return; } catch (e) { try { localStorage.removeItem('mrs-staff-key'); } catch (x) { } } }
+  if (saved && saved.k) {
+    $('#gname').closest('label').insertAdjacentHTML('beforebegin', `<p class="note" id="gsv" style="margin:0">This device stays unlocked${saved.n ? ' for ' + esc(saved.n) : ''}: choose your name to open the app.</p>`);
+    $('#gname').addEventListener('change', async () => { if ($('#gname').value !== saved.n || !document.body.classList.contains('locked')) return; try { await openData(b64(saved.k)); } catch (e) { try { localStorage.removeItem('mrs-staff-key'); } catch (x) { } $('#gsv').textContent = 'Enter your access code.'; } });
+  }
   renderView();
 }).catch(e => { $('#gerr').textContent = 'Could not load the app. Check your connection and try again.'; });
 $('#gatef').addEventListener('submit', async e => {
