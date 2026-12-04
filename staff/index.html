@@ -3997,12 +3997,13 @@ function rvSubsRec() {
   }).join('');
 }
 // monthly Profit/(Loss) graph (Dashboard and Forecast)
-function rvPlChart(wide) {
+function rvPlChart(wide, span) {
   const D = REV.dash; if (!D.pl) return '';
   const m = D.debt.months.filter((_, i) => D.debt.bal[i]), pl = Object.assign({}, D.pl);
   pl.series = pl.series.map(s => Object.assign({}, s, { zeroGap: true, dash: s.name === 'Prior Year' ? '5 4' : '', nolab: s.type === 'line' }));
   pl.note = `Solid bars: actual to ${m[m.length - 1]}. Faded bars: forecast for the rest of ${rvFY()}. Dashed lines: budget and prior year.`;
-  return rvChart(pl, { keepTail: true, fcFrom: m.length, wide: !!wide, h: wide ? 300 : 330 });
+  const c = rvChart(pl, { keepTail: true, fcFrom: m.length, wide: !!wide || !!span, h: span ? 330 : wide ? 300 : 330 });
+  return span ? c.replace('class="rcard wide"', 'class="rcard span2 w-only"') : c;
 }
 // ----- extra workbook data: station summary and capex Alternative Budget Summary
 var EXT = null, EXT_P = null;
@@ -4227,6 +4228,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 table.rt .tog{margin-right:6px}
 table.rt th{white-space:normal!important;vertical-align:bottom;line-height:1.25}table.rt{font-size:12.5px}table.rt td{padding:4px 6px}table.rt th{padding:5px 6px}
 table.rt th.hlc,table.rt tr.grp th.hlc{background:light-dark(#d6e8fa,#24476e)!important;color:var(--ink)!important}
+.rgrid>.w-only{display:none}@media (min-width:1450px){.rgrid>.span2{grid-column:span 2}.rgrid>.w-only{display:block}.rgrid>.nw-only{display:none}}
 .rcard.rbot{display:flex;flex-direction:column;justify-content:flex-end}
 </style>`);
 function revSection(id) {
@@ -4363,7 +4365,7 @@ function revDash() {
   const yo0 = hist.map(h => `<td class="num${h[2] < 0 ? ' neg' : ''}">${h[2] == null ? '–' : (h[2] >= 0 ? '+' : '−') + rvP(Math.abs(h[2]), 0)}</td>`).join('');
   const fcard = `<figure class="rcard"><figcaption>Annual forecast profit</figcaption>
     <div class="fbig"><div><span>${rvFY()} forecast</span><b>${esc(rvM(F.ann[1] * 1e6))}</b></div><div><span>${rvPY()} actual</span><b>${esc(rvM(F.ann[0] * 1e6))}</b></div><div><span>Excess/(shortfall)</span><b class="${F.annPct < 0 ? 'neg' : 'pos'}">${F.annPct < 0 ? '−' : '+'}${esc(rvP(Math.abs(F.annPct)))}</b></div></div>
-    ${rvPanel(fc.cats, [{ name: 'Profit/(loss)', type: 'bar', vals: fc.series[0].vals, col: 'var(--s1)' }], 'r', { h: 200, label: fc.title })}
+    ${rvPanel(fc.cats, [{ name: 'Profit/(loss)', type: 'bar', vals: fc.series[0].vals, col: 'var(--s1)' }], 'r', { h: 330, label: fc.title })}
     <p class="rnote">Bars show profit/(loss) excl interco and tax per year, with the change on the year before in brackets. ${rvFY()} is the forecast.</p></figure>`;
   const pl = Object.assign({}, D.pl); pl.series = pl.series.map(s => Object.assign({}, s, { zeroGap: true, dash: s.name === 'Prior Year' ? '5 4' : '' }));
   // debtors: balance & receipts per month, recovery rate on its own panel
@@ -4372,7 +4374,7 @@ function revDash() {
   const aveRec = Object.values(rvSecs()).flatMap(s => s.blocks || []).find(b => b.t === 'chart' && /YTD\s*AVE.*RECOVERY/i.test(b.title || ''));
   const links = `<div class="rlinks">${REV_TABS.map(([id, l]) => `<button class="chip2" data-t="rv-${id}">${esc(l)} →</button>`).join('')}</div>`;
   return `${rvHead('Dashboard · Monthly Financial Review', `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}.`)}
-  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvPlChart(false)}${rvChart(dch)}${aveRec ? rvBlock(aveRec).replace('class="rcard', 'class="rcard rbot') : ''}</div>
+  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvPlChart(false, true)}${rvPlChart(false).replace('class="rcard', 'class="rcard nw-only')}${aveRec ? rvChart(aveRec, { h: 430 }) : ''}${rvChart(dch, { wide: true }).replace('class="rcard wide"', 'class="rcard span2 w-only"')}${rvChart(dch).replace('class="rcard', 'class="rcard nw-only')}</div>
   <h3 class="rh">Review sections</h3>${links}`;
 }
 // header tiles for the dashboard and review tabs
@@ -4431,7 +4433,7 @@ async function revPrep(which) {
       sec.cards = [];
       if (w !== 'sum' && rvHl(w.slice(3))) sec.kpis = rvHl(w.slice(3)).t.map(t => ({ l: t.l, v: t.v, s: t.s.join(' · ') + (t.c ? '  ' + t.c[0] : ''), dn: !!(t.c && t.c[1] === 'dn') }));
       if (w === 'sum') { const t = document.createElement('div'); t.innerHTML = revTiles().T.join(''); sec.kpis = [...t.children].map(k => ({ l: k.querySelector('span').textContent, v: k.querySelector('b').textContent, s: [...k.querySelectorAll('small')].map(x => x.textContent).join(' '), dn: !!k.querySelector('i.dn') })); }
-      for (const f of box.querySelectorAll('.rgrid > .rcard')) {
+      for (const f of box.querySelectorAll('.rgrid > .rcard')) { if (getComputedStyle(f).display === 'none') continue;
         const card = { title: (f.querySelector('figcaption') || {}).textContent || '', parts: [] };
         for (const el of f.children) {
           if (el.tagName === 'FIGCAPTION') continue;
