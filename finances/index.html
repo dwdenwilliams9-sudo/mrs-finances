@@ -4064,10 +4064,9 @@ function rvSecs() {
     { const vv = st.map(k => ytd.v[k]), ok = vv.filter(x => x != null), all = ok.reduce((a, x) => a + x, 0) / (ok.length || 1);
       adoYtd = { t: 'chart', title: `YTD Average Days Outstanding per Station (${rvFyOf(REV.key)})`, fmt: 'n', cats: st, series: [{ name: 'YTD average days', type: 'bar', vals: vv }, { name: `Average of the stations: ${Math.round(all)} days`, type: 'line', vals: st.map(() => all), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#c00000,#ff8a8a)' }], note: `Each station's average days outstanding over all ${ytd.n} update dates in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` }; }
     return { t: 'chart', title: 'Average Days Outstanding for Incomplete Sales Orders', fmt: 'n', wide: true, cats: st,
-      series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#c00000,#ff8a8a)' }, { name: `YTD average days per station: ${st.map(k => k + ' ' + (ytd.v[k] == null ? '–' : ytd.v[k])).join(' · ')}`, type: 'line', vals: st.map(k => ytd.v[k]), col: 'light-dark(#0a2540,#e6edf3)', labPre: 'YTD avg ', labPost: ' days' }]),
-      note: `Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates of this review. The solid line is each station's average over every update date in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` };
+      series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `YTD average (${ytd.n} dates)`, type: 'bar', vals: st.map(k => ytd.v[k]), col: 'light-dark(#0a2540,#9fb7d0)' }, { name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#c00000,#ff8a8a)' }]),
+      note: `Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates of this review. The dark bar is each station's YTD average over every update date in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` };
   });
-  if (adoYtd && S.orders) { const i = S.orders.blocks.findIndex(b => b.t === 'chart' && /average days outstanding/i.test(b.title || '')); S.orders.blocks.splice(i + 1, 0, adoYtd); }
   return REV.__secs = S;
 }
 function rvSec(id) { return REV ? rvSecs()[id] || null : null; }
