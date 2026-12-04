@@ -315,7 +315,7 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 <div id="gate" class="gate"><form id="gatef" class="gbox" autocomplete="off"><img src="mrs-badge.png" alt="Mines Rescue Services badge" class="gbadge"><h2>MRS Finances</h2><p class="note" style="margin:0">Choose your name and enter your personal access code.</p>
 <label>Name<select id="gname"></select></label><label>Access code<input id="gcode" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12"></label>
 <label class="chk" style="color:var(--ink)"><input type="checkbox" id="grem" style="min-height:0;width:18px;height:18px"> Stay unlocked on this device</label>
-<p class="bad" id="gerr" role="alert" style="margin:0;font-size:14px"></p><button class="btn" type="submit" id="gbtn">Open</button><p class="note" style="margin:0">Confidential: for authorised MRS staff only. Ask the CFO for an access code.</p></form></div><div id="toast" role="status"></div>
+<p class="bad" id="gerr" role="alert" style="margin:0;font-size:14px"></p><button class="btn" type="submit" id="gbtn">Open</button><p class="note" style="margin:0">Confidential: for authorised MRS staff only. Ask the CFO for an access code.</p><p class="note" style="margin:0"><b>Forgot your code, or want a new one?</b> Ask the CFO (Den Williams) to reset it; he sets new codes from the PRIVATE app.</p></form></div><div id="toast" role="status"></div>
 <div id="pw" class="modal" hidden><form id="pwf" class="mbox"><h2>Password needed</h2><p class="note" style="margin:0"><span id="pwn"></span> is password-protected. The app first tries the password in the file name and any passwords you asked it to remember.</p><label>Password<input id="pwi" type="password" autocomplete="off"></label><label class="chk" style="color:var(--ink)"><input type="checkbox" id="pwr" checked style="min-height:0;width:18px;height:18px"> Remember this password for future statements (saved privately to your account)</label><p class="bad" id="pwe" style="margin:0;font-size:14px"></p><div class="mrow"><button type="button" class="btn sec2" id="pwx">Skip this file</button><button class="btn" type="submit">Open</button></div></form></div>
 <div id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvt"><div class="pvbar"><div><b id="pvt">Print preview</b> <span id="pvcount" class="muted"></span><div id="pvnote" class="pvnote"></div></div><div class="pvbtns"><button class="btn" id="pvprint" hidden>Print</button><button class="btn" id="pvsave">Save PDF</button><button class="btn sec2" id="pvclose">Close</button></div></div><div id="pvpages"></div></div><div id="tip" role="tooltip"></div>
 <div id="nc" class="modal" hidden><form id="ncf" class="mbox"><h2>New category</h2>
@@ -2909,9 +2909,9 @@ function pwPanel() {
   return `<h2 style="margin-top:28px">Remembered statement passwords</h2><p class="note" style="margin:0">Tried automatically on password-protected statements. Saved privately to your account.</p><div class="cats">${pdfPw.map((p, i) => `<div class="chip"><span>Password ${i + 1}: ${'•'.repeat(Math.min(12, p.length))}</span><button data-delpw="${i}">Forget</button></div>`).join('')}</div>`;
 }
 function stView() {
-  if (!statements.length) return srcFilesPanel() + invFiles() + pwPanel();
+  if (!statements.length) return srcFilesPanel() + accessPanel() + invFiles() + pwPanel();
   const s = statements.slice().sort((a, b) => a.account < b.account ? -1 : a.account > b.account ? 1 : b.date < a.date ? -1 : 1);
-  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + srcFilesPanel() + invFiles() + pwPanel();
+  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + srcFilesPanel() + accessPanel() + invFiles() + pwPanel();
 }
 const PIEC = ['#ff5c8a', '#0a2540', '#4fa3d9', '#f4a259', '#5b8e7d', '#8e6c8a', '#e3c567', '#2e86ab', '#b0b7bf'];
 function pieSlices(list) {
@@ -4152,6 +4152,37 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (!(e.target.matches && e.target.matches('[data-capfull]'))) return; capSt.full = e.target.checked; capSave(); const y = scrollY; renderView(); scrollTo(0, y); });
 // Forecast table: + / − on Total income and Total expenses
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fctog]'); if (!b || tab !== 'rv-fc') return; fcSt.coll = Object.assign({}, fcSt.coll); fcSt.coll[b.dataset.fctog] = !fcSt.coll[b.dataset.fctog]; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); });
+// Data Input (GitHub PRIVATE app): reset anyone's access code for the PRIVATE app or the staff apps
+var ACU = null, ACU_P = null;
+function acLoad() {
+  if (ACU_P || !window.__mrsKeys || !window.__mrsKeys.hasToken()) return;
+  ACU_P = Promise.all([window.__mrsKeys.listUsers('fin').catch(() => []), window.__mrsKeys.listUsers('staff').catch(() => [])]).then(([f, s]) => { ACU = { fin: f, staff: s }; if (tab === 'st') { const y = scrollY; renderView(); scrollTo(0, y); } });
+}
+function accessPanel() {
+  if (!window.__mrsKeys || !window.__AFS_PUBLISH) return '';
+  const tok = window.__mrsKeys.hasToken(); if (!tok) return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0">To change access codes here, first save your GitHub access key: on the AFS tab press <b>Publish to TEAM app</b> and tick the box to remember the key on this device.</p>`; acLoad();
+  const opt = w => ((ACU && ACU[w]) || []).map(n => `<option>${esc(n)}</option>`).join('');
+  return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0 0 8px">Set a new access code for anyone, for the PRIVATE app or the staff apps (the GitHub staff app and the staff Claude app). Give the person the new code yourself; their old code stops working within about a minute.</p>
+  <form id="acf" class="acf" autocomplete="off"><label>App<select id="acw"><option value="staff">Staff apps</option><option value="fin">PRIVATE app</option></select></label>
+  <label>Person<select id="acn">${opt('staff') || '<option value="">Loading…</option>'}</select></label>
+  <label>New code<input id="acc" type="text" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12"></label><label>New code again<input id="acc2" type="text" autocapitalize="characters" spellcheck="false" maxlength="12"></label>
+  ${tok ? '' : '<label>GitHub access key<input id="actok" type="password" placeholder="github_pat_…"></label>'}
+  <div class="acb"><button type="button" class="chip2" id="acs">Suggest a code</button><button type="submit" class="btn" id="acgo">Save new code</button></div><p class="note" id="acm" role="status" style="margin:6px 0 0"></p></form>`;
+}
+document.addEventListener('change', e => { if (e.target.id !== 'acw') return; const s = document.getElementById('acn'); if (s && ACU) s.innerHTML = (ACU[e.target.value] || []).map(n => `<option>${esc(n)}</option>`).join(''); });
+document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#acs'))) return; const c = window.__mrsKeys.suggestCode(); document.getElementById('acc').value = c; document.getElementById('acc2').value = c; });
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'acf') return; e.preventDefault();
+  const m = document.getElementById('acm'), b = document.getElementById('acgo'), w = document.getElementById('acw').value, n = document.getElementById('acn').value, c = document.getElementById('acc').value, c2 = document.getElementById('acc2').value, tk = document.getElementById('actok');
+  const pb = !n ? 'Choose the person.' : window.__mrsKeys.codeProblem(c, c2, n); if (pb) { m.className = 'bad'; m.textContent = pb; return; }
+  if (tk && !tk.value.trim()) { m.className = 'bad'; m.textContent = 'Paste your GitHub access key.'; return; }
+  b.disabled = true; b.textContent = 'Saving…'; m.className = 'note'; m.textContent = w === 'staff' ? 'Checking the staff key and saving…' : 'Saving…';
+  try { await window.__mrsKeys.setCode(w, n, c, tk ? tk.value.trim() : undefined);
+    m.className = 'ok'; m.textContent = `Saved: ${n}'s new code for the ${w === 'staff' ? 'staff apps' : 'PRIVATE app'} is ${c.toUpperCase()}. Give it to ${n}; it works within about a minute.`; document.getElementById('acc').value = ''; document.getElementById('acc2').value = ''; if (tk) tk.value = ''; }
+  catch (x) { m.className = 'bad'; m.textContent = x.message || String(x); }
+  finally { b.disabled = false; b.textContent = 'Save new code'; }
+});
+document.head.insertAdjacentHTML('beforeend', '<style>.acf{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;max-width:900px}.acf label{display:grid;gap:4px;font-size:13px;font-weight:600}.acf input,.acf select{font:inherit;min-height:38px;border:1px solid var(--rule);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}.acf .acb{display:flex;gap:8px}.acf #acm{flex-basis:100%}</style>');
 // Data Input: the files that populate the app, to re-upload each month
 var SRC = null, SRC_P = null;
 function srcLoad() {
@@ -5291,6 +5322,7 @@ window.__afsBundle = async function () {
   }
   window.__afsAfterRender = t => { if (t === 'afs') { const v = document.getElementById('view'); if (v) { v.innerHTML = view(); bind(); } } };
   window.__afsPublish = () => publishTeam();
+  window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
     const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
     const all = [...files].filter(f => !ex.includes(f));
