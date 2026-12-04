@@ -123,7 +123,7 @@ tr.wbr td,tr.wbt td{font-size:13px}tr.wbt td{border-bottom:2px solid var(--rule)
 table.fin{font-size:13.5px}table.fin td:first-child{min-width:230px;max-width:300px}table.fin th,table.fin td{padding:6px 8px}table.fin thead th{white-space:normal;min-width:92px;max-width:132px;line-height:1.25;vertical-align:bottom}table.fin thead th:first-child{max-width:none}table.fin .fgo{color:inherit;text-decoration:none;font:inherit;text-align:left;padding:0;min-height:0;font-weight:inherit}table.fin .fgo:hover{text-decoration:underline}
 table.fin tr.ch td:first-child{padding-left:28px;color:var(--mute)}table.fin tr.ch td{font-size:13px}
 table.fin tr.subt td,table.fin tr.cap td{font-weight:700}table.fin tr.tot td{background:var(--band)}
-table.fin tr.net td{background:var(--sea);color:#fff}table.fin tr.net td:first-child{background:var(--sea)}table.fin tr.net .fav,table.fin tr.net .unf,table.fin tr.net .neg{color:#fff}
+table.fin tr.net td{background:var(--sea);color:#fff}table.fin tr.net td:first-child{background:var(--sea)}table.fin tr.net .neg{color:#fff}table.fin tr.net .fav{color:#8ef0a8!important}table.fin tr.net .unf{color:#ffa3ad!important}
 table.fin td.tc{background:light-dark(#f3f8fc,#132638)}table.fin tr.tot td.tc{background:var(--band)}
 .fav{color:light-dark(#1e7a3d,#7ee2a0)!important}.unf{color:light-dark(#b4232f,#ff8b99)!important}
 .fsel{margin-top:0}.chip2:disabled{opacity:.35;cursor:default}
@@ -305,8 +305,8 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 
 <section class="band"><div class="wrap">
   <div class="bar"><div class="tabs" role="tablist" id="tabs">
-    <button role="tab" data-t="sum">Dashboard</button><button role="tab" data-t="is" aria-selected="true">Income Statement</button><button role="tab" data-t="bs">Balance Sheet</button><button role="tab" data-t="isg">Graphs – Income Statement</button><button role="tab" data-t="bsg">Graphs – Balance Sheet</button></div>
-  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-members">Member Mines & RDU</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-capex">Capex</button></div>
+    <button role="tab" data-t="sum">Dashboard</button><button role="tab" data-t="is" aria-selected="true">Income Statement</button><button role="tab" data-t="rv-stn">Station Income Statements</button><button role="tab" data-t="bs">Balance Sheet</button><button role="tab" data-t="isg">Graphs – Income Statement</button><button role="tab" data-t="bsg">Graphs – Balance Sheet</button></div>
+  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button></div>
     <label class="chk" hidden><input type="checkbox" id="partial"></label><button class="chip2" id="lockb" type="button" title="Lock the app and forget the code on this device">🔒 Lock</button></div>
   <div id="view"></div>
 </div></section>
@@ -2851,7 +2851,7 @@ const KINDLAB = { income: 'Income', expense: 'Expense', savings: 'Savings / tran
 function catOptions(sel, placeholder) {
   const o = c => `<option value="${esc(c)}"${c === sel ? ' selected' : ''}>${esc(c)}</option>`;
   return (placeholder ? `<option value="">${placeholder}</option>` : '') + CATS.slice(0, BUILTIN).map(c => o(c[0])).join('') +
-    (customCats.length ? `<optgroup label="Your categories">${customCats.map(c => o(c.name)).join('')}</optgroup>` : '') + '<option value="__new">+ New category…</option>';
+    (customCats.length ? `<optgroup label="Your categories">${customCats.map(c => o(c.name)).join('')}</optgroup>` : '') + '';
 }
 function openNew(keys) {
   ncTarget = keys; $('#ncn').value = ''; $('#nce').textContent = '';
@@ -2909,9 +2909,9 @@ function pwPanel() {
   return `<h2 style="margin-top:28px">Remembered statement passwords</h2><p class="note" style="margin:0">Tried automatically on password-protected statements. Saved privately to your account.</p><div class="cats">${pdfPw.map((p, i) => `<div class="chip"><span>Password ${i + 1}: ${'•'.repeat(Math.min(12, p.length))}</span><button data-delpw="${i}">Forget</button></div>`).join('')}</div>`;
 }
 function stView() {
-  if (!statements.length) return '<p class="muted">No bank statements loaded yet.</p>' + invFiles() + pwPanel() + catsPanel();
+  if (!statements.length) return srcFilesPanel() + invFiles() + pwPanel();
   const s = statements.slice().sort((a, b) => a.account < b.account ? -1 : a.account > b.account ? 1 : b.date < a.date ? -1 : 1);
-  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + invFiles() + pwPanel() + catsPanel();
+  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + srcFilesPanel() + invFiles() + pwPanel();
 }
 const PIEC = ['#ff5c8a', '#0a2540', '#4fa3d9', '#f4a259', '#5b8e7d', '#8e6c8a', '#e3c567', '#2e86ab', '#b0b7bf'];
 function pieSlices(list) {
@@ -3029,7 +3029,7 @@ $('#view').addEventListener('change', e => {
   else if (e.target.dataset.k && e.target.value === '__new') { const k = e.target.dataset.k; renderView(); openNew([k]); }
   else if (e.target.dataset.k) { overrides[e.target.dataset.k] = e.target.value; saveOverrides(); refresh(); toast('Category saved for this payee.', 2500); }
 });
-const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines & RDU/CIS', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
+const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
 let pvBuf = null, pvName = '', deskWin = null;
 async function printPdf(which) {
   if (!which.length || (!SUM.months.length && !REV && !which.some(w => ['inv', 'is', 'bs', 'isg', 'bsg'].includes(w)))) return;
@@ -3157,7 +3157,7 @@ const curPer = kind => { const e = finEnt(); return kind === 'bs' ? e.bsper : e.
 const fmtR = v => { if (v == null || isNaN(v)) return '–'; const k = finSel.k ? v / 1000 : v, r = Math.round(k); if (r === 0) return '–'; const s = 'R ' + Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return r < 0 ? `(${s})` : s; };
 const fmtP = p => { if (p == null || !isFinite(p)) return '–'; const r = Math.round(p * 100); return (r > 0 ? '+' : '') + r + '%'; };
 // short Rand labels for graphs, no decimals: R55m, R633k, R950
-const fmtS = v => { if (v == null || isNaN(v)) return ''; const a = Math.abs(v), sg = v < 0 ? '−' : ''; if (a < 0.5) return 'R0'; return sg + 'R' + (a >= 1e6 ? Math.round(a / 1e6) + 'm' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a)); };
+const fmtS = v => { if (v == null || isNaN(v)) return ''; const a = Math.abs(v), sg = v < 0 ? '−' : ''; if (a < 0.5) return 'R0'; return sg + 'R' + (a >= 1e6 && a < 9.95e6 ? (a / 1e6).toFixed(1).replace('.', ',').replace(/,0$/, '') + 'm' : a >= 1e6 ? Math.round(a / 1e6) + 'm' : a >= 1e3 ? Math.round(a / 1e3) + 'k' : Math.round(a)); };
 // rounded axis ticks
 function niceTicks(lo, hi) { const span = hi - lo || 1, raw = span / 3, p = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(m => m * p).find(m => m >= raw) || p * 10; const t = []; for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) t.push(Math.round(v)); return { t, lo: Math.min(lo, Math.floor(lo / st) * st), hi: Math.max(hi, Math.ceil(hi / st) * st) }; }
 const pctOf = (a, b) => a == null || b == null || Math.abs(b) < 0.5 ? null : (a - b) / Math.abs(b);
@@ -3238,7 +3238,7 @@ function finPicker(kind) {
 const finColl = new Set((() => { try { return JSON.parse(localStorage.getItem('mrs-stmt-coll') || '[]'); } catch (e) { return []; } })());
 const finCollSave = () => { try { localStorage.setItem('mrs-stmt-coll', JSON.stringify([...finColl])); } catch (e) { } };
 function finTree(kind) {
-  const L = finLines(kind), S = kind === 'is' ? finSect(L) : L.map(() => 'bs'), st = [], out = [];
+  const L = finLines(kind), S = kind === 'is' ? finSect(L) : (() => { let c = 'inc'; return L.map(l => { const n = String(l.l || '').toUpperCase(); if (l.k === 'h') c = /^LIABILIT/.test(n) ? 'exp' : 'inc'; if (/EQUITY AND LIABILIT/.test(n)) return 'inc'; return c; }); })(), st = [], out = [];
   const pre = (finIsTrust() ? 't' : 'c') + '|' + kind + '|';
   L.forEach((l, i) => {
     const cls = kind === 'is' ? ({ tot: 'tot', sub: 'subt', res: 'net' }[l.k] || (l.p ? 'ch' : '')) : ({ h: 'hd', sec: 'tot', cap: 'cap', det: 'ch' }[l.k] || '');
@@ -3265,7 +3265,7 @@ function finTree(kind) {
 function finRows(kind, all) {
   return finTree(kind).filter(x => (finSel.det || x.cls !== 'ch') && (all || !x.anc.some(k => finColl.has(k))));
 }
-const finTone = (sect, v) => { if (v == null || Math.abs(v) < 0.5 || sect === 'bs') return ''; const good = sect === 'exp' ? v < 0 : v > 0; return good ? 'fav' : 'unf'; };
+const finTone = (sect, v, p) => { if (v == null || !isFinite(v) || Math.abs(v) < (p ? 0.0005 : 0.5)) return ''; const good = sect === 'exp' ? v < 0 : v > 0; return good ? 'fav' : 'unf'; };
 function finHeader(kind, graphs) {
   const pk = kind; kind = kind.replace(/g$/, '');
   const ys = finYears(kind), e = finEnt();
@@ -3294,7 +3294,7 @@ function stmtView(kind) {
   const th = cols.map(c => `<th>${esc(c.h)}<small>${esc(c.s)}</small></th>`).join('');
   const body = rows.map(({ l, cls, sect, key }) => {
     if (cls === 'hd') return `<tr class="sec"><td colspan="${cols.length + 1}">${key ? `<button class="tog" data-fcoll="${esc(key)}" aria-expanded="${!finColl.has(key)}" aria-label="${finColl.has(key) ? 'Expand' : 'Collapse'} ${esc(l.l)}">${finColl.has(key) ? '+' : '−'}</button>` : ''}${esc(l.l)}</td></tr>`;
-    const tds = cols.map(c => { const v = c.g(l); const t = c.v ? finTone(sect, c.p ? (v == null ? null : v) : v) : ''; return `<td class="${[t, !c.p && v != null && v < 0 && !t ? 'neg' : '', c.main ? 'tc' : ''].filter(Boolean).join(' ')}">${c.p ? fmtP(v) : fmtR(v)}</td>`; }).join('');
+    const tds = cols.map(c => { const v = c.g(l); const t = c.v ? finTone(sect, v, c.p) : ''; return `<td class="${[t, !c.p && v != null && v < 0 && !t ? 'neg' : '', c.main ? 'tc' : ''].filter(Boolean).join(' ')}">${c.p ? fmtP(v) : fmtR(v)}</td>`; }).join('');
     const acc = l.acc ? `<span class="ov">${esc(l.acc)}</span>` : '';
     const tg = key ? `<button class="tog" data-fcoll="${esc(key)}" aria-expanded="${!finColl.has(key)}" aria-label="${finColl.has(key) ? 'Expand' : 'Collapse'} ${esc(l.l)}">${finColl.has(key) ? '+' : '−'}</button>` : '<span class="togsp"></span>';
     return `<tr class="${cls}"><td>${tg}<button class="lnk2 fgo" data-fgo="${l.r}" title="Show the graph for this line">${esc(l.l)}</button>${acc}</td>${tds}</tr>`;
@@ -3337,7 +3337,7 @@ function miniChart(l, kind, sect) {
     return `<g data-tip="${esc(tip)}"><rect x="${x.toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" class="hit"/>${g}</g>`;
   }).join('');
   const sv = S.find(s => s.y === finSel.y), pv = S.find(s => s.y === finSel.y - 1);
-  const ch = sv && pv ? pctOf(sv.v, pv.v) : null, tone = finTone(sect, ch);
+  const ch = sv && pv ? pctOf(sv.v, pv.v) : null, tone = finTone(sect, ch, 1);
   return `<div class="gcard" id="fg-${l.r}"><div class="gct"><b>${esc(l.l)}</b><span>F${finSel.y} ${sv ? esc(sv.t.toLowerCase()) : ''}: <b>${fmtR(sv && sv.v)}</b> <i class="${tone}">${ch == null ? '' : fmtP(ch) + ' YoY'}</i></span></div>
   <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(l.l)} by year">${NT.t.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" class="${v === 0 ? 'g0' : 'ggrid'}"/><text x="${pl - 4}" y="${yv(v).toFixed(1)}" class="gax" dominant-baseline="central">${fmtS(v)}</text>`).join('')}${bars}</svg></div>`;
 }
@@ -3404,7 +3404,7 @@ function stmtPdf(doc, w, X) {
     rows.forEach(({ l, cls, sect }) => {
       if (cls === 'hd') { body.push([{ content: l.l, colSpan: cols.length + 1 }]); meta.push({ hd: 1 }); return; }
       body.push([(cls === 'ch' ? '    ' : '') + l.l, ...cols.map(c => { const v = c.g(l); return c.p ? fmtP(v) : fmtR(v); })]);
-      meta.push({ cls, tones: cols.map(c => c.v ? finTone(sect, c.g(l)) : ''), negs: cols.map(c => !c.p && c.g(l) != null && c.g(l) < 0) });
+      meta.push({ cls, tones: cols.map(c => c.v ? finTone(sect, c.g(l), c.p) : ''), negs: cols.map(c => !c.p && c.g(l) != null && c.g(l) < 0) });
     });
     doc.autoTable({ head, body, startY: M + 13, margin: { left: M, right: M, bottom: 14 }, theme: 'grid',
       styles: { font: 'helvetica', fontSize: Math.max(5, (rows.length > 60 ? 6.4 : 7.2) - Math.max(0, cols.length - 9) * 0.25), cellPadding: 0.9, lineColor: [210, 218, 226], lineWidth: 0.1, halign: 'right', overflow: 'ellipsize' },
@@ -3525,7 +3525,7 @@ function allTabsSheets(wb) {
   }
   // 3. Monthly review tabs
   if (REV && REV.sections) REV_TABS.forEach(([id, lab]) => {
-    const sec = REV.sections.find(s => s.id === id); if (!sec || !sec.blocks || !sec.blocks.length) return;
+    const sec = rvSec(id); if (!sec || !sec.blocks || !sec.blocks.length) return;
     const X = mk(lab, `${rvTitle(sec.title || lab)} · Monthly Review`, `MRS Consolidated · ${REV.dash.month} · ${rvAsAt()}`);
     let nc = 2; sec.blocks.forEach(b => { nc = Math.max(nc, block(X, b) || 0); }); widen(X, nc);
   });
@@ -3648,7 +3648,7 @@ function stmtSheets(wb) {
         if (f) cell.value = { formula: f, result: v == null ? undefined : (c.p ? v : Math.round(v)) };
         else cell.value = v == null ? null : (c.p ? v : Math.round(v));
         cell.numFmt = c.p ? '+0%;-0%;0%' : RF;
-        const t = c.v ? finTone(sect, v) : ''; cell.font = { ...font, bold: ['tot', 'subt', 'net', 'cap'].includes(cls) || !!c.main, color: { argb: t === 'fav' ? 'FF1E7A3D' : t === 'unf' ? 'FFB4232F' : 'FF000000' } };
+        const t = c.v ? finTone(sect, v, c.p) : ''; cell.font = { ...font, bold: ['tot', 'subt', 'net', 'cap'].includes(cls) || !!c.main, color: { argb: t === 'fav' ? 'FF1E7A3D' : t === 'unf' ? 'FFB4232F' : 'FF000000' } };
       });
       row.getCell(1).font = { ...font, bold: ['tot', 'subt', 'net', 'cap'].includes(cls), color: { argb: cls === 'ch' ? 'FF555555' : 'FF000000' } };
       const fill = cls === 'net' ? navy : cls === 'tot' ? band : null;
@@ -3672,7 +3672,7 @@ function revSetAll(all) {
   REV = REVALL.data[k] || REVALL.data[REVALL.cur];
 }
 function revPick(k) { if (!REVALL || !REVALL.data[k]) return; REV = REVALL.data[k]; try { localStorage.setItem('mrs-rev-month', k); } catch (e) { } }
-const REV_TABS = [['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['subs', 'Subscriptions'], ['inc', 'Income Summary'], ['debt', 'Debtors'], ['orders', 'Sales Orders'], ['members', 'Member Mines & RDU'], ['bank', 'Bank & Cash'], ['fc', 'Forecast'], ['capex', 'Capex']];
+const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex']];
 /* review data is loaded with the encrypted statements */
 const rvTitle = s => { s = String(s == null ? '' : s).trim(); if (s.length > 3 && s === s.toUpperCase() && /[A-Z]{3}/.test(s)) s = s.toLowerCase().replace(/(^|[\s(\/&:-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Ytd|Mrs|Sfr|Rdu|Cis|Ppe|Vat|Psa|Ho|Cen|Car|Eva|Ste|Wel|Lsa|Proto)\b/g, w => w.toUpperCase()); return s; };
 const rvR = v => { if (v == null || isNaN(v)) return '–'; const r = Math.round(v); if (r === 0) return '–'; const s = 'R ' + Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return r < 0 ? `(${s})` : s; };
@@ -3681,7 +3681,7 @@ const rvP = (v, d) => v == null || !isFinite(v) ? '–' : (v * 100).toFixed(d ==
 const rvM = v => v == null ? '–' : (v < 0 ? '−' : '') + 'R' + Math.abs(v / 1e6).toFixed(1).replace('.', ',') + ' mil';
 // value kind for a chart series: p = percent, n = count, r = Rand
 function rvKind(s, blk) {
-  if (/%/.test(s.fmt || '')) return 'p'; if (/"R"/.test(s.fmt || '')) return 'r'; if (blk.fmt === 'p') return 'p'; if (blk.fmt === 'r') return 'r';
+  if (/%/.test(s.fmt || '')) return 'p'; if (/"R"/.test(s.fmt || '')) return 'r'; if (blk.fmt === 'p') return 'p'; if (blk.fmt === 'r') return 'r'; if (blk.fmt === 'n') return 'n';
   const v = s.vals.filter(x => x != null), mx = Math.max(0, ...v.map(Math.abs));
   if (mx <= 1.5 && /rate|%|margin|ratio|turnover/i.test(s.name + ' ' + blk.title)) return 'p';
   if (/\bno\. of\b|\bteams\b|\bnumber\b|\bcount\b|\bqty\b/i.test(s.name)) return 'n';
@@ -3693,7 +3693,7 @@ const RVC = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'v
 // one panel: bars (grouped or stacked) and lines on a single axis
 function rvPanel(cats, ser, k, opt) {
   // category labels: wrapped onto up to three lines when they fit under the bars, otherwise slanted; never cut off at the edge
-  const W = opt.wide ? 1000 : 520, pr = 10, pt = 16, CW_ = 6.6, labs = cats.map(c => rvTitle(c).replace(/ Actual$/, '').replace(/\s+/g, ' ').trim());
+  const W = opt.wide ? 1000 : 520, pr = opt.dual ? 52 : 10, pt = opt.dark ? 62 : 16, CW_ = 6.6, labs = cats.map(c => rvTitle(c).replace(/ Actual$/, '').replace(/\s+/g, ' ').trim());
   const bw0 = (W - 50 - pr) / Math.max(1, cats.length), cpl = Math.max(3, Math.floor((bw0 - 6) / CW_));
   const wrap = t => { const out = []; let cur = ''; for (const w of t.split(' ')) { if (!cur) cur = w; else if ((cur + ' ' + w).length <= cpl) cur += ' ' + w; else { out.push(cur); cur = w; } } if (cur) out.push(cur); return out; };
   const wl = labs.map(wrap), rot = wl.some(l => l.length > 3 || l.some(x => x.length > cpl));
@@ -3703,30 +3703,43 @@ function rvPanel(cats, ser, k, opt) {
   const H = (opt.h || (opt.wide ? 260 : 220)) + Math.max(0, pb - 26);
   const n = cats.length, val = (s, i) => { const v = s.vals[i]; return v == null || !isFinite(v) ? null : v; };
   const bars = ser.filter(s => s.type !== 'line' && s.type !== 'bud'), lines = ser.filter(s => s.type === 'line'), buds = ser.filter(s => s.type === 'bud'), stack = bars.length > 1 && bars.every(s => s.stack);
+  const tl = stack && lines.some(s => s.isTot), dual = opt.dual ? lines.filter(s => s.y2) : [];
   let vs = [];
   for (let i = 0; i < n; i++) {
     buds.forEach(s => vs.push(val(s, i)));
     if (stack) { let p = 0, m = 0; bars.forEach(s => { const v = val(s, i) || 0; v >= 0 ? p += v : m += v; }); vs.push(p, m); } else bars.forEach(s => vs.push(val(s, i)));
-    lines.forEach(s => vs.push(val(s, i)));
+    lines.forEach(s => { if (!dual.includes(s)) vs.push(val(s, i)); });
   }
   vs = vs.filter(v => v != null);
   let lo = Math.min(0, ...vs), hi = Math.max(0, ...vs); if (hi === lo) hi = lo + 1;
   let NT; if (k === 'p') { const st = (hi - lo) > 1.2 ? 0.5 : (hi - lo) > 0.5 ? 0.2 : 0.1; NT = { t: [] }; lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st; for (let v = lo; v <= hi + 1e-9; v += st) NT.t.push(+v.toFixed(4)); } else { NT = niceTicks(lo, hi); lo = NT.lo; hi = NT.hi; }
   const yv = v => pt + (hi - v) / (hi - lo) * (H - pt - pb), z = yv(0), bw = (W - pl - pr) / Math.max(1, n);
+  // secondary (right-hand) % axis for lines marked y2, when the chart asks for one
+  let yv2 = yv, g2 = '';
+  if (dual.length) { const v2 = []; for (let i = 0; i < n; i++) dual.forEach(s => { const v = val(s, i); if (v != null) v2.push(v); }); let a = Math.min(0, ...v2), b = Math.max(0, ...v2); if (a === b) b = a + 0.1;
+    const st = (b - a) > 1.2 ? 0.5 : (b - a) > 0.5 ? 0.2 : (b - a) > 0.2 ? 0.1 : 0.05, up = z - pt, dn = H - pb - z;
+    // 0% on the same line as R0 where the space allows; otherwise a scale of its own
+    const k2 = Math.min(b > 0 ? (up - 8) / b : Infinity, a < 0 ? (dn - 8) / -a : Infinity);
+    if (isFinite(k2) && k2 > 0 && (b <= 0 || up > 40) && (a >= 0 || dn > 40)) { yv2 = v => z - v * k2; const lo2 = Math.ceil(-dn / k2 / st - 1e-9) * st, hi2 = Math.floor(up / k2 / st + 1e-9) * st; for (let v = lo2; v <= hi2 + 1e-9; v += st) g2 += `<text x="${W - pr + 6}" y="${yv2(v).toFixed(1)}" class="gax" style="text-anchor:start" dominant-baseline="central">${Math.round(v * 100)}%</text>`; }
+    else { a = Math.floor(a / st - 1e-9) * st; b = Math.ceil(b / st - 1e-9) * st; const A = a, B = b; yv2 = v => pt + (B - v) / (B - A) * (H - pt - pb); for (let v = A; v <= B + 1e-9; v += st) g2 += `<text x="${W - pr + 6}" y="${yv2(v).toFixed(1)}" class="gax" style="text-anchor:start" dominant-baseline="central">${Math.round(v * 100)}%</text>`; } }
   const gw = bw * 0.78, nb = stack ? 1 : Math.max(1, bars.length), w1 = Math.max(2, gw / nb - (nb > 1 ? 2 : 0));
   const lab = (bars.length + lines.length <= 2 || stack) && n * nb <= 16 && !opt.nolab;
   let g = NT.t.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" class="${Math.abs(v) < 1e-9 ? 'g0' : 'ggrid'}"/><text x="${pl - 5}" y="${yv(v).toFixed(1)}" class="gax" dominant-baseline="central">${rvFmtS(v, k)}</text>`).join('');
   for (let i = 0; i < n; i++) {
     const x0 = pl + i * bw + (bw - gw) / 2; let body = '', p = 0, m = 0;
     const tip = [rvTitle(cats[i]) + (opt.fcFrom != null && i >= opt.fcFrom ? ' (forecast)' : '')].concat(ser.map(s => `${rvTitle(s.name) || 'Value'}: ${rvFmtL(val(s, i), k)}`)).join('\n');
+    const mxj = tl ? bars.reduce((b, s, j) => Math.abs(val(s, i) || 0) > Math.abs(val(bars[b], i) || 0) ? j : b, 0) : -1;
     bars.forEach((s, j) => {
       const v = val(s, i); if (v == null || v === 0) return; let y1, h, x;
       if (stack) { const b0 = v >= 0 ? p : m, b1 = b0 + v; v >= 0 ? p = b1 : m = b1; y1 = yv(Math.max(b0, b1)); h = Math.abs(yv(b0) - yv(b1)); x = x0; }
       else { y1 = yv(Math.max(0, v)); h = Math.abs(yv(v) - z); x = x0 + j * (w1 + (nb > 1 ? 2 : 0)); }
       const ww = stack ? gw : w1;
       body += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${ww.toFixed(1)}" height="${Math.max(1, h - (stack ? 1 : 0)).toFixed(1)}" rx="2" fill="${s.col}"${opt.fcFrom != null && i >= opt.fcFrom ? ' fill-opacity="0.4" stroke="' + s.col + '" stroke-dasharray="3 2"' : ''}/>`;
-      if (!lab && !opt.nolab) { const t = rvFmtS(v, k), tw = t.length * 6.1 + 4, cx = x + ww / 2, hh = Math.max(1, h - (stack ? 1 : 0));
-        if (stack) { if (ww >= tw && hh >= 13) body += `<text x="${cx.toFixed(1)}" y="${(y1 + hh / 2 + 3.5).toFixed(1)}" class="rdi">${t}</text>`; }
+      if (tl && j === mxj && !opt.nolab) { const t = rvFmtS(v, k), hh = Math.max(1, h - 1); if (ww >= t.length * 6.1 + 4 && hh >= 13) body += `<text x="${(x + ww / 2).toFixed(1)}" y="${(y1 + hh / 2 + 3.5).toFixed(1)}" class="rdi">${t}</text>`; }
+      if (opt.dark && !stack && !opt.nolab && v > 0) { const cx = x + ww / 2; body += `<text x="${(cx + 3.5).toFixed(1)}" y="${(y1 - 4).toFixed(1)}" class="rdl" style="font-size:10.5px;text-anchor:start;stroke-width:2px" transform="rotate(-90 ${(cx + 3.5).toFixed(1)} ${(y1 - 4).toFixed(1)})">${rvFmtS(v, k)}</text>`; }
+      else if (!lab && !opt.nolab) { const t = rvFmtS(v, k), tw = t.length * 6.1 + 4, cx = x + ww / 2, hh = Math.max(1, h - (stack ? 1 : 0));
+        if (stack) { if (tl) { }
+          else if (ww >= tw && hh >= 13) body += `<text x="${cx.toFixed(1)}" y="${(y1 + hh / 2 + 3.5).toFixed(1)}" class="rdi">${t}</text>`; }
         else if (ww >= tw && hh >= 15) body += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y1 + 12 : y1 + hh - 4).toFixed(1)}" class="rdi">${t}</text>`;
         else if (ww >= 10 && hh >= tw + 2) { const ly = v >= 0 ? y1 + 4 : y1 + hh - 4; body += `<text x="${(cx + 3.5).toFixed(1)}" y="${ly.toFixed(1)}" class="rdi" text-anchor="${v >= 0 ? 'end' : 'start'}" transform="rotate(-90 ${(cx + 3.5).toFixed(1)} ${ly.toFixed(1)})">${t}</text>`; }
         else if (ww >= tw - 6) body += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y1 - 4 : y1 + hh + 11).toFixed(1)}" class="rdl" style="font-size:10px">${t}</text>`; }
@@ -3735,21 +3748,26 @@ function rvPanel(cats, ser, k, opt) {
     buds.forEach(s => { const v = val(s, i); if (v == null) return; const j = Math.max(0, bars.findIndex(b => b.name === s.tgt)), bx = stack ? x0 : x0 + j * (w1 + (nb > 1 ? 2 : 0)), bwid = stack ? gw : w1, yb = yv(v);
       body += `<line x1="${(bx - 3).toFixed(1)}" x2="${(bx + bwid + 3).toFixed(1)}" y1="${yb.toFixed(1)}" y2="${yb.toFixed(1)}" class="gbud"/>`;
       if (!opt.nolab && nb === 1 && n <= 8 && bw - gw >= 34) body += `<text x="${(bx + bwid + 4).toFixed(1)}" y="${(yb - 3).toFixed(1)}" class="rdb">${rvFmtS(v, k)}</text>`; });
-    if (lab && stack && (p || m)) body += `<text x="${(x0 + gw / 2).toFixed(1)}" y="${(yv(p) - 4).toFixed(1)}" class="rdl">${rvFmtS(p + m, k)}</text>`;
+    if (lab && stack && !tl && (p || m)) body += `<text x="${(x0 + gw / 2).toFixed(1)}" y="${(yv(p) - 4).toFixed(1)}" class="rdl">${rvFmtS(p + m, k)}</text>`;
     const cx = pl + i * bw + bw / 2;
     body += rot ? `<text x="${(cx + 3).toFixed(1)}" y="${H - pb + 13}" class="gx rxr" transform="rotate(-40 ${(cx + 3).toFixed(1)} ${H - pb + 13})">${esc(rl[i])}</text>` : `<text x="${cx.toFixed(1)}" y="${H - pb + 14}" class="gx">${wl[i].map((t, j) => `<tspan x="${cx.toFixed(1)}" dy="${j ? 13 : 0}">${esc(t)}</tspan>`).join('')}</text>`;
     g += `<g data-tip="${esc(tip)}">${opt.hlcat === i ? `<rect x="${(pl + i * bw + 1).toFixed(1)}" y="${pt - 6}" width="${(bw - 2).toFixed(1)}" height="${H - pb - pt + 6}" rx="6" fill="var(--band)"/>` : ''}<rect x="${(pl + i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H - pb}" class="hit"/>${body}</g>`;
   }
+  const labLines = lines.filter(s => !s.nolab && !s.labLast);
   lines.forEach((s, j) => {
-    const pts = []; for (let i = 0; i < n; i++) { const v = val(s, i); if (v != null && !(v === 0 && s.zeroGap)) pts.push([pl + i * bw + bw / 2, yv(v), v]); }
+    const yy = dual.includes(s) ? yv2 : yv, kk = dual.includes(s) ? 'p' : k, jj = labLines.indexOf(s);
+    const pts = []; for (let i = 0; i < n; i++) { const v = val(s, i); if (v != null && !(v === 0 && s.zeroGap)) pts.push([pl + i * bw + bw / 2, yy(v), v]); }
     if (!pts.length) return;
-    g += `<polyline points="${pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="${s.col}" stroke-width="2" stroke-dasharray="${s.dash || ''}" stroke-linejoin="round" pointer-events="none"/>` + pts.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5" fill="${s.col}" stroke="var(--bg)" stroke-width="1.5" pointer-events="none"/>`).join('');
-    if (!opt.nolab && lines.length <= 2 && pts.length <= 12) {
+    g += `<polyline points="${pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="${s.col}" stroke-width="2" stroke-dasharray="${s.dash || ''}" stroke-linejoin="round" pointer-events="none"/>` + (s.labLast ? '' : pts.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5" fill="${s.col}" stroke="var(--bg)" stroke-width="1.5" pointer-events="none"/>`).join(''));
+    if (opt.nolab || s.nolab) return;
+    if (!s.labLast && labLines.length <= 2 && pts.length <= 12) {
       // data label on every point: above the point (the second line's labels go below), kept inside the chart
-      pts.forEach(q => { const t = rvFmtS(q[2], k), ly = j === 1 ? q[1] + 18 : Math.max(q[1] - 10, 11), tx = Math.min(W - pr - 14, Math.max(pl + 14, q[0]));
+      pts.forEach(q => { const t = rvFmtS(q[2], kk), ly = jj === 1 ? q[1] + 18 : Math.max(q[1] - 10, 11), tx = Math.min(W - pr - 14, Math.max(pl + 14, q[0]));
         g += `<text x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" class="rdl" text-anchor="middle" pointer-events="none" style="paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round">${t}</text>`; });
-    } else { const L = pts[pts.length - 1]; if (lines.length <= 3) g += `<text x="${Math.min(W - pr - 2, L[0] + 6).toFixed(1)}" y="${(L[1] - 7).toFixed(1)}" class="rdl" text-anchor="${L[0] + 40 > W ? 'end' : 'start'}">${rvFmtS(L[2], k)}</text>`; }
+    } else if (s.labLast) { const L = pts[pts.length - 1]; g += `<text x="${(W - pr - 2).toFixed(1)}" y="${(L[1] - 7).toFixed(1)}" class="rdl" style="text-anchor:end">${esc(s.name)}</text>`; }
+    else { const L = pts[pts.length - 1]; if (lines.length <= 3) g += `<text x="${Math.min(W - pr - 2, L[0] + 6).toFixed(1)}" y="${(L[1] - 7).toFixed(1)}" class="rdl" text-anchor="${L[0] + 40 > W ? 'end' : 'start'}">${rvFmtS(L[2], kk)}</text>`; }
   });
+  g += g2;
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label || 'Chart')}">${g}</svg>`;
 }
 function rvLegend(ser) { return ser.length < 2 ? '' : `<div class="rleg">${ser.map(s => `<span><i class="${s.type === 'line' || s.type === 'bud' ? 'ln' : ''}" style="background:${s.col}"></i>${esc(rvTitle(s.name) || 'Series')}</span>`).join('')}</div>`; }
@@ -3760,7 +3778,7 @@ function rvChart(blk, opt) {
   let ser0 = blk.series;
   if (monthly && !opt.keepTail) { ser0 = ser0.map(s => { const v = s.vals.slice(0, cats.length); let k = v.length - 1; while (k >= 0 && (v[k] == null || v[k] === 0)) k--; return Object.assign({}, s, { vals: v.map((x, i) => i > k ? null : x) }); }); let last = -1; ser0.forEach(s => s.vals.forEach((x, i) => { if (x != null && x !== 0) last = Math.max(last, i); })); if (last >= 2) cats = cats.slice(0, last + 1); }
   const nonBud = ser0.filter(s => !/budget/i.test(s.name));
-  let ser = ser0.filter(s => s.vals.some(v => v != null && v !== 0)).map((s, i) => Object.assign({}, s, { col: /budget/i.test(s.name) ? 'var(--pink)' : RVC[nonBud.indexOf(s) % 8] }));
+  let ser = ser0.filter(s => s.vals.some(v => v != null && v !== 0)).map((s, i) => Object.assign({}, s, { col: s.col || (/budget/i.test(s.name) ? 'var(--pink)' : RVC[nonBud.indexOf(s) % 8]) }));
   if (!ser.length || !cats.length) return '';
   // budgets are always a red line, as on the statement graphs: a budget bar becomes a red marker over the bar it is measured against
   if (ser.length === 1 && cats.some(c => /budget/i.test(c))) {
@@ -3773,17 +3791,19 @@ function rvChart(blk, opt) {
     if (s.type === 'line') return Object.assign({}, s, { col: 'var(--pink)', dash: '6 4' });
     const tgt = ser.slice(i + 1).find(x => !/budget/i.test(x.name) && x.type !== 'line') || ser.slice(0, i).reverse().find(x => !/budget/i.test(x.name) && x.type !== 'line');
     return Object.assign({}, s, { type: 'bud', tgt: tgt ? tgt.name : '', col: 'var(--pink)', y2: tgt ? tgt.y2 : s.y2 }); });
-  // never two scales on one axis: series the workbook puts on a secondary axis get their own panel below
-  const groups = []; const a = ser.filter(s => !s.y2), b = ser.filter(s => s.y2);
-  [a, b].forEach(gp => { if (!gp.length) return; const byK = {}; gp.forEach(s => { const k = rvKind(s, blk); (byK[k] = byK[k] || []).push(s); }); Object.entries(byK).forEach(([k, ss]) => groups.push([k, ss])); });
-  const panels = groups.map(([k, ss], i) => `${groups.length > 1 ? `<div class="rsub">${esc(ss.map(s => rvTitle(s.name)).join(', '))}${k === 'p' ? ' (%)' : k === 'n' ? ' (number)' : ''}</div>` : ''}${rvLegend(ss)}${rvPanel(cats, ss, k, { h: groups.length > 1 && i > 0 ? 190 : opt.h, label: blk.title, nolab: opt.nolab, fcFrom: opt.fcFrom, wide: opt.wide, hlcat: blk.hlcat })}`).join('');
+  ser = ser.map(s => s.type === 'line' && /^total\b/i.test(s.name || '') ? Object.assign({}, s, { isTot: true }) : s);
+  // never two scales on one axis: series the workbook puts on a secondary axis get their own panel below (unless the chart has a right-hand % axis)
+  const groups = []; const a = ser.filter(s => !s.y2 || blk.dual), b = ser.filter(s => s.y2 && !blk.dual);
+  if (blk.dual) groups.push([rvKind(a.find(s => !s.y2) || a[0], blk), a]); else [a, b].forEach(gp => { if (!gp.length) return; const byK = {}; gp.forEach(s => { const k = rvKind(s, blk); (byK[k] = byK[k] || []).push(s); }); Object.entries(byK).forEach(([k, ss]) => groups.push([k, ss])); });
+  const panels = groups.map(([k, ss], i) => `${groups.length > 1 ? `<div class="rsub">${esc(ss.map(s => rvTitle(s.name)).join(', '))}${k === 'p' ? ' (%)' : k === 'n' ? ' (number)' : ''}</div>` : ''}${rvLegend(ss)}${rvPanel(cats, ss, k, { h: groups.length > 1 && i > 0 ? 190 : opt.h, label: blk.title, nolab: opt.nolab, fcFrom: opt.fcFrom, wide: opt.wide, hlcat: blk.hlcat, dual: !!blk.dual, dark: !!blk.dark })}`).join('');
   return `<figure class="rcard${opt.wide ? ' wide' : ''}"><figcaption>${esc(rvTitle(blk.title))}</figcaption>${panels}${blk.note ? `<p class="rnote">${esc(blk.note)}</p>` : ''}</figure>`;
 }
 function rvCell(v, k) {
   if (v == null || v === '') return '';
-  if (typeof v === 'string') return esc(rvTitle(v));
+  if (typeof v === 'string') return esc(k === 'raw' ? v : rvTitle(v));
   if (k === 'p') return rvP(v);
   if (k === 'r') return rvR(v);
+  if (k === 'z') return rvR(v).replace('R ', '');
   if (Math.abs(v) <= 1.5 && v % 1) return rvP(v);
   return Math.abs(v) >= 1000 ? rvR(v) : rvN(v);
 }
@@ -3792,14 +3812,18 @@ function rvTable(blk, opt) {
   if (!blk.group) { let last = 0; blk.rows.forEach(r => r.v.forEach((v, i) => { if (v != null && v !== '' && v !== 0) last = Math.max(last, i); })); if (blk.head && last < blk.head.length - 1) blk = Object.assign({}, blk, { head: blk.head.slice(0, last + 1), rows: blk.rows.map(r => ({ v: r.v.slice(0, last + 1), k: r.k.slice(0, last + 1) })) }); }
   const nc = Math.max(blk.head ? blk.head.length : 0, ...blk.rows.map(r => r.v.length));
   const hl = new Set(blk.hlc || []);
+  // variance columns: green when beneficial, red when not (debtors and costs: a decrease is beneficial; capex variance is budget less spend)
+  const vcol = new Set((blk.head || []).map((h, i) => i && /varian|vs\s*bud|yoy|movement/i.test(String(h || '')) ? i : -1).filter(i => i > 0));
+  const vdir = /debtor|outstanding|expens|cost|bad debt|overdue/i.test(blk.title || '') ? -1 : 1;
+  const vtone = (r, i, v) => { if (!vcol.has(i) || typeof v !== 'number' || Math.abs(v) < 1e-9) return ''; const d = blk.vpos ? 1 : /expens|cost|salar|purchase/i.test(String(r.v[0] || '')) ? -vdir : vdir; return v * d > 0 ? ' fv' : ' uf'; };
   const grp = blk.group ? `<tr class="grp">${(() => { let c = 0; return blk.group.map(([t, n]) => { const on = [...Array(n)].some((_, j) => hl.has(c + j)); c += n; return `<th colspan="${n}" class="${on ? 'hlc' : ''}">${esc(t)}</th>`; }).join(''); })()}</tr>` : '';
   const head = blk.head ? `<thead>${grp}<tr>${blk.head.map((h, i) => `<th class="${i ? 'num' : ''}${hl.has(i) ? ' hlc' : ''}">${esc(rvTitle(h || ''))}</th>`).join('')}</tr></thead>` : '';
   const body = blk.rows.map(r => {
     const f = String(r.v[0] == null ? '' : r.v[0]), rest = r.v.slice(1), sec = rest.every(x => x == null || x === '' || typeof x === 'string') && rest.some(x => x) && !blk.head;
-    const tot = /^(total|grand total|net|gross profit|balance)/i.test(f.trim()), neg = v => typeof v === 'number' && v < 0;
-    return `<tr class="${tot ? 'tot' : ''}${r.v.slice(1).every(x => x == null || x === '') ? ' rsec' : ''}">${Array.from({ length: nc }, (_, i) => { const v = r.v[i]; return `<td class="${i ? 'num' : ''}${typeof v === 'string' ? ' s' : ''}${neg(v) ? ' neg' : ''}${hl.has(i) ? ' hlc' : ''}">${rvCell(v, r.k[i])}</td>`; }).join('')}</tr>`;
+    const tot = r.b || /^(total|grand total|net|gross profit|balance)/i.test(f.trim()), neg = v => typeof v === 'number' && v < 0;
+    return `<tr class="${tot ? 'tot' : ''}${r.v.slice(1).every(x => x == null || x === '') ? ' rsec' : ''}">${Array.from({ length: nc }, (_, i) => { const v = r.v[i]; const vt = vtone(r, i, v); return `<td class="${i ? 'num' : ''}${typeof v === 'string' ? ' s' : ''}${vt || (neg(v) && !blk.noneg ? ' neg' : '')}${hl.has(i) ? ' hlc' : ''}">${rvCell(v, r.k[i])}</td>`; }).join('')}</tr>`;
   }).join('');
-  return `<figure class="rcard rtab${opt.wide || nc > 5 ? ' wide' : ''}"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div>${blk.note ? `<p class="rnote">${esc(blk.note)}</p>` : ''}</figure>`;
+  return `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div>${blk.note ? `<p class="rnote">${esc(blk.note)}</p>` : ''}</figure>`;
 }
 function rvImg(blk) { return `<figure class="rcard wide rimg"><figcaption>${esc(blk.title)}</figcaption><a href="${esc(blk.src)}" target="_blank" rel="noopener"><img src="${esc(blk.src)}" alt="${esc(blk.title)}"></a><p class="rnote">${esc(blk.note)} Tap to open full size.</p></figure>`; }
 // ----- Forecast: chosen columns, prior-year and budget variances, and a graph of the chosen columns
@@ -3815,7 +3839,7 @@ function rvFc(blk) {
   const cols = (fcSt.cols || def).filter(id => id.startsWith('m') ? months.some(m => m.id === id) : fcCols().some(c => c[0] === id));
   const on = id => cols.includes(id);
   const rows = blk.rows.map(r => r.v); let kind = 'inc';
-  const typed = rows.map(v => { const n = String(v[0]).toUpperCase(), t = /MARGIN/.test(n) ? 'pct' : /NET PROFIT/.test(n) ? 'prof' : kind; if (/^TOTAL INCOME/.test(n)) kind = 'exp'; return { v, t, tot: /^(TOTAL|NET)/.test(n) }; });
+  const typed = rows.map(v => { const n = String(v[0]).toUpperCase(), t = /MARGIN/.test(n) ? 'pct' : /NET PROFIT/.test(n) ? 'prof' : kind; if (/^TOTAL INCOME/.test(n)) kind = 'exp'; return { v, t, tot: /^(TOTAL|NET)/.test(n), tg: /^TOTAL INCOME/.test(n) ? 'inc' : /^TOTAL EXPENSE/.test(n) ? 'exp' : null, mem: /^(TOTAL|NET)/.test(n) || t === 'pct' || t === 'prof' ? null : t }; });
   const val = (r, id) => { const v = r.v, T = v[iT], B = v[iB], P = v[iP];
     if (id === 'tot') return T; if (id === 'py') return P; if (id === 'bud') return B;
     if (id === 'yoyR') return T == null || P == null ? null : T - P; if (id === 'budR') return T == null || B == null ? null : T - B;
@@ -3831,22 +3855,24 @@ function rvFc(blk) {
     <fieldset><legend>Months</legend>${months.map(m => `<label><input type="checkbox" data-fcc="${m.id}"${on(m.id) ? ' checked' : ''}> ${esc(m.l)} <span class="muted">${m.a ? 'actual' : 'forecast'}</span></label>`).join('')}</fieldset>
     <fieldset><legend>Totals and variances</legend>${fcCols().map(c => `<label><input type="checkbox" data-fcc="${c[0]}"${on(c[0]) ? ' checked' : ''}> ${esc(c[1])}</label>`).join('')}</fieldset></div></details>`;
   const head = `<thead><tr><th>Line item</th>${shown.map(c => `<th class="num${['yoyR', 'yoyP', 'budR', 'budP'].includes(c.id) ? ' hlc' : ''}">${esc(c.l)}${c.s ? `<small>${c.s}</small>` : ''}</th>`).join('')}</tr></thead>`;
-  const body = typed.map(r => `<tr class="${r.tot ? 'tot' : ''}"><td>${esc(rvTitle(r.v[0]))}</td>${shown.map(c => { const x = val(r, c.id); return `<td class="num${tone(r, c.id, x)}${x != null && x < 0 && !tone(r, c.id, x) && r.t !== 'pct' ? ' neg' : ''}">${fmt(r, c.id, x)}</td>`; }).join('')}</tr>`).join('');
+  const fcColl = fcSt.coll || {};
+  const body = typed.filter(r => !(r.mem && fcColl[r.mem])).map(r => `<tr class="${r.tot ? 'tot' : ''}"><td>${r.tg ? `<button class="tog" data-fctog="${r.tg}" aria-expanded="${!fcColl[r.tg]}" aria-label="${fcColl[r.tg] ? 'Expand' : 'Collapse'} ${r.tg === 'inc' ? 'income' : 'expenses'}">${fcColl[r.tg] ? '+' : '−'}</button>` : ''}${esc(rvTitle(r.v[0]))}</td>${shown.map(c => { const x = val(r, c.id); return `<td class="num${tone(r, c.id, x)}${x != null && x < 0 && !tone(r, c.id, x) && r.t !== 'pct' ? ' neg' : ''}">${fmt(r, c.id, x)}</td>`; }).join('')}</tr>`).join('');
   const tbl = `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="fctools">${pick}<span class="note" style="margin:0">Months to ${esc(months[nAct - 1] ? months[nAct - 1].l : '')} are actual; later months are forecast. Variances: green is favourable, red unfavourable.</span></div><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div><p class="rnote">YoY variance compares the ${rvFY()} actual + forecast with the ${rvPY()} actual. Actual vs budget compares it with the ${rvFY()} budget. Use Columns to choose what the table and graph show.</p></figure>`;
   // graph: the ticked Rand columns for each line item (months, totals and Rand variances)
-  const gcols = shown.filter(c => ['tot', 'py', 'bud', 'yoyR', 'budR'].includes(c.id)), gr = typed.filter(r => r.t !== 'pct' && (fcSt.rows === 'all' ? !/^TOTAL/i.test(r.v[0]) && (val(r, 'tot') || val(r, 'py') || val(r, 'bud')) : r.tot));
+  const gcols = shown.filter(c => ['tot', 'py', 'yoyR'].includes(c.id)), gr = typed.filter(r => r.t !== 'pct' && (fcSt.rows === 'all' ? !/^TOTAL/i.test(r.v[0]) && (val(r, 'tot') || val(r, 'py') || val(r, 'bud')) : r.tot));
   const gsel = `<label class="rvm"><span>Graph shows</span><select id="fcgr"><option value="tot"${fcSt.rows !== 'all' ? ' selected' : ''}>Totals: income, expenses, profit</option><option value="all"${fcSt.rows === 'all' ? ' selected' : ''}>Each line item</option></select></label>`;
-  const gb = gcols.length ? { t: 'chart', title: (fcSt.rows === 'all' ? 'Forecast by line item: ' : 'Forecast totals: ') + gcols.map(c => c.l).join(', '), cats: gr.map(r => rvTitle(r.v[0]).replace(/:$/, '')), fmt: 'r', note: `The graph follows the Rand columns ticked under Columns (${rvFY()} actual + forecast, ${rvPY()} actual, budget and the Rand variances). Months and % columns show in the table only.`, series: gcols.map(c => ({ name: c.l + (c.s ? ' (' + c.s.toLowerCase() + ')' : ''), type: 'bar', y2: false, stack: false, vals: gr.map(r => val(r, c.id)), fmt: '"R"' })) } : null;
+  const gb = gcols.length ? { t: 'chart', title: (fcSt.rows === 'all' ? 'Forecast by line item: ' : 'Forecast totals: ') + gcols.map(c => c.l).join(', '), cats: gr.map(r => rvTitle(r.v[0]).replace(/:$/, '')), fmt: 'r', note: `The graph follows the columns ticked under Columns (${rvFY()} actual + forecast, ${rvPY()} actual and the YoY variance; YoY Variance % on the right-hand axis). Budget columns and months show in the table only.`, series: gcols.map(c => ({ name: c.l + (c.s ? ' (' + c.s.toLowerCase() + ')' : ''), type: 'bar', y2: false, stack: false, vals: gr.map(r => val(r, c.id)), fmt: '"R"' })) } : null;
+  if (gb && on('yoyP')) { gb.dual = true; gb.title += ', YoY Variance %'; gb.series.push({ name: 'YoY Variance %', type: 'line', y2: true, vals: gr.map(r => val(r, 'yoyP')), fmt: '0%', col: 'light-dark(#c00000,#ff8a8a)' }); }
   return tbl + `<div class="rcard wide fcgbar">${gsel}</div>` + (gb ? rvChart(gb, { wide: true, h: 320 }) : `<figure class="rcard wide"><figcaption>Forecast graph</figcaption><p class="muted">Tick ${rvFY()} Actual + Forecast, ${rvPY()} Actual, ${rvFY()} Budget or a Rand variance under Columns to draw the graph.</p></figure>`);
 }
 document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-fcc]'); if (!c || tab !== 'rv-fc') return;
   const all = [...document.querySelectorAll('[data-fcc]')]; fcSt.cols = all.filter(x => x.checked).map(x => x.dataset.fcc); fcSt.open = true; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); });
-document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-fcq]'); if (!q || tab !== 'rv-fc') return; const fcb = REV.sections.find(x => x.id === 'fc').blocks[0], nAct = REV.dash.debt.bal.filter(x => x).length;
+document.addEventListener('click', e => { const q = e.target.closest && e.target.closest('[data-fcq]'); if (!q || tab !== 'rv-fc') return; const fcb = rvSec('fc').blocks.find(b => b.kind === 'fcst') || rvSec('fc').blocks[0], nAct = REV.dash.debt.bal.filter(x => x).length;
   const ms = fcb.head.map((x, i) => /^[A-Z][a-z]{2}-\d\d$/.test(String(x)) ? i : -1).filter(i => i >= 0).map((_, j) => 'm' + j), base = fcCols().map(c => c[0]);
   fcSt.cols = q.dataset.fcq === 'sum' ? base : q.dataset.fcq === 'all' ? ms.concat(base) : q.dataset.fcq === 'act' ? ms.slice(0, nAct) : ms.slice(0, nAct).concat(base); fcSt.open = true; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); });
 document.addEventListener('change', e => { if (e.target.id !== 'fcgr') return; fcSt.rows = e.target.value; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); });
 document.addEventListener('toggle', e => { if (e.target.id === 'fcp') { fcSt.open = e.target.open; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } } }, true);
-const rvBlock = b => b.kind === 'fcst' ? rvFc(b) : b.t === 'table' ? rvTable(b) : b.t === 'chart' ? rvChart(b, { wide: (b.cats || []).length > 8 || (b.cats || []).length * b.series.filter(s => s.type !== 'line').length > 24 }) : rvImg(b);
+const rvBlock = b => b.kind === 'fcst' ? rvFc(b) : b.t === 'pie' ? rvPie(b) : b.t === 'table' ? rvTable(b) : b.t === 'chart' ? rvChart(b, { wide: b.wide || (b.cats || []).length > 8 || (b.cats || []).length * b.series.filter(s => s.type !== 'line').length > 24 }) : rvImg(b);
 const rvFyOf = k => 'F' + (+String(k).slice(0, 4) + (+String(k).slice(5, 7) >= 7 ? 1 : 0));
 function rvMonthSel() {
   if (!REVALL) return '';
@@ -3861,10 +3887,314 @@ const rvFyMonths = k => { const m = +String(k).slice(5, 7); return (m + 5) % 12 
 const rvAsAt = () => { const n = rvFyMonths(REV.key), fy = REV.dash.fy || 'F2027';
   return `YTD ${REV.dash.month} review for the ${n} month${n > 1 ? 's' : ''} ended ${REV.dash.asAt} · ${REV.dash.daysLeft} days to the ${fy} year end (${REV.dash.yearEnd || '30 June 2027'}) · ${Math.round(n / 12 * 100)}% (${n}/12) into the ${fy} financial year`; };
 function rvNav(cur) { return `<nav class="rnav" aria-label="Monthly review sections">${REV_TABS.map(([id, l]) => `<button data-t="rv-${id}" aria-current="${cur === id}">${esc(l)}</button>`).join('')}</nav>`; }
+// ===== Review layout (Dec 2026): tab order, blocks moved between tabs, workbook pictures turned into graphs
+function RV_ADO() { // Average days outstanding for incomplete sales orders, read off the review workbook's picture
+  return {
+    '2026-07': { d: ['11/06/2026', '30/06/2026', '10/07/2026', '22/07/2026', '31/07/2026', '07/08/2026'], v: { CAR: [60, 57, 47, 58, 63, 69], EVA: [69, 30, 24, 41, 30, 32], STE: [69, 76, 80, 85, 78, 81], WEL: [57, 65, 72, 84, 71, 78] } },
+    '2026-08': { d: ['31/07/2026', '07/08/2026', '24/08/2026', '31/08/2026', '10/09/2026'], v: { CAR: [63, 69, 80, 84, 82], EVA: [30, 32, 37, 34, 38], STE: [78, 81, 87, 92, 84], WEL: [71, 78, 76, 78, 74] } },
+    '2026-09': { d: ['31/08/2026', '10/09/2026', '25/09/2026', '30/09/2026', '07/10/2026'], v: { CAR: [84, 82, 104, 112, 120], EVA: [34, 38, 48, 37, 27], STE: [92, 84, 83, 63, 60], WEL: [78, 74, 52, 57, 52] } },
+    '2026-10': { d: ['07/10/2026', '16/10/2026', '23/10/2026', '31/10/2026', '11/11/2026'], v: { CAR: [120, 90, 96, 108, 81], EVA: [27, 33, 45, 28, 48], STE: [60, 64, 79, 76, 77], WEL: [52, 49, 46, 59, 69] } }
+  };
+}
+function RV_MOA() { // Memorandum of Agreement by Type report: grand totals (members with no agreement left out)
+  return { '2026-08': { A: 71, B: 31, TRAIN: 3, SFR: 81 }, '2026-09': { A: 70, B: 30, TRAIN: 3, SFR: 82 }, '2026-10': { A: 70, B: 30, TRAIN: 3, SFR: 82 } };
+}
+function rvSecs() {
+  if (REV.__secs) return REV.__secs;
+  const S = {}; (REV.sections || []).forEach(s => { S[s.id] = Object.assign({}, s, { blocks: (s.blocks || []).slice() }); });
+  const T = b => String(b.title || '');
+  const take = (id, f) => { const s = S[id]; if (!s) return []; const out = s.blocks.filter(f); s.blocks = s.blocks.filter(b => !out.includes(b)); return out; };
+  const mod = (id, f, fn) => { const s = S[id]; if (s) s.blocks = s.blocks.map(b => f(b) ? fn(Object.assign({}, b)) : b); };
+  // Station Income Statements (main tab): the profit graphs from Income Summary
+  S.stn = { id: 'stn', title: 'Station Income Statements', blocks: take('inc', b => b.t === 'chart' && /profit|loss|income & expenses/i.test(T(b))) };
+  // RDU & CIS and LSA on tabs of their own
+  S.rdu = { id: 'rdu', title: 'RDU & CIS', blocks: take('members', b => /RDU|CIS/.test(T(b))) };
+  S.lsa = { id: 'lsa', title: 'LSA Fees', blocks: take('fc', b => /\bLSA\b/i.test(T(b))) };
+  if (S.members) S.members.title = 'Member Mines';
+  mod('members', b => b.t === 'table' && /top 10 contributors/i.test(T(b)), b => Object.assign(b, { rows: b.rows.filter(r => !(String(r.v[0]) === '0' && r.v.slice(1).every(x => !x))).map(r => /^total contribution/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: ['Total Fixed Opex (Proto) Contributions'].concat(r.v.slice(1)), k: ['raw'].concat(r.k.slice(1)) }) : r) }));
+  // Member Mines: agreements by type as a pie (A + B + TRAIN + SFR = 100%)
+  const moa = RV_MOA()[REV.key];
+  if (moa && S.members) { const i = S.members.blocks.findIndex(b => /memorandum of agreement/i.test(T(b))); S.members.blocks.splice(i >= 0 ? i + 1 : S.members.blocks.length, 0, { t: 'pie', title: 'Member Mines: Agreements by Type (A + B + TRAIN + SFR = 100%)', items: [['A', moa.A], ['B', moa.B], ['TRAIN', moa.TRAIN], ['SFR A', moa.SFR]], note: `Grand totals from the Memorandum of Agreement by Type report; members with no agreement ("None") are left out. ${moa.A + moa.B + moa.TRAIN + moa.SFR} agreements in total.` }); }
+  // RDU & CIS: balance year to date as a line
+  mod('rdu', b => b.t === 'chart', b => Object.assign(b, { series: b.series.map(s => /^balance/i.test(s.name) ? Object.assign({}, s, { type: 'line', y2: false }) : s) }));
+  // Other Income: the income line items stacked, with total Other Income as a line on top
+  mod('oth', b => b.t === 'chart' && /budget vs actual/i.test(T(b)), b => {
+    const bars = b.series.filter(s => s.type !== 'line'), n = Math.max(0, ...bars.map(s => s.vals.length)), tot = [];
+    for (let i = 0; i < n; i++) tot.push(bars.reduce((t, s) => t + (+s.vals[i] || 0), 0));
+    return Object.assign(b, { series: bars.map(s => Object.assign({}, s, { stack: true })).concat([{ name: 'Total Other Income', type: 'line', vals: tot, fmt: (bars[0] || {}).fmt }], b.series.filter(s => s.type === 'line').map(s => Object.assign({}, s, { nolab: true }))) });
+  });
+  // Subscriptions: the recovery-rate tables become graphs at the top of the tab (rvSubsRec)
+  take('subs', b => b.t === 'table' && /recovery rate/i.test(T(b)));
+  // Income Summary: data labels in black above the bars
+  mod('inc', b => b.t === 'chart' && /total income by year/i.test(T(b)), b => Object.assign(b, { dark: true, wide: true }));
+  // Debtors: total balance as a line with its label; RDU & CIS in dark grey
+  mod('debt', b => b.t === 'chart' && /^debtors \/ member mines balances$/i.test(T(b).trim()), b => {
+    const n = (b.cats || []).length, tot = []; for (let i = 0; i < n; i++) { const v = b.series.reduce((t, s) => t + (+s.vals[i] || 0), 0); tot.push(v || null); }
+    return Object.assign(b, { series: b.series.concat([{ name: 'Total balance', type: 'line', vals: tot, fmt: (b.series[0] || {}).fmt, col: 'var(--ink)' }]) });
+  });
+  mod('debt', b => b.t === 'chart' && /by category/i.test(T(b)), b => Object.assign(b, { series: b.series.map(s => /RDU|CIS/.test(s.name) ? Object.assign({}, s, { col: 'light-dark(#4d4d4d,#8a8a8a)' }) : s) }));
+  // Sales Orders: average days outstanding as a graph, with the overall average
+  const ado = RV_ADO()[REV.key];
+  if (ado) mod('orders', b => b.t === 'img' && /average days outstanding/i.test(T(b)), () => {
+    const st = Object.keys(ado.v), all = st.flatMap(k => ado.v[k]), avg = all.reduce((a, x) => a + x, 0) / all.length;
+    return { t: 'chart', title: 'Average Days Outstanding for Incomplete Sales Orders', fmt: 'n', wide: true, cats: st,
+      series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', labLast: true, col: 'light-dark(#c00000,#ff8a8a)' }]),
+      note: 'Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates.' };
+  });
+  return REV.__secs = S;
+}
+function rvSec(id) { return REV ? rvSecs()[id] || null : null; }
+// header tiles for the re-arranged tabs
+function rvHl(id) {
+  if (!REV) return null; const H = REV.hl || {};
+  if (id === 'members' && H.members) return Object.assign({}, H.members, { sub: 'Contributions by member mine group, and member agreements by type.', t: H.members.t.filter(t => !/RDU|CIS/.test(t.l)).map(t => /^total contributions?$/i.test(t.l) ? Object.assign({}, t, { l: 'Total Fixed Opex (Proto) Contributions' }) : t) });
+  if (id === 'rdu') {
+    const c = (rvSec('rdu') || { blocks: [] }).blocks.find(b => b.t === 'chart'), s = c && c.series.find(x => /^balance/i.test(x.name)), tot = s ? s.vals.reduce((a, x) => a + (+x || 0), 0) : null;
+    const t = ((H.members || {}).t || []).filter(t => /RDU|CIS/.test(t.l));
+    return { h: `${REV.dash.month}: RDU + CIS balance year to date ${tot == null ? '–' : rvM(tot)}`, sub: 'RDU and CIS fund income, expenditure and balances.', t: (tot == null ? [] : [{ l: 'Total RDU + CIS Balance YTD', v: rvM(tot), s: ['RDU and CIS together, after expenditure'], c: null }]).concat(t) };
+  }
+  if (id === 'lsa') return { h: `${REV.dash.month}: LSA fees budget`, sub: 'LSA fees budget, from the monthly review workbook.', t: [] };
+  if (id === 'stn') {
+    const E = EXT && EXT.soe; let L = [];
+    if (E) { const p = E.rows.find(r => /PROFIT\/\(LOSS\) BEFORE/i.test(r.l)); if (p) L = E.groups.map((g, i) => [g, p.v[i * 2], p.v[i * 2 + 1]]); }
+    if (!L.length) { const c = (rvSec('stn') || { blocks: [] }).blocks.find(b => /profit\/\(loss\) by station/i.test(b.title || '')); if (c) { const sb = c.series.find(s => /budget/i.test(s.name)), sa = c.series.find(s => !/budget/i.test(s.name)); L = c.cats.map((g, i) => [g, sb ? sb.vals[i] : null, sa ? sa.vals[i] : null]); } }
+    if (!L.length) return null;
+    const nm = g => ({ CAR: 'Carletonville', EVA: 'Evander', STE: 'Steelpoort', WEL: 'Welkom', MRS: 'MRS Total' })[String(g).toUpperCase()] || rvTitle(g);
+    L.sort((a, b) => /mrs/i.test(b[0]) - /mrs/i.test(a[0]));
+    const T = L.map(([g, b, a]) => ({ l: `${nm(g)}: YTD Profit/(Loss)`, v: a == null ? '–' : rvM(a), s: [`Budget ${b == null ? '–' : rvM(b)}`], c: a == null || b == null ? null : [(a - b >= 0 ? '+' : '−') + rvM(Math.abs(a - b)), a >= b ? 'up' : 'dn'] }));
+    return { h: `${REV.dash.month}: MRS YTD profit/(loss) before interco and tax ${rvM(L[0][2])}, budget ${rvM(L[0][1])}`, sub: 'Statement of financial performance by station, before interco and tax.', t: T };
+  }
+  return H[id] || null;
+}
+// pie: shares that add up to 100%
+function rvPie(b) {
+  const it = (b.items || []).filter(x => x[1] > 0), tot = it.reduce((a, x) => a + x[1], 0); if (!tot) return '';
+  const C = 125, R = 100; let a0 = -Math.PI / 2, g = '';
+  it.forEach((x, i) => {
+    const a1 = a0 + x[1] / tot * 2 * Math.PI, P = (a, r) => `${(C + r * Math.cos(a)).toFixed(1)},${(C + r * Math.sin(a)).toFixed(1)}`, f = x[1] / tot, m = (a0 + a1) / 2;
+    g += `<path d="M${C},${C}L${P(a0, R)}A${R},${R} 0 ${a1 - a0 > Math.PI ? 1 : 0},1 ${P(a1, R)}Z" fill="${RVC[i % 8]}" stroke="var(--bg)" stroke-width="1.5" data-tip="${esc(`${x[0]}: ${x[1]} (${(f * 100).toFixed(1)}%)`)}"/>`;
+    const r = f < 0.07 ? R + 16 : R * 0.62, tx = C + r * Math.cos(m), ty = C + r * Math.sin(m);
+    g += `<text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" class="${f < 0.07 ? 'rdl' : 'rdi'}" style="font-size:12.5px" text-anchor="middle" pointer-events="none">${esc(x[0])} ${Math.round(f * 100)}%</text>`;
+    a0 = a1;
+  });
+  const leg = `<div class="rleg">${it.map((x, i) => `<span><i style="background:${RVC[i % 8]}"></i>${esc(x[0])}: ${x[1]} (${Math.round(x[1] / tot * 100)}%)</span>`).join('')}</div>`;
+  return `<figure class="rcard"><figcaption>${esc(b.title)}</figcaption>${leg}<svg viewBox="-40 0 330 255" style="max-height:320px;display:block;margin:0 auto" role="img" aria-label="${esc(b.title)}">${g}</svg>${b.note ? `<p class="rnote">${esc(b.note)}</p>` : ''}</figure>`;
+}
+// Subscriptions: recovery rates for the last three review months, as graphs
+function rvSubsRec() {
+  const keys = (REVALL ? REVALL.list.map(x => x.k) : [REV.key]).filter(k => k <= REV.key).sort().slice(-3);
+  const ml = k => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+k.slice(5, 7) - 1] + '-' + k.slice(2, 4);
+  const get = (k, re) => { const D = REVALL && REVALL.data[k] ? REVALL.data[k] : k === REV.key ? REV : null; if (!D) return null; for (const s of D.sections || []) for (const b of s.blocks || []) if (b.t === 'table' && /recovery rate/i.test(b.title || '') && re.test(b.title || '')) return b; return null; };
+  return [['PROTO', /PROTO/i], ['SFR', /\bSFR\b/i]].map(([nm, re]) => {
+    const cur = get(REV.key, re); if (!cur) return '';
+    const cats = cur.rows.map(r => String(r.v[0])).filter(x => x && !/total/i.test(x));
+    const series = keys.map(k => { const b = get(k, re); return b ? { name: ml(k), type: 'bar', fmt: '0%', vals: cats.map(c => { const r = b.rows.find(r => String(r.v[0]) === c); return r && typeof r.v[1] === 'number' ? r.v[1] : null; }) } : null; }).filter(Boolean);
+    return rvChart({ t: 'chart', title: `${nm} Subscription Fees Recovery Rate: last ${series.length} month${series.length > 1 ? 's' : ''}`, cats, series, fmt: 'p', note: `Recovery rate per station for ${series.map(s => s.name).join(', ')}, from the monthly review workbooks.` });
+  }).join('');
+}
+// monthly Profit/(Loss) graph (Dashboard and Forecast)
+function rvPlChart(wide) {
+  const D = REV.dash; if (!D.pl) return '';
+  const m = D.debt.months.filter((_, i) => D.debt.bal[i]), pl = Object.assign({}, D.pl);
+  pl.series = pl.series.map(s => Object.assign({}, s, { zeroGap: true, dash: s.name === 'Prior Year' ? '5 4' : '', nolab: s.type === 'line' }));
+  pl.note = `Solid bars: actual to ${m[m.length - 1]}. Faded bars: forecast for the rest of ${rvFY()}. Dashed lines: budget and prior year.`;
+  return rvChart(pl, { keepTail: true, fcFrom: m.length, wide: !!wide, h: wide ? 300 : 330 });
+}
+// ----- extra workbook data: station summary and capex Alternative Budget Summary
+var EXT = null, EXT_P = null;
+async function extLoad() {
+  const out = {}, add = x => { if (!x) return; for (const k of ['soe', 'cap']) if (x[k] && (!out[k] || (x[k].date || '') > (out[k].date || ''))) out[k] = x[k]; };
+  try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
+  try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
+  try { const r = await fetch('extras.json', { cache: 'no-store' }); if (r.ok) add(await r.json()); } catch (e) { }
+  try { if (window.__afsBundle) { const b = await window.__afsBundle(); if (b) add(b.extras); } } catch (e) { }
+  // staff artifact: the figures Den last published to the GitHub staff app (same access codes)
+  try { if ((!out.soe || !out.cap) && window.__mrsDataKey && !/github\.io$/.test(location.hostname)) { const enc = await (await fetch('https://dwdenwilliams9-sudo.github.io/mrs-finances/staff/afs.enc.json', { cache: 'no-store' })).json(), b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-afs') }, window.__mrsDataKey, b64(enc.ct)); add(JSON.parse(new TextDecoder().decode(pt)).extras); } } catch (e) { }
+  return out;
+}
+function extEnsure() {
+  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if (['rv-stn', 'rv-capex', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
+  return EXT_P;
+}
+async function extSave(part, obj) {
+  let cur = {}; try { cur = JSON.parse(localStorage.getItem('mrs-extras') || '{}') || {}; } catch (e) { }
+  cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { }
+  try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
+  await extEnsure(); EXT = Object.assign({}, EXT || {}, { [part]: obj });
+}
+window.__extGet = async () => { await extEnsure(); return { soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null }; };
+// ----- extra workbooks: station summary (Statement of Earnings) and capex Alternative Budget Summary
+function extTxt(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); }
+function extSoe(sheets) {
+  const sh = sheets.find(s => /^summary \(ytd actual vs budget\)$/i.test(extTxt(s.name))); if (!sh) return null;
+  const R = sh.rows; let hr = -1;
+  for (let i = 0; i < Math.min(R.length, 20); i++) { const r = R[i] || []; let n = 0; for (let c = 0; c < r.length; c++) if (/^ytd budget$/i.test(extTxt(r[c]))) n++; if (n >= 2) { hr = i; break; } }
+  if (hr < 1) return null;
+  const H = R[hr] || [], G = R[hr - 1] || [], cols = [], groups = []; let pc = -1;
+  for (let c = 0; c < H.length; c++) {
+    const t = extTxt(H[c]);
+    if (/^% ?var/i.test(t)) { pc = c; continue; }
+    if (!/^ytd (budget|actual)$/i.test(t)) continue;
+    let g = ''; for (let k = c; k >= 0 && !g; k--) { g = extTxt(G[k]); if (k < c && /^ytd budget$/i.test(extTxt(H[k])) && /^ytd actual$/i.test(t) === false) break; }
+    if (/^ytd budget$/i.test(t)) groups.push(g || '?');
+    cols.push(c);
+  }
+  if (!groups.length || cols.length !== groups.length * 2) return null;
+  let title = '', sub = '';
+  for (let i = 0; i < hr - 1; i++) { const a = extTxt((R[i] || [])[0]); if (!a) continue; if (!title) title = a; else if (!sub) sub = a; }
+  const rows = [];
+  for (let i = hr + 1; i < R.length; i++) {
+    const r = R[i] || [], l = extTxt(r[0]); if (!l) continue; if (/^check/i.test(l)) break;
+    const num = x => typeof x === 'number' && isFinite(x) ? x : null;
+    rows.push({ l, v: cols.map(c => num(r[c])), pv: pc >= 0 ? num(r[pc]) : null });
+    if (/margin/i.test(l)) break;
+  }
+  return rows.length ? { title, sub, groups, rows } : null;
+}
+function extCap(sheets) {
+  const sh = sheets.find(s => /^alternative budget summary$/i.test(extTxt(s.name))); if (!sh) return null;
+  const R = sh.rows, T = R[0] || [], N = R[1] || [], G = {};
+  for (let c = 0; c < T.length; c++) {
+    const m = /^[CF](\d{4}) (BUDGET|ASSIGNED|VARIANCE \(BUDGET LESS ASSIGNED\))$/i.exec(extTxt(T[c])); if (!m) continue;
+    (G[m[1]] = G[m[1]] || {})[m[2].split(' ')[0].toLowerCase()] = c;
+  }
+  const years = Object.keys(G).filter(y => G[y].budget != null && G[y].assigned != null && G[y].variance != null).map(Number).sort();
+  if (!years.length) return null;
+  const c0 = G[years[years.length - 1]].budget, st = [0, 1, 2, 3, 4].map(i => extTxt(N[c0 + i]) || 'Station ' + (i + 1)).concat(['Total']);
+  const num = x => typeof x === 'number' && isFinite(x) ? Math.round(x) : 0;
+  const rows = [];
+  for (let i = 2; i < R.length; i++) {
+    const r = R[i] || [], l = extTxt(r[0]); if (!l) continue;
+    const d = {}; years.forEach(y => { d[y] = { b: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].budget + k])), a: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].assigned + k])), v: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].variance + k])) }; });
+    const gt = /^grand total/i.test(l); rows.push({ l, k: gt ? 'gt' : 'item', d });
+    if (gt) break;
+  }
+  if (!rows.length || rows[rows.length - 1].k !== 'gt') return null;
+  // category rows (Land and Buildings, Vehicles, ...): upper-case headings whose figures equal the sum of the items below them
+  const yv = (r, y) => r.d[y].b.concat(r.d[y].a), ly = years[years.length - 1];
+  const okY = (i, e, y) => { const me = yv(rows[i], y), s = me.map(() => 0); for (let k = i + 1; k < e; k++) yv(rows[k], y).forEach((x, j) => s[j] += x); return s.every((x, j) => Math.abs(x - me[j]) <= Math.max(2, Math.abs(me[j]) * 0.005)); };
+  const cand = rows.map((r, i) => i).filter(i => rows[i].k === 'item' && rows[i].l === rows[i].l.toUpperCase() && /[A-Z]/.test(rows[i].l) && !/\d/.test(rows[i].l));
+  const gt = rows.length - 1; let i = 0;
+  while (i < gt) {
+    if (cand.includes(i)) {
+      let end = -1, best = -1;
+      for (const e of cand.filter(e => e > i + 1).concat([gt])) { if (!okY(i, e, ly)) continue; const sc = years.filter(y => okY(i, e, y)).length; if (sc > best) { best = sc; end = e; } }
+      if (end > 0) { rows[i].k = 'cat'; for (let k = i + 1; k < end; k++) rows[k].c = i; i = end; continue; }
+    }
+    i++;
+  }
+  return { years, st, rows };
+}
+
+window.__extTake = async files => {
+  const used = [], msgs = [], WS = window.__AFS_API && window.__AFS_API.workbookSheets; if (!WS) return used;
+  for (const f of files) {
+    if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital/i.test(f.name)) continue;
+    let W; try { W = await WS(f); } catch (e) { continue; }
+    const names = W.sheets.map(s => s.name.trim()), when = new Date().toISOString(); let took = false;
+    if (!/stand.?alone/i.test(f.name)) { const s = extSoe(W.sheets); if (s) { s.src = f.name; s.date = when; await extSave('soe', s); msgs.push(`Station Income Statements: summary from ${f.name}`); took = true; } }
+    const c = extCap(W.sheets); if (c) { c.src = f.name; c.date = when; await extSave('cap', c); msgs.push(`Capex: Alternative Budget Summary from ${f.name}`); took = true; }
+    if (took && !names.some(n => /^TB\s*(MRS|SFR|MRSFR|TRUST)$/i.test(n) || /^AFS /.test(n))) used.push(f);
+  }
+  if (msgs.length) { try { window.__app.toast(msgs.join(' · ') + (window.__AFS_PUBLISH ? ' — press Publish to TEAM app (AFS tab) to send it to staff.' : ''), 9000); } catch (e) { } }
+  return used;
+};
+// Station Income Statements: "Summary (YTD Actual vs Budget)" from the latest Statement of Earnings workbook
+function stnTable() {
+  const E = EXT && EXT.soe;
+  if (!E) { extEnsure(); return `<figure class="rcard wide"><figcaption>Statement of financial performance by station</figcaption><p class="muted">${EXT ? 'Drop the latest <b>STATEMENT OF EARNINGS F20xx - MRS</b> workbook on <b>Data Input</b> to show the station summary (its sheet “Summary (YTD Actual vs Budget)”).' : 'Loading…'}</p></figure>`; }
+  const G = E.groups, mi = G.length - 1;
+  const head = ['Line item'].concat(...G.map(() => ['YTD Budget', 'YTD Actual']), ['% Var vs Budget']);
+  const rows = E.rows.map(r => { const m = /margin/i.test(r.l); return { v: [r.l].concat(r.v, [m ? null : r.pv]), k: ['raw'].concat(r.v.map(() => m ? 'p' : 'z'), ['p']), b: /^(INCOME|MINUS|PROFIT)/i.test(r.l) }; });
+  const blk = { t: 'table', title: E.sub, head, group: [['', 1]].concat(G.map(g => [g, 2]), [['', 1]]), rows, hlc: [mi * 2 + 1, mi * 2 + 2], vpos: true, noneg: true };
+  const brand = `<figcaption class="mrsbrand"><span class="ab">MINES RESCUE SERVICES</span> <span class="gvb">South Africa</span><small>${esc(E.sub)}</small></figcaption>`;
+  return rvTable(blk).replace('class="rcard rtab wide"', 'class="rcard rtab wide stnsum"').replace(/<figcaption>[\s\S]*?<\/figcaption>/, brand).replace('</figure>', `<p class="rnote">From the “Summary (YTD Actual vs Budget)” sheet of ${esc(E.src || 'the Statement of Earnings workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Rand; before interco and tax. % variance: green is better than budget, red worse. ${window.__AFS_EDIT ? 'Drop a newer Statement of Earnings workbook (next year F2028) on Data Input to update it.' : ''}</p></figure>`);
+}
+// Capex: Alternative Budget Summary (Budget, Assigned and Variance), stations and years to choose, categories that expand
+var capSt = (() => { try { return JSON.parse(localStorage.getItem('mrs-capalt') || 'null'); } catch (e) { return null; } })() || {};
+const capSave = () => { try { localStorage.setItem('mrs-capalt', JSON.stringify(capSt)); } catch (e) { } };
+function capCols(E) {
+  const fy = +rvFY().slice(1); let ys = (capSt.ys || []).filter(y => E.years.includes(y)); if (!ys.length) ys = [E.years.includes(fy) ? fy : E.years[E.years.length - 1]];
+  let st = (capSt.st || []).filter(i => i < E.st.length); if (!st.length) st = E.st.map((_, i) => i);
+  return { ys, st };
+}
+function capAlt() {
+  const E = EXT && EXT.cap;
+  if (!E) { extEnsure(); return `<figure class="rcard wide"><figcaption>Alternative Budget Summary</figcaption><p class="muted">${EXT ? 'Drop the <b>Capital F20xx onwards</b> workbook on <b>Data Input</b> to show the Alternative Budget Summary.' : 'Loading…'}</p></figure>`; }
+  const { ys, st } = capCols(E), open = new Set(capSt.open || []), full = !!capSt.full;
+  const f = v => { if (v == null || Math.abs(v) < (full ? 0.5 : 500)) return '–'; const x = full ? Math.round(v) : Math.round(v / 1000), s = Math.abs(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (x < 0 ? '−' : '') + (full ? 'R ' : '') + s; };
+  const cols = []; ys.forEach(y => st.forEach(i => cols.push({ y, i })));
+  const cells = r => cols.map(c => { const d = r.d[c.y]; const b = d.b[c.i], a = d.a[c.i], v = d.v[c.i]; return `<td class="num">${f(b)}</td><td class="num">${f(a)}</td><td class="num${Math.abs(v) >= 0.5 ? v > 0 ? ' fv' : ' uf' : ''}">${f(v)}</td>`; }).join('');
+  const zero = r => cols.every(c => { const d = r.d[c.y]; return !d.b[c.i] && !d.a[c.i] && !d.v[c.i]; });
+  const body = E.rows.map((r, i) => {
+    if (r.k === 'cat') { const o = open.has(r.l); return `<tr class="tot"><td><button class="tog" data-capt="${esc(r.l)}" aria-expanded="${o}" aria-label="${o ? 'Collapse' : 'Expand'} ${esc(r.l)}">${o ? '−' : '+'}</button>${esc(r.l)}</td>${cells(r)}</tr>`; }
+    if (r.k === 'gt') return `<tr class="tot capgt"><td>${esc(r.l)}</td>${cells(r)}</tr>`;
+    if (r.c != null && !open.has(E.rows[r.c].l)) return '';
+    if (zero(r)) return '';
+    return `<tr><td class="capi">${esc(r.l)}</td>${cells(r)}</tr>`;
+  }).join('');
+  const grp = cols.map(c => `<th colspan="3">F${c.y} · ${esc(E.st[c.i])}</th>`).join(''), sub = cols.map(() => '<th class="num">Budget</th><th class="num">Assigned</th><th class="num hlc">Variance</th>').join('');
+  const chip = (attr, v, on, lab) => `<button type="button" class="chip2" ${attr}="${v}" aria-pressed="${on}">${esc(lab)}</button>`;
+  const ctl = `<div class="capctl"><span class="flab">Years</span>${E.years.map(y => chip('data-capy', y, ys.includes(y), 'F' + y)).join('')}<span class="flab">Stations</span>${E.st.map((s, i) => chip('data-caps', i, st.includes(i), s)).join('')}<span class="flab">Rows</span>${chip('data-capx', 'all', false, 'Expand all')}${chip('data-capx', 'none', false, 'Collapse all')}<label class="chk"><input type="checkbox" data-capfull${full ? ' checked' : ''} style="min-height:0;width:16px;height:16px"> Full Rand</label></div>`;
+  return `<figure class="rcard rtab wide capalt"><figcaption>Alternative Budget Summary: Budget, Assigned and Variance (Budget less Assigned)</figcaption>${ctl}<div class="tscroll"><table class="rt"><thead><tr class="grp"><th></th>${grp}</tr><tr><th>Capital item</th>${sub}</tr></thead><tbody>${body}</tbody></table></div><p class="rnote">${full ? 'Amounts in Rand.' : "Amounts in R'000."} From the “Alternative Budget Summary” sheet of ${esc(E.src || 'the capital workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Items with no figures in the columns shown are hidden. Variance: green is budget still available, red is over budget.</p></figure>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-capy],[data-caps],[data-capx],[data-capt]'); if (!t || tab !== 'rv-capex' || !EXT || !EXT.cap) return;
+  const E = EXT.cap, C = capCols(E);
+  if (t.dataset.capy) { const y = +t.dataset.capy; capSt.ys = C.ys.includes(y) ? C.ys.filter(x => x !== y) : C.ys.concat([y]).sort(); if (!capSt.ys.length) capSt.ys = [y]; }
+  else if (t.dataset.caps) { const i = +t.dataset.caps; capSt.st = C.st.includes(i) ? C.st.filter(x => x !== i) : C.st.concat([i]).sort((a, b) => a - b); if (!capSt.st.length) capSt.st = [i]; }
+  else if (t.dataset.capx) capSt.open = t.dataset.capx === 'all' ? E.rows.filter(r => r.k === 'cat').map(r => r.l) : [];
+  else if (t.dataset.capt) { const o = new Set(capSt.open || []); o.has(t.dataset.capt) ? o.delete(t.dataset.capt) : o.add(t.dataset.capt); capSt.open = [...o]; }
+  capSave(); const y = scrollY; renderView(); scrollTo(0, y);
+});
+document.addEventListener('change', e => { if (!(e.target.matches && e.target.matches('[data-capfull]'))) return; capSt.full = e.target.checked; capSave(); const y = scrollY; renderView(); scrollTo(0, y); });
+// Forecast table: + / − on Total income and Total expenses
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fctog]'); if (!b || tab !== 'rv-fc') return; fcSt.coll = Object.assign({}, fcSt.coll); fcSt.coll[b.dataset.fctog] = !fcSt.coll[b.dataset.fctog]; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); });
+// Data Input: the files that populate the app, to re-upload each month
+var SRC = null, SRC_P = null;
+function srcLoad() {
+  if (SRC_P) return SRC_P;
+  SRC_P = (async () => {
+    const o = { afs: [], tpl: null, pub: null };
+    try { const d = await new Promise((res, rej) => { const r = indexedDB.open('mrs-afs', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      const g = k => new Promise(res => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); });
+      const inp = await g('inputs'), tp = await g('template'); if (inp) o.afs = (inp.files || []).map(f => Object.assign({ date: inp.date }, f)); if (tp) o.tpl = { name: tp.name, date: tp.date }; } catch (e) { }
+    await extEnsure(); SRC = o; if (tab === 'st') { const y = scrollY; renderView(); scrollTo(0, y); }
+  })();
+  return SRC_P;
+}
+function srcFilesPanel() {
+  srcLoad(); const R = [], d = x => x ? esc(String(x).slice(0, 10)) : '–';
+  if (REVALL && REVALL.list) R.push(['Monthly Review (Dashboard and all review tabs)', REVALL.list.map(x => `Monthly Financial Review workbook – ${esc(x.label)}${REVALL.data[x.k] && REVALL.data[x.k].dash ? ` <span class="muted">(printed ${esc(REVALL.data[x.k].dash.printed || '')})</span>` : ''}`).join('<br>'), esc(REVALL.list[0] && REVALL.data[REVALL.list[0].k] ? REVALL.data[REVALL.list[0].k].dash.printed || '' : ''), 'Each month: the new Monthly Financial Review workbook']);
+  if (FIN && FIN.ents) { const c = FIN.ents.cons || {}; R.push(['Income Statement, Balance Sheet and their graphs', 'STATEMENT OF EARNINGS workbooks F2018 – F2027 (MRS, MRSFR and consolidated) and the Trust workbooks', `Period ${esc(c.per || '–')} of F2027`, 'Each month: the latest STATEMENT OF EARNINGS F2027 workbooks']); }
+  const E = EXT || {};
+  R.push(['Station Income Statements', E.soe ? esc(E.soe.src || '') : '<span class="muted">not loaded yet</span>', E.soe ? d(E.soe.date) : '–', 'STATEMENT OF EARNINGS F20xx - MRS (sheet “Summary (YTD Actual vs Budget)”)']);
+  R.push(['Capex: Alternative Budget Summary', E.cap ? esc(E.cap.src || '') : '<span class="muted">not loaded yet</span>', E.cap ? d(E.cap.date) : '–', 'Capital F20xx onwards (sheet “Alternative Budget Summary”)']);
+  const S = SRC || { afs: [] };
+  if (S.afs.length) S.afs.forEach(f => R.push([`AFS: ${f.ent === 'MRSFR' ? 'MRSFR' : f.ent === 'TRUST' ? 'Trust' : 'MRS'} trial balance`, esc(f.name || ''), d(f.date), f.ent === 'TRUST' ? 'Trust trial balance' : 'STATEMENT OF EARNINGS F20xx - ' + (f.ent === 'MRSFR' ? 'MRSFR' : 'MRS') + ' Company Stand-alone (TB sheet)']));
+  else R.push(['AFS', '<span class="muted">Statement of Earnings stand-alone workbooks and Trust trial balance (none dropped on this device yet)</span>', '–', 'MRS and MRSFR Company Stand-alone workbooks, Trust trial balance']);
+  if (S.tpl) R.push(['AFS workbook (template)', esc(S.tpl.name || ''), d(S.tpl.date), 'Only when the AFS layout changes']);
+  const pub = window.__AFS_PUBLISH ? `<p class="note" style="margin:8px 0 0">After dropping files here, press <b>Publish to TEAM app</b> on the AFS tab so the staff apps get the new Station Income Statements, Capex and AFS figures. <button type="button" class="chip2" id="srcpub">Go to Publish to TEAM app</button></p>` : '';
+  return `<h2 style="margin-top:4px">Files used to populate the app</h2><p class="note" style="margin:0 0 8px">Drop the newer version of each file on this page (or anywhere in the app) to update the figures.</p>
+  <div class="tscroll"><table class="rt srcf"><thead><tr><th>Used for</th><th>File</th><th>Date</th><th>To update, drop</th></tr></thead><tbody>${R.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody></table></div>${pub}`;
+}
+document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#srcpub'))) return; try { window.__app.setTab('afs'); window.__app.render(); } catch (x) { } setTimeout(() => { try { window.__afsPublish && window.__afsPublish(); } catch (x) { } }, 300); });
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mrsbrand{text-align:center;padding:4px 0 8px}.mrsbrand .ab{font-family:'Arial Black',Arial,sans-serif;font-weight:900;color:#c00000;font-size:20px;letter-spacing:.01em}.mrsbrand .gvb{font-family:'Great Vibes',cursive;font-weight:400;font-size:30px;color:var(--ink)}.mrsbrand small{display:block;font-size:14px;font-weight:800;margin-top:2px;color:var(--ink)}
+.stnsum table.rt{font-size:12.5px}.stnsum table.rt td,.stnsum table.rt th{padding:4px 6px}
+.capctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.capctl .flab{margin-left:8px}.capctl .flab:first-child{margin-left:0}
+.capalt table.rt{font-size:12px}.capalt table.rt th{font-size:10.5px;letter-spacing:0;text-transform:none;padding:4px 4px}.capalt table.rt td{padding:3px 5px}.srcf td{text-align:left!important;white-space:normal!important;vertical-align:top}.capalt td.capi{padding-left:30px}.capalt tr.capgt td{background:var(--band)}.capalt table.rt td:first-child{min-width:170px;white-space:normal}
+table.rt .tog{margin-right:6px}
+table.rt th{white-space:normal!important;vertical-align:bottom;line-height:1.25}table.rt{font-size:12.5px}table.rt td{padding:4px 6px}table.rt th{padding:5px 6px}
+.rcard.rbot{display:flex;flex-direction:column;justify-content:flex-end}
+</style>`);
 function revSection(id) {
   if (!REV) return REV_ERR ? `<p class="bad">Could not load the monthly review (${esc(REV_ERR)}).</p>` : '<p class="muted">Locked. Enter your access code to view the monthly review.</p>';
-  const s = REV.sections.find(x => x.id === id); if (!s) return '<p class="muted">Section not found.</p>';
-  return `${rvHead(s.title, `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Amounts in Rand; hover any bar for its figures.`)}<div class="rgrid">${s.blocks.map(rvBlock).join('')}</div>`;
+  const s = rvSec(id); if (!s) return '<p class="muted">Section not found.</p>';
+  const pre = id === 'stn' ? stnTable() : id === 'fc' ? rvPlChart(true) : id === 'subs' ? rvSubsRec() : '';
+  const post = id === 'capex' ? capAlt() : '';
+  return `${rvHead(s.title, `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Amounts in Rand; hover any bar for its figures.`)}<div class="rgrid">${pre}${s.blocks.map(rvBlock).join('')}${post}</div>`;
 }
 // semicircle gauge with the review workbook's coloured bands
 const GCOL = { Red: 'var(--st-crit)', Orange: 'var(--st-ser)', Yellow: 'var(--st-warn)', Green: 'var(--st-good)' };
@@ -3999,10 +4329,10 @@ function revDash() {
   // debtors: balance & receipts per month, recovery rate on its own panel
   const m = D.debt.months.filter((_, i) => D.debt.bal[i]), dch = { t: 'chart', title: `Debtors: month-end balance, receipts and recovery rate (${rvFY()})`, cats: m, series: [{ name: 'Debtors outstanding', type: 'bar', vals: D.debt.bal.slice(0, m.length), fmt: '"R"' }, { name: 'Received', type: 'bar', vals: D.debt.rec.slice(0, m.length), fmt: '"R"' }, { name: 'Recovery rate', type: 'line', y2: true, vals: D.debt.rate.slice(0, m.length), fmt: '0%' }] };
   // YTD average debtors recovery rate by year: the same chart as on the Debtors review for the selected month
-  const aveRec = (REV.sections || []).flatMap(s => s.blocks || []).find(b => b.t === 'chart' && /YTD\s*AVE.*RECOVERY/i.test(b.title || ''));
+  const aveRec = Object.values(rvSecs()).flatMap(s => s.blocks || []).find(b => b.t === 'chart' && /YTD\s*AVE.*RECOVERY/i.test(b.title || ''));
   const links = `<div class="rlinks">${REV_TABS.map(([id, l]) => `<button class="chip2" data-t="rv-${id}">${esc(l)} →</button>`).join('')}</div>`;
   return `${rvHead('Dashboard · Monthly Financial Review', `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}.`)}
-  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvChart(Object.assign(pl, { note: `Solid bars: actual to ${m[m.length - 1]}. Faded bars: forecast for the rest of ${rvFY()}. Dashed line: prior year.` }), { keepTail: true, fcFrom: m.length })}${rvChart(dch)}${aveRec ? rvBlock(aveRec) : ''}</div>
+  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvPlChart(false)}${rvChart(dch)}${aveRec ? rvBlock(aveRec).replace('class="rcard', 'class="rcard rbot') : ''}</div>
   <h3 class="rh">Review sections</h3>${links}`;
 }
 // header tiles for the dashboard and review tabs
@@ -4027,8 +4357,8 @@ function revTiles() {
 }
 function revPlate() {
   if (!REV) { $('#headline').textContent = 'Monthly Financial Review'; $('#subline').textContent = REV_ERR ? 'Could not load the monthly review.' : 'Loading the monthly review…'; $('#kpis').innerHTML = ''; return; }
-  if (tab.startsWith('rv-') && REV.hl && REV.hl[tab.slice(3)]) {
-    const H = REV.hl[tab.slice(3)];
+  if (tab.startsWith('rv-') && rvHl(tab.slice(3))) {
+    const H = rvHl(tab.slice(3));
     $('#headline').textContent = H.h;
     $('#subline').textContent = `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. ${H.sub}`;
     $('#kpis').innerHTML = H.t.map(t => `<div class="kpi"><span>${esc(t.l)}</span><b>${esc(t.v)}</b>${t.s.map((x, i) => `<small>${esc(x)}${i === 0 && t.c ? ` <i class="${t.c[1] === 'nt' ? '' : t.c[1]}">${esc(t.c[0])}</i>` : ''}</small>`).join('')}${!t.s.length && t.c ? `<small><i class="${t.c[1]}">${esc(t.c[0])}</i></small>` : ''}</div>`).join('');
@@ -4057,9 +4387,9 @@ async function revPrep(which) {
   try {
     for (const w of ids) {
       box.innerHTML = w === 'sum' ? revDash() : revSection(w.slice(3));
-      const sec = w === 'sum' ? { title: 'Dashboard · Monthly Financial Review', sub: box.querySelector('.ihead .note').textContent } : { title: REV.sections.find(s => s.id === w.slice(3)).title, sub: box.querySelector('.ihead .note').textContent.replace(/ Amounts in Rand.*$/, ' Amounts in Rand.') };
+      const sec = w === 'sum' ? { title: 'Dashboard · Monthly Financial Review', sub: box.querySelector('.ihead .note').textContent } : { title: rvSec(w.slice(3)).title, sub: box.querySelector('.ihead .note').textContent.replace(/ Amounts in Rand.*$/, ' Amounts in Rand.') };
       sec.cards = [];
-      if (w !== 'sum' && REV.hl && REV.hl[w.slice(3)]) sec.kpis = REV.hl[w.slice(3)].t.map(t => ({ l: t.l, v: t.v, s: t.s.join(' · ') + (t.c ? '  ' + t.c[0] : ''), dn: !!(t.c && t.c[1] === 'dn') }));
+      if (w !== 'sum' && rvHl(w.slice(3))) sec.kpis = rvHl(w.slice(3)).t.map(t => ({ l: t.l, v: t.v, s: t.s.join(' · ') + (t.c ? '  ' + t.c[0] : ''), dn: !!(t.c && t.c[1] === 'dn') }));
       if (w === 'sum') { const t = document.createElement('div'); t.innerHTML = revTiles().T.join(''); sec.kpis = [...t.children].map(k => ({ l: k.querySelector('span').textContent, v: k.querySelector('b').textContent, s: [...k.querySelectorAll('small')].map(x => x.textContent).join(' '), dn: !!k.querySelector('i.dn') })); }
       for (const f of box.querySelectorAll('.rgrid > .rcard')) {
         const card = { title: (f.querySelector('figcaption') || {}).textContent || '', parts: [] };
@@ -4175,7 +4505,7 @@ window.__afsBundle = async function () {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-afs') }, window.__mrsDataKey, b64(enc.ct));
   const d = JSON.parse(new TextDecoder().decode(pt));
   const buf = s => s ? b64(s).buffer : null;
-  return { meta: d.meta, pdf: buf(d.pdf), xlsx: buf(d.xlsx), template: window.__AFS_EDIT ? buf(d.template) : null, teamKey: d.teamKey || null };
+  return { meta: d.meta, pdf: buf(d.pdf), xlsx: buf(d.xlsx), template: window.__AFS_EDIT ? buf(d.template) : null, teamKey: d.teamKey || null, extras: d.extras || null };
 };
 </script><script>// Minimal .xlsx reader/writer for the AFS workbook (formulas, values, styles, print setup).
 // Works in the browser (window.JSZip) and in Node (require('jszip')).
@@ -4822,7 +5152,7 @@ window.__afsBundle = async function () {
     return { msgs, rest, changed };
   }
   window.__afsTakeFiles = takeFiles;
-  window.__AFS_API = { inspectFile, recalc, makeOutputs, excelFrom, figuresAndChecks, tbFromRows };
+  window.__AFS_API = { inspectFile, recalc, makeOutputs, excelFrom, figuresAndChecks, tbFromRows, workbookSheets };
   if (typeof document === 'undefined') return;
 
   // ---------- publish to GitHub (GitHub PRIVATE app only) ----------
@@ -4852,8 +5182,9 @@ window.__afsBundle = async function () {
       const meta = Object.assign({}, S.bundle.meta, { built: new Date().toISOString(), live: false, published: new Date().toISOString() });
       const teamKey = await crypto.subtle.importKey('raw', b64ToBuf(S.bundle.teamKey), 'AES-GCM', false, ['encrypt']);
       const pdf64 = bufToB64(S.bundle.pdf), x64 = bufToB64(xlsx);
-      const teamFile = await encJson(teamKey, { meta, pdf: pdf64, xlsx: x64, template: null });
-      const privFile = await encJson(window.__mrsDataKey, { meta, pdf: pdf64, xlsx: x64, template: S.bundle.template ? bufToB64(S.bundle.template) : null, teamKey: S.bundle.teamKey });
+      const extras = window.__extGet ? await window.__extGet() : null;
+      const teamFile = await encJson(teamKey, { meta, pdf: pdf64, xlsx: x64, template: null, extras });
+      const privFile = await encJson(window.__mrsDataKey, { meta, pdf: pdf64, xlsx: x64, template: S.bundle.template ? bufToB64(S.bundle.template) : null, teamKey: S.bundle.teamKey, extras });
       S.busy = 'Publishing to the TEAM app… (2/3 uploading)'; refresh();
       const ref = await gh(token, 'GET', '/git/ref/heads/main');
       const head = await gh(token, 'GET', '/git/commits/' + ref.object.sha);
@@ -4958,8 +5289,11 @@ window.__afsBundle = async function () {
     const after = tb.querySelector('[data-t="bsg"]'); if (after && after.nextSibling) tb.insertBefore(b, after.nextSibling); else tb.appendChild(b);
   }
   window.__afsAfterRender = t => { if (t === 'afs') { const v = document.getElementById('view'); if (v) { v.innerHTML = view(); bind(); } } };
+  window.__afsPublish = () => publishTeam();
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
-    const all = [...files];
+    const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
+    const all = [...files].filter(f => !ex.includes(f));
+    if (!all.length) { try { window.__app.render(); } catch (e) { } return; }
     const cand = all.filter(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name) && !/^~\$|^\./.test(f.name));
     if (!cand.length) return origAdd(files, folder);
     const toast = (t, ms) => { try { window.__app.toast(t, ms); } catch (e) { } };
