@@ -3939,6 +3939,7 @@ function rvSecs() {
   const mod = (id, f, fn) => { const s = S[id]; if (s) s.blocks = s.blocks.map(b => f(b) ? fn(Object.assign({}, b)) : b); };
   // Station Income Statements (main tab): the profit graphs from Income Summary
   S.stn = { id: 'stn', title: 'Station Income Statements', blocks: take('inc', b => b.t === 'chart' && /profit|loss|income & expenses/i.test(T(b))) };
+  S.stn.blocks = S.stn.blocks.filter(b => !/historic/i.test(T(b))); // Historic MRS Profit/(Loss): removed at Den's request
   // RDU & CIS and LSA on tabs of their own
   S.rdu = { id: 'rdu', title: 'RDU & CIS', blocks: take('members', b => /RDU|CIS/.test(T(b))) };
   S.lsa = { id: 'lsa', title: 'LSA Fees', blocks: take('fc', b => /\bLSA\b/i.test(T(b))) };
