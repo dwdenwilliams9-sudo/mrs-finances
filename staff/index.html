@@ -315,7 +315,7 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 <div id="gate" class="gate"><form id="gatef" class="gbox" autocomplete="off"><img src="mrs-badge.png" alt="Mines Rescue Services badge" class="gbadge"><h2>MRS Finances</h2><p class="note" style="margin:0">Choose your name and enter your personal access code.</p>
 <label>Name<select id="gname"></select></label><label>Access code<input id="gcode" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12"></label>
 <label class="chk" style="color:var(--ink)"><input type="checkbox" id="grem" style="min-height:0;width:18px;height:18px"> Stay unlocked on this device</label>
-<p class="bad" id="gerr" role="alert" style="margin:0;font-size:14px"></p><button class="btn" type="submit" id="gbtn">Open</button><p class="note" style="margin:0">Confidential: for authorised MRS staff only. Ask the CFO for an access code.</p><p class="note" style="margin:0"><b>Forgot your code, or want a new one?</b> Ask the CFO (Den Williams) to reset it; he sets new codes from the PRIVATE app.</p></form></div><div id="toast" role="status"></div>
+<p class="bad" id="gerr" role="alert" style="margin:0;font-size:14px"></p><button class="btn" type="submit" id="gbtn">Open</button><p class="note" style="margin:0">Confidential: for authorised MRS staff only. Ask the CFO for an access code.</p></form></div><div id="toast" role="status"></div>
 <div id="pw" class="modal" hidden><form id="pwf" class="mbox"><h2>Password needed</h2><p class="note" style="margin:0"><span id="pwn"></span> is password-protected. The app first tries the password in the file name and any passwords you asked it to remember.</p><label>Password<input id="pwi" type="password" autocomplete="off"></label><label class="chk" style="color:var(--ink)"><input type="checkbox" id="pwr" checked style="min-height:0;width:18px;height:18px"> Remember this password for future statements (saved privately to your account)</label><p class="bad" id="pwe" style="margin:0;font-size:14px"></p><div class="mrow"><button type="button" class="btn sec2" id="pwx">Skip this file</button><button class="btn" type="submit">Open</button></div></form></div>
 <div id="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvt"><div class="pvbar"><div><b id="pvt">Print preview</b> <span id="pvcount" class="muted"></span><div id="pvnote" class="pvnote"></div></div><div class="pvbtns"><button class="btn" id="pvprint" hidden>Print</button><button class="btn" id="pvsave">Save PDF</button><button class="btn sec2" id="pvclose">Close</button></div></div><div id="pvpages"></div></div><div id="tip" role="tooltip"></div>
 <div id="nc" class="modal" hidden><form id="ncf" class="mbox"><h2>New category</h2>
@@ -2909,9 +2909,9 @@ function pwPanel() {
   return `<h2 style="margin-top:28px">Remembered statement passwords</h2><p class="note" style="margin:0">Tried automatically on password-protected statements. Saved privately to your account.</p><div class="cats">${pdfPw.map((p, i) => `<div class="chip"><span>Password ${i + 1}: ${'•'.repeat(Math.min(12, p.length))}</span><button data-delpw="${i}">Forget</button></div>`).join('')}</div>`;
 }
 function stView() {
-  if (!statements.length) return srcFilesPanel() + accessPanel() + invFiles() + pwPanel();
+  if (!statements.length) return srcFilesPanel() + invFiles() + pwPanel();
   const s = statements.slice().sort((a, b) => a.account < b.account ? -1 : a.account > b.account ? 1 : b.date < a.date ? -1 : 1);
-  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + srcFilesPanel() + accessPanel() + invFiles() + pwPanel();
+  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + srcFilesPanel() + invFiles() + pwPanel();
 }
 const PIEC = ['#ff5c8a', '#0a2540', '#4fa3d9', '#f4a259', '#5b8e7d', '#8e6c8a', '#e3c567', '#2e86ab', '#b0b7bf'];
 function pieSlices(list) {
@@ -3116,10 +3116,7 @@ async function unwrap(name, code) {
 fetch('keys.json', { cache: 'no-store' }).then(r => r.json()).then(async k => {
   KEYS = k; $('#gname').innerHTML = '<option value="">Choose…</option>' + k.users.map(u => `<option>${esc(u.n)}</option>`).join('');
   let saved = null; try { saved = JSON.parse(localStorage.getItem('mrs-staff-key') || 'null'); } catch (e) { }
-  if (saved && saved.k) {
-    $('#gname').closest('label').insertAdjacentHTML('beforebegin', `<p class="note" id="gsv" style="margin:0">This device stays unlocked${saved.n ? ' for ' + esc(saved.n) : ''}: choose your name to open the app.</p>`);
-    $('#gname').addEventListener('change', async () => { if ($('#gname').value !== saved.n || !document.body.classList.contains('locked')) return; try { await openData(b64(saved.k)); } catch (e) { try { localStorage.removeItem('mrs-staff-key'); } catch (x) { } $('#gsv').textContent = 'Enter your access code.'; } });
-  }
+  if (saved && saved.k) { try { await openData(b64(saved.k)); $('#gname').value = saved.n || ''; return; } catch (e) { try { localStorage.removeItem('mrs-staff-key'); } catch (x) { } } }
   renderView();
 }).catch(e => { $('#gerr').textContent = 'Could not load the app. Check your connection and try again.'; });
 $('#gatef').addEventListener('submit', async e => {
@@ -4060,8 +4057,8 @@ function extCap(sheets) {
   const sh = sheets.find(s => /^alternative budget summary$/i.test(extTxt(s.name))); if (!sh) return null;
   const R = sh.rows, T = R[0] || [], N = R[1] || [], G = {};
   for (let c = 0; c < T.length; c++) {
-    const m = /^[CF](\d{4}) (BUDGET|ASSIGNED|VARIANCE \(BUDGET LESS ASSIGNED\))$/i.exec(extTxt(T[c])); if (!m) continue;
-    (G[m[1]] = G[m[1]] || {})[m[2].split(' ')[0].toLowerCase()] = c;
+    const m = /^[CF](\d{4}) (BUDGET|ASSIGNED|ACTUAL|COMMITTED|COMMITMENTS|VARIANCE \(BUDGET LESS ASSIGNED\))$/i.exec(extTxt(T[c])); if (!m) continue;
+    const kk = m[2].split(' ')[0].toLowerCase().replace('commitments', 'committed'); const g = (G[m[1]] = G[m[1]] || {}); if (g[kk] == null) g[kk] = c;
   }
   const years = Object.keys(G).filter(y => G[y].budget != null && G[y].assigned != null && G[y].variance != null).map(Number).sort();
   if (!years.length) return null;
@@ -4070,7 +4067,7 @@ function extCap(sheets) {
   const rows = [];
   for (let i = 2; i < R.length; i++) {
     const r = R[i] || [], l = extTxt(r[0]); if (!l) continue;
-    const d = {}; years.forEach(y => { d[y] = { b: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].budget + k])), a: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].assigned + k])), v: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].variance + k])) }; });
+    const d = {}; years.forEach(y => { d[y] = { b: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].budget + k])), a: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].assigned + k])), v: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].variance + k])) }; if (G[y].actual != null) d[y].x = [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].actual + k])); if (G[y].committed != null) d[y].c = [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].committed + k])); });
     const gt = /^grand total/i.test(l); rows.push({ l, k: gt ? 'gt' : 'item', d });
     if (gt) break;
   }
@@ -4127,10 +4124,11 @@ function capAlt() {
   const E = EXT && EXT.cap;
   if (!E) { extEnsure(); return `<figure class="rcard wide"><figcaption>Alternative Budget Summary</figcaption><p class="muted">${EXT ? 'Drop the <b>Capital F20xx onwards</b> workbook on <b>Data Input</b> to show the Alternative Budget Summary.' : 'Loading…'}</p></figure>`; }
   const { ys, st } = capCols(E), open = new Set(capSt.open || []), full = !!capSt.full;
+  const MS = [['b', 'Budget'], ['x', 'Actual'], ['c', 'Committed'], ['a', 'Assigned'], ['v', 'Variance']], ms = MS.filter(m => (capSt.ms || ['b', 'a', 'v']).includes(m[0])), miss = ms.some(m => !E.rows[0].d[ys[0]][m[0]]);
   const f = v => { if (v == null || Math.abs(v) < (full ? 0.5 : 500)) return '–'; const x = full ? Math.round(v) : Math.round(v / 1000), s = Math.abs(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (x < 0 ? '−' : '') + (full ? 'R ' : '') + s; };
   const cols = []; ys.forEach(y => st.forEach(i => cols.push({ y, i })));
-  const cells = r => cols.map(c => { const d = r.d[c.y]; const b = d.b[c.i], a = d.a[c.i], v = d.v[c.i]; return `<td class="num">${f(b)}</td><td class="num">${f(a)}</td><td class="num${Math.abs(v) >= 0.5 ? v > 0 ? ' fv' : ' uf' : ''}">${f(v)}</td>`; }).join('');
-  const zero = r => cols.every(c => { const d = r.d[c.y]; return !d.b[c.i] && !d.a[c.i] && !d.v[c.i]; });
+  const cells = r => cols.map(c => { const d = r.d[c.y]; return ms.map(([k]) => { const v = d[k] ? d[k][c.i] : null; return `<td class="num${k === 'v' && v != null && Math.abs(v) >= 0.5 ? v > 0 ? ' fv' : ' uf' : ''}">${f(v)}</td>`; }).join(''); }).join('');
+  const zero = r => cols.every(c => { const d = r.d[c.y]; return ms.every(([k]) => !d[k] || !d[k][c.i]); });
   const body = E.rows.map((r, i) => {
     if (r.k === 'cat') { const o = open.has(r.l); return `<tr class="tot"><td><button class="tog" data-capt="${esc(r.l)}" aria-expanded="${o}" aria-label="${o ? 'Collapse' : 'Expand'} ${esc(r.l)}">${o ? '−' : '+'}</button>${esc(r.l)}</td>${cells(r)}</tr>`; }
     if (r.k === 'gt') return `<tr class="tot capgt"><td>${esc(r.l)}</td>${cells(r)}</tr>`;
@@ -4138,16 +4136,17 @@ function capAlt() {
     if (zero(r)) return '';
     return `<tr><td class="capi">${esc(r.l)}</td>${cells(r)}</tr>`;
   }).join('');
-  const grp = cols.map(c => `<th colspan="3">F${c.y} · ${esc(E.st[c.i])}</th>`).join(''), sub = cols.map(() => '<th class="num">Budget</th><th class="num">Assigned</th><th class="num hlc">Variance</th>').join('');
+  const grp = cols.map(c => `<th colspan="${ms.length}">F${c.y} · ${esc(E.st[c.i])}</th>`).join(''), sub = cols.map(() => ms.map(([k, l]) => `<th class="num${k === 'v' ? ' hlc' : ''}">${l}</th>`).join('')).join('');
   const chip = (attr, v, on, lab) => `<button type="button" class="chip2" ${attr}="${v}" aria-pressed="${on}">${esc(lab)}</button>`;
-  const ctl = `<div class="capctl"><span class="flab">Years</span>${E.years.map(y => chip('data-capy', y, ys.includes(y), 'F' + y)).join('')}<span class="flab">Stations</span>${E.st.map((s, i) => chip('data-caps', i, st.includes(i), s)).join('')}<span class="flab">Rows</span>${chip('data-capx', 'all', false, 'Expand all')}${chip('data-capx', 'none', false, 'Collapse all')}<label class="chk"><input type="checkbox" data-capfull${full ? ' checked' : ''} style="min-height:0;width:16px;height:16px"> Full Rand</label></div>`;
-  return `<figure class="rcard rtab wide capalt"><figcaption>Alternative Budget Summary: Budget, Assigned and Variance (Budget less Assigned)</figcaption>${ctl}<div class="tscroll"><table class="rt"><thead><tr class="grp"><th></th>${grp}</tr><tr><th>Capital item</th>${sub}</tr></thead><tbody>${body}</tbody></table></div><p class="rnote">${full ? 'Amounts in Rand.' : "Amounts in R'000."} From the “Alternative Budget Summary” sheet of ${esc(E.src || 'the capital workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Items with no figures in the columns shown are hidden. Variance: green is budget still available, red is over budget.</p></figure>`;
+  const ctl = `<div class="capctl"><span class="flab">Years</span>${E.years.map(y => chip('data-capy', y, ys.includes(y), 'F' + y)).join('')}<span class="flab">Stations</span>${E.st.map((s, i) => chip('data-caps', i, st.includes(i), s)).join('')}<span class="flab">Columns</span>${MS.map(([k, l]) => chip('data-capm', k, ms.some(m => m[0] === k), l)).join('')}<span class="flab">Rows</span>${chip('data-capx', 'all', false, 'Expand all')}${chip('data-capx', 'none', false, 'Collapse all')}<label class="chk"><input type="checkbox" data-capfull${full ? ' checked' : ''} style="min-height:0;width:16px;height:16px"> Full Rand</label></div>`;
+  return `<figure class="rcard rtab wide capalt"><figcaption>Alternative Budget Summary: Budget, Actual, Committed, Assigned and Variance (Budget less Assigned)</figcaption>${ctl}${miss ? '<p class="bad" style="margin:0 0 8px">Actual and Committed need the capital workbook loaded again: drop it on Data Input.</p>' : ''}<div class="tscroll"><table class="rt"><thead><tr class="grp"><th></th>${grp}</tr><tr><th>Capital item</th>${sub}</tr></thead><tbody>${body}</tbody></table></div><p class="rnote">${full ? 'Amounts in Rand.' : "Amounts in R'000."} From the “Alternative Budget Summary” sheet of ${esc(E.src || 'the capital workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Actual and Committed are year to date as at the workbook's date; Assigned = Actual + Committed. Items with no figures in the columns shown are hidden. Variance: green is budget still available, red is over budget. Scroll sideways when many columns are chosen.</p></figure>`;
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest && e.target.closest('[data-capy],[data-caps],[data-capx],[data-capt]'); if (!t || tab !== 'rv-capex' || !EXT || !EXT.cap) return;
+  const t = e.target.closest && e.target.closest('[data-capy],[data-caps],[data-capx],[data-capt],[data-capm]'); if (!t || tab !== 'rv-capex' || !EXT || !EXT.cap) return;
   const E = EXT.cap, C = capCols(E);
   if (t.dataset.capy) { const y = +t.dataset.capy; capSt.ys = C.ys.includes(y) ? C.ys.filter(x => x !== y) : C.ys.concat([y]).sort(); if (!capSt.ys.length) capSt.ys = [y]; }
   else if (t.dataset.caps) { const i = +t.dataset.caps; capSt.st = C.st.includes(i) ? C.st.filter(x => x !== i) : C.st.concat([i]).sort((a, b) => a - b); if (!capSt.st.length) capSt.st = [i]; }
+  else if (t.dataset.capm) { const all = ['b', 'x', 'c', 'a', 'v'], cur = capSt.ms || ['b', 'a', 'v'], k = t.dataset.capm; capSt.ms = cur.includes(k) ? cur.filter(x => x !== k) : all.filter(x => cur.includes(x) || x === k); if (!capSt.ms.length) capSt.ms = [k]; }
   else if (t.dataset.capx) capSt.open = t.dataset.capx === 'all' ? E.rows.filter(r => r.k === 'cat').map(r => r.l) : [];
   else if (t.dataset.capt) { const o = new Set(capSt.open || []); o.has(t.dataset.capt) ? o.delete(t.dataset.capt) : o.add(t.dataset.capt); capSt.open = [...o]; }
   capSave(); const y = scrollY; renderView(); scrollTo(0, y);
@@ -4155,37 +4154,6 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (!(e.target.matches && e.target.matches('[data-capfull]'))) return; capSt.full = e.target.checked; capSave(); const y = scrollY; renderView(); scrollTo(0, y); });
 // Forecast table: + / − on Total income and Total expenses
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fctog]'); if (!b || tab !== 'rv-fc') return; fcSt.coll = Object.assign({}, fcSt.coll); fcSt.coll[b.dataset.fctog] = !fcSt.coll[b.dataset.fctog]; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); });
-// Data Input (GitHub PRIVATE app): reset anyone's access code for the PRIVATE app or the staff apps
-var ACU = null, ACU_P = null;
-function acLoad() {
-  if (ACU_P || !window.__mrsKeys || !window.__mrsKeys.hasToken()) return;
-  ACU_P = Promise.all([window.__mrsKeys.listUsers('fin').catch(() => []), window.__mrsKeys.listUsers('staff').catch(() => [])]).then(([f, s]) => { ACU = { fin: f, staff: s }; if (tab === 'st') { const y = scrollY; renderView(); scrollTo(0, y); } });
-}
-function accessPanel() {
-  if (!window.__mrsKeys || !window.__AFS_PUBLISH) return '';
-  const tok = window.__mrsKeys.hasToken(); if (!tok) return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0">To change access codes here, first save your GitHub access key: on the AFS tab press <b>Publish to TEAM app</b> and tick the box to remember the key on this device.</p>`; acLoad();
-  const opt = w => ((ACU && ACU[w]) || []).map(n => `<option>${esc(n)}</option>`).join('');
-  return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0 0 8px">Set a new access code for anyone, for the PRIVATE app or the staff apps (the GitHub staff app and the staff Claude app). Give the person the new code yourself; their old code stops working within about a minute.</p>
-  <form id="acf" class="acf" autocomplete="off"><label>App<select id="acw"><option value="staff">Staff apps</option><option value="fin">PRIVATE app</option></select></label>
-  <label>Person<select id="acn">${opt('staff') || '<option value="">Loading…</option>'}</select></label>
-  <label>New code<input id="acc" type="text" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12"></label><label>New code again<input id="acc2" type="text" autocapitalize="characters" spellcheck="false" maxlength="12"></label>
-  ${tok ? '' : '<label>GitHub access key<input id="actok" type="password" placeholder="github_pat_…"></label>'}
-  <div class="acb"><button type="button" class="chip2" id="acs">Suggest a code</button><button type="submit" class="btn" id="acgo">Save new code</button></div><p class="note" id="acm" role="status" style="margin:6px 0 0"></p></form>`;
-}
-document.addEventListener('change', e => { if (e.target.id !== 'acw') return; const s = document.getElementById('acn'); if (s && ACU) s.innerHTML = (ACU[e.target.value] || []).map(n => `<option>${esc(n)}</option>`).join(''); });
-document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#acs'))) return; const c = window.__mrsKeys.suggestCode(); document.getElementById('acc').value = c; document.getElementById('acc2').value = c; });
-document.addEventListener('submit', async e => {
-  if (e.target.id !== 'acf') return; e.preventDefault();
-  const m = document.getElementById('acm'), b = document.getElementById('acgo'), w = document.getElementById('acw').value, n = document.getElementById('acn').value, c = document.getElementById('acc').value, c2 = document.getElementById('acc2').value, tk = document.getElementById('actok');
-  const pb = !n ? 'Choose the person.' : window.__mrsKeys.codeProblem(c, c2, n); if (pb) { m.className = 'bad'; m.textContent = pb; return; }
-  if (tk && !tk.value.trim()) { m.className = 'bad'; m.textContent = 'Paste your GitHub access key.'; return; }
-  b.disabled = true; b.textContent = 'Saving…'; m.className = 'note'; m.textContent = w === 'staff' ? 'Checking the staff key and saving…' : 'Saving…';
-  try { await window.__mrsKeys.setCode(w, n, c, tk ? tk.value.trim() : undefined);
-    m.className = 'ok'; m.textContent = `Saved: ${n}'s new code for the ${w === 'staff' ? 'staff apps' : 'PRIVATE app'} is ${c.toUpperCase()}. Give it to ${n}; it works within about a minute.`; document.getElementById('acc').value = ''; document.getElementById('acc2').value = ''; if (tk) tk.value = ''; }
-  catch (x) { m.className = 'bad'; m.textContent = x.message || String(x); }
-  finally { b.disabled = false; b.textContent = 'Save new code'; }
-});
-document.head.insertAdjacentHTML('beforeend', '<style>.acf{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;max-width:900px}.acf label{display:grid;gap:4px;font-size:13px;font-weight:600}.acf input,.acf select{font:inherit;min-height:38px;border:1px solid var(--rule);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}.acf .acb{display:flex;gap:8px}.acf #acm{flex-basis:100%}</style>');
 // Data Input: the files that populate the app, to re-upload each month
 var SRC = null, SRC_P = null;
 function srcLoad() {
@@ -4219,7 +4187,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .mrsbrand{text-align:center;padding:4px 0 8px}.mrsbrand .ab{font-family:'Arial Black',Arial,sans-serif;font-weight:900;color:#c00000;font-size:20px;letter-spacing:.01em}.mrsbrand .gvb{font-family:'Great Vibes',cursive;font-weight:400;font-size:30px;color:var(--ink)}.mrsbrand small{display:block;font-size:14px;font-weight:800;margin-top:2px;color:var(--ink)}
 .stnsum table.rt{font-size:12.5px}.stnsum table.rt td,.stnsum table.rt th{padding:4px 6px}
 .capctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.capctl .flab{margin-left:8px}.capctl .flab:first-child{margin-left:0}
-.capalt table.rt{font-size:12px}.capalt table.rt th{font-size:10.5px;letter-spacing:0;text-transform:none;padding:4px 4px}.capalt table.rt td{padding:3px 5px}.srcf td{text-align:left!important;white-space:normal!important;vertical-align:top}.capalt td.capi{padding-left:30px}.capalt tr.capgt td{background:var(--band)}.capalt table.rt td:first-child{min-width:170px;white-space:normal}
+.capalt table.rt{font-size:12px}.capalt table.rt th{font-size:10.5px;letter-spacing:0;text-transform:none;padding:4px 4px}.capalt table.rt td{padding:3px 5px}.srcf td{text-align:left!important;white-space:normal!important;vertical-align:top}.capalt td.capi{padding-left:30px}.capalt .tscroll{overflow-x:scroll;padding-bottom:2px}.capalt .tscroll::-webkit-scrollbar{height:12px}.capalt .tscroll::-webkit-scrollbar-thumb{background:var(--mute);border-radius:6px}.capalt table.rt td.num{white-space:nowrap}.capalt tr.capgt td{background:var(--band)}.capalt table.rt td:first-child{min-width:170px;white-space:normal}
 table.rt .tog{margin-right:6px}
 table.rt th{white-space:normal!important;vertical-align:bottom;line-height:1.25}table.rt{font-size:12.5px}table.rt td{padding:4px 6px}table.rt th{padding:5px 6px}
 .rcard.rbot{display:flex;flex-direction:column;justify-content:flex-end}
@@ -5325,7 +5293,6 @@ window.__afsBundle = async function () {
   }
   window.__afsAfterRender = t => { if (t === 'afs') { const v = document.getElementById('view'); if (v) { v.innerHTML = view(); bind(); } } };
   window.__afsPublish = () => publishTeam();
-  window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
     const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
     const all = [...files].filter(f => !ex.includes(f));

@@ -11,7 +11,6 @@
 #lgate label.k{display:flex;gap:8px;align-items:center;font-weight:400}
 #lgate button{font:inherit;font-weight:700;font-size:16px;min-height:44px;border:0;border-radius:8px;background:#8fd3ff;color:#0a2540;cursor:pointer}
 #lgate .err{color:#cf222e;font-size:13.5px;min-height:1em}
-#lgate form[hidden]{display:none}#lgate button.lnkb{background:none;color:#0969da;font-weight:600;font-size:14px;min-height:0;padding:0;text-decoration:underline;justify-self:start}
 body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
 </style>
 <script>
@@ -25,55 +24,6 @@ body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
   var b64 = function(t){ return Uint8Array.from(atob(t), function(c){ return c.charCodeAt(0); }); };
   var ub64 = function(a){ return btoa(String.fromCharCode.apply(null, new Uint8Array(a))); };
   var KEYS = null, ENC = null;
-  // ---- access codes: wrap the data key for a new code and save keys.json to GitHub (PRIVATE GitHub app only)
-  var normCode = function(c){ return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
-  async function wrapFor(raw, code, iter){
-    var s = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-    var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(normCode(code)), 'PBKDF2', false, ['deriveKey']);
-    var kek = await crypto.subtle.deriveKey({name:'PBKDF2', salt:s, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt']);
-    var w = await crypto.subtle.encrypt({name:'AES-GCM', iv:iv, additionalData:new TextEncoder().encode('mrs-key')}, kek, raw);
-    return { s: ub64(s), i: ub64(iv), w: ub64(w) };
-  }
-  function ghTok(t){ if (t) return t; try { return localStorage.getItem('mrs-gh-token') || ''; } catch (e) { return ''; } }
-  async function ghGet(path, tok){
-    var P = window.__AFS_PUBLISH; tok = ghTok(tok); if (!P || !tok) throw new Error('GitHub access key needed.');
-    var r = await realFetch('https://api.github.com/repos/' + P.repo + '/contents/' + path + '?ref=main', { headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-    if (r.status === 401 || r.status === 403) throw new Error('GitHub did not accept the access key.'); if (!r.ok) throw new Error('Could not read ' + path + ' from GitHub (' + r.status + ').');
-    var j = await r.json(); return { obj: JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\s/g, ''))))), sha: j.sha };
-  }
-  async function ghPut(path, obj, sha, msg, tok){
-    var P = window.__AFS_PUBLISH; tok = ghTok(tok);
-    var r = await realFetch('https://api.github.com/repos/' + P.repo + '/contents/' + path, { method: 'PUT', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/vnd.github+json' },
-      body: JSON.stringify({ message: msg, content: btoa(unescape(encodeURIComponent(JSON.stringify(obj)))), sha: sha, branch: 'main' }) });
-    if (!r.ok) throw new Error('GitHub did not save the change (' + r.status + ').');
-  }
-  function codeProblem(nw, again, name){
-    var n = normCode(nw);
-    if (n.length < 8 || n.length > 10) return 'The new code must have 8 to 10 letters or digits.';
-    if (n !== normCode(again)) return 'The two new codes do not match.';
-    if (name && n.indexOf(normCode(name)) >= 0) return 'Do not use the name in the code.';
-    return '';
-  }
-  function suggestCode(){ var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', a = crypto.getRandomValues(new Uint8Array(8)), s = ''; for (var i = 0; i < 8; i++) s += A[a[i] % A.length]; return s.slice(0, 4) + '-' + s.slice(4); }
-  // set someone's code in finances/keys.json ('fin', the PRIVATE app's key) or staff/keys.json ('staff', the staff apps' key)
-  async function setCode(which, name, code, tok){
-    var P = window.__AFS_PUBLISH; if (!P) throw new Error('Only the GitHub PRIVATE app can change access codes.');
-    var raw = which === 'fin' ? window.__mrsRaw : (window.__afsTeamKey ? b64(await window.__afsTeamKey()).buffer : null);
-    if (!raw) throw new Error(which === 'fin' ? 'Open the app with your code first.' : 'The staff key is not available yet: open the AFS tab once, then try again.');
-    var path = which === 'fin' ? P.privatePath.replace(/[^/]+$/, 'keys.json') : P.staffPath.replace(/[^/]+$/, 'keys.json');
-    if (which === 'staff') { // make sure this key really opens the staff figures before changing anyone's code
-      var enc = await (await realFetch('../' + P.staffPath.replace(/[^/]+$/, '') + 'data.enc.json', { cache: 'no-store' })).json();
-      var k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-      await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(enc.iv), additionalData:new TextEncoder().encode('mrs-data')}, k, b64(enc.ct)).catch(function(){ throw new Error('The staff key does not match the staff figures, so nothing was changed.'); });
-    }
-    var cur = await ghGet(path, tok), K = cur.obj, u = K.users.find(function(x){ return x.n === name; }); if (!u) throw new Error(name + ' is not in ' + path + '.');
-    Object.assign(u, await wrapFor(raw, code, K.iter));
-    await ghPut(path, K, cur.sha, 'Access code changed for ' + name + ' (' + (which === 'fin' ? 'PRIVATE' : 'staff') + ' app)', tok);
-    if (which === 'fin') KEYS = K;
-    return K;
-  }
-  async function listUsers(which, tok){ var P = window.__AFS_PUBLISH; var path = which === 'fin' ? P.privatePath.replace(/[^/]+$/, 'keys.json') : P.staffPath.replace(/[^/]+$/, 'keys.json'); return (await ghGet(path, tok)).obj.users.map(function(u){ return u.n; }); }
-  window.__mrsKeys = { setCode: setCode, listUsers: listUsers, codeProblem: codeProblem, suggestCode: suggestCode, hasToken: function(){ return !!ghTok(); } };
   function loadFiles(){ return Promise.all([
     KEYS || realFetch('keys.json', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(k){ return KEYS = k; }),
     ENC || realFetch('data.enc.json', {cache:'no-store'}).then(function(r){ return r.json(); }).then(function(e){ return ENC = e; })
@@ -86,7 +36,7 @@ body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
   }
   async function open(raw){
     await loadFiles();
-    var key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt', 'encrypt']); window.__mrsDataKey = key; window.__mrsRaw = raw;
+    var key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt', 'encrypt']); window.__mrsDataKey = key;
     var pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:b64(ENC.iv), additionalData:new TextEncoder().encode('mrs-data')}, key, b64(ENC.ct));
     unlockResolve(JSON.parse(new TextDecoder().decode(pt)));
     document.getElementById('lgate').hidden = true; document.body.classList.remove('lgated');
@@ -99,44 +49,9 @@ body.lgated>*:not(#lgate){filter:blur(8px);pointer-events:none;user-select:none}
       + '<label class="k"><input type="checkbox" id="lrem"> Stay unlocked on this device</label>'
       + '<button type="submit" id="lbtn">Open</button><div class="err" id="lerr" role="alert"></div></form>';
     document.body.appendChild(g); document.body.classList.add('lgated');
-    // "Change my access code" on the login screen
-    var cb = document.createElement('button'); cb.type = 'button'; cb.id = 'lchg'; cb.className = 'lnkb'; cb.textContent = 'Change my access code'; g.querySelector('form').appendChild(cb);
-    var cf = document.createElement('form'); cf.id = 'lchgf'; cf.hidden = true; cf.autocomplete = 'off';
-    cf.innerHTML = '<img src="mrs-badge.png" alt="Mines Rescue Services badge"><h2>Change access code</h2><p>Enter your current code and choose a new one (8 to 10 letters or digits). It is saved to GitHub; the new code works within about a minute.</p>'
-      + '<label>Your name<select id="cname"></select></label>'
-      + '<label>Current access code<input type="password" id="ccur" autocomplete="current-password"></label>'
-      + '<label>New access code<input type="password" id="cnew" autocomplete="new-password" placeholder="XXXX-XXXX"></label>'
-      + '<label>New access code again<input type="password" id="cnew2" autocomplete="new-password"></label>'
-      + '<button type="button" class="lnkb" id="csug">Suggest a code</button><p id="csugv" style="font-weight:700;letter-spacing:.08em;color:#0a2540"></p>'
-      + '<label id="ctokl">GitHub access key<input type="password" id="ctok" autocomplete="off" placeholder="github_pat_…"></label>'
-      + '<button type="submit" id="cbtn">Save new code</button><button type="button" class="lnkb" id="cback">Back to sign in</button><div class="err" id="cerr" role="alert"></div><p id="cok" style="color:#1a7f37;font-weight:600"></p>';
-    g.appendChild(cf);
-    var showChg = function(on){ g.querySelector('form').hidden = on; cf.hidden = !on; if (on) { var s = document.getElementById('cname'); s.innerHTML = document.getElementById('lname').innerHTML; s.value = document.getElementById('lname').value; document.getElementById('ctokl').hidden = window.__mrsKeys.hasToken(); } };
-    cb.addEventListener('click', function(){ showChg(true); });
-    document.getElementById('cback').addEventListener('click', function(){ showChg(false); });
-    document.getElementById('csug').addEventListener('click', function(){ var c = window.__mrsKeys.suggestCode(); document.getElementById('csugv').textContent = c + '  (write it down, then type it twice above)'; });
-    cf.addEventListener('submit', async function(e){
-      e.preventDefault(); var err = document.getElementById('cerr'), ok = document.getElementById('cok'), btn = document.getElementById('cbtn'); err.textContent = ''; ok.textContent = '';
-      var nm = document.getElementById('cname').value, cur = document.getElementById('ccur').value, nw = document.getElementById('cnew').value, nw2 = document.getElementById('cnew2').value, tok = document.getElementById('ctok').value.trim();
-      if (!nm) { err.textContent = 'Choose your name.'; return; }
-      var pb = window.__mrsKeys.codeProblem(nw, nw2, nm); if (pb) { err.textContent = pb; return; }
-      if (normCode(nw) === normCode(cur)) { err.textContent = 'The new code is the same as the current one.'; return; }
-      if (!window.__mrsKeys.hasToken() && !tok) { err.textContent = 'Paste your GitHub access key (the one used for Publish to TEAM app).'; return; }
-      btn.disabled = true; btn.textContent = 'Saving…';
-      try { await loadFiles(); var raw; try { raw = await unwrap(nm, cur); } catch (x) { throw new Error('That name and current code do not match.'); }
-        window.__mrsRaw = raw; await window.__mrsKeys.setCode('fin', nm, nw, tok || undefined);
-        ['ccur', 'cnew', 'cnew2', 'ctok'].forEach(function(id){ document.getElementById(id).value = ''; }); document.getElementById('csugv').textContent = '';
-        ok.textContent = 'Saved. Use your new code from now on (allow about a minute). Your old code no longer opens the app.';
-      } catch (x) { err.textContent = x.message || String(x); }
-      finally { btn.disabled = false; btn.textContent = 'Save new code'; }
-    });
     var saved = null; try { saved = localStorage.getItem('mrs-cfo-key'); } catch (e) {}
-    if (saved) {
-      var sname = ''; try { sname = localStorage.getItem('mrs-cfo-name') || ''; } catch (e) {}
-      var hint = document.createElement('p'); hint.textContent = 'This device stays unlocked' + (sname ? ' for ' + sname : '') + ': choose your name to open the app, or use Change my access code below.'; g.querySelector('form label').before(hint);
-      document.getElementById('lname').addEventListener('change', function(){ if (this.value && this.value === sname && document.body.classList.contains('lgated')) open(b64(saved)).catch(function(){ try { localStorage.removeItem('mrs-cfo-key'); } catch (e) {} hint.textContent = 'Enter your access code.'; }); });
-    }
-    loadFiles().then(function(){ var sel = document.getElementById('lname'); KEYS.users.forEach(function(u){ var o = document.createElement('option'); o.textContent = u.n; sel.appendChild(o); }); try { var ln = localStorage.getItem('mrs-cfo-name'); if (ln && !saved) sel.value = ln; } catch (e) {} }).catch(function(){ document.getElementById('lerr').textContent = 'Could not load the app. Check your connection and try again.'; });
+    if (saved) open(b64(saved)).catch(function(){ try { localStorage.removeItem('mrs-cfo-key'); } catch (e) {} });
+    loadFiles().then(function(){ var sel = document.getElementById('lname'); KEYS.users.forEach(function(u){ var o = document.createElement('option'); o.textContent = u.n; sel.appendChild(o); }); try { var ln = localStorage.getItem('mrs-cfo-name'); if (ln) sel.value = ln; } catch (e) {} }).catch(function(){ document.getElementById('lerr').textContent = 'Could not load the app. Check your connection and try again.'; });
     g.querySelector('form').addEventListener('submit', async function(e){
       e.preventDefault(); var btn = document.getElementById('lbtn'), err = document.getElementById('lerr'), c = document.getElementById('lcode');
       err.textContent = ''; btn.disabled = true; btn.textContent = 'Checking…';
@@ -3055,9 +2970,9 @@ function pwPanel() {
   return `<h2 style="margin-top:28px">Remembered statement passwords</h2><p class="note" style="margin:0">Tried automatically on password-protected statements. Saved privately to your account.</p><div class="cats">${pdfPw.map((p, i) => `<div class="chip"><span>Password ${i + 1}: ${'•'.repeat(Math.min(12, p.length))}</span><button data-delpw="${i}">Forget</button></div>`).join('')}</div>`;
 }
 function stView() {
-  if (!statements.length) return srcFilesPanel() + accessPanel() + invFiles() + pwPanel();
+  if (!statements.length) return srcFilesPanel() + invFiles() + pwPanel();
   const s = statements.slice().sort((a, b) => a.account < b.account ? -1 : a.account > b.account ? 1 : b.date < a.date ? -1 : 1);
-  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + srcFilesPanel() + accessPanel() + invFiles() + pwPanel();
+  return `<div class="cards">${s.map(x => `<div class="card"><b>${esc(x.account)} · no. ${esc(x.no)}</b>${esc(x.from ? x.from + ' to ' : 'to ')}${esc(x.date)} · ${x.tx.length} transactions<br><span class="${x.check.ok ? 'ok' : 'bad'}">${x.check.ok ? '✓ Balances to bank totals' : '⚠ Does not balance'}</span><br><span class="muted" style="font-size:12px">${esc(x.check.detail || '')}</span><br><button data-del="${esc(x.id)}">Remove</button></div>`).join('')}</div>` + srcFilesPanel() + invFiles() + pwPanel();
 }
 const PIEC = ['#ff5c8a', '#0a2540', '#4fa3d9', '#f4a259', '#5b8e7d', '#8e6c8a', '#e3c567', '#2e86ab', '#b0b7bf'];
 function pieSlices(list) {
@@ -4174,8 +4089,8 @@ function extCap(sheets) {
   const sh = sheets.find(s => /^alternative budget summary$/i.test(extTxt(s.name))); if (!sh) return null;
   const R = sh.rows, T = R[0] || [], N = R[1] || [], G = {};
   for (let c = 0; c < T.length; c++) {
-    const m = /^[CF](\d{4}) (BUDGET|ASSIGNED|VARIANCE \(BUDGET LESS ASSIGNED\))$/i.exec(extTxt(T[c])); if (!m) continue;
-    (G[m[1]] = G[m[1]] || {})[m[2].split(' ')[0].toLowerCase()] = c;
+    const m = /^[CF](\d{4}) (BUDGET|ASSIGNED|ACTUAL|COMMITTED|COMMITMENTS|VARIANCE \(BUDGET LESS ASSIGNED\))$/i.exec(extTxt(T[c])); if (!m) continue;
+    const kk = m[2].split(' ')[0].toLowerCase().replace('commitments', 'committed'); const g = (G[m[1]] = G[m[1]] || {}); if (g[kk] == null) g[kk] = c;
   }
   const years = Object.keys(G).filter(y => G[y].budget != null && G[y].assigned != null && G[y].variance != null).map(Number).sort();
   if (!years.length) return null;
@@ -4184,7 +4099,7 @@ function extCap(sheets) {
   const rows = [];
   for (let i = 2; i < R.length; i++) {
     const r = R[i] || [], l = extTxt(r[0]); if (!l) continue;
-    const d = {}; years.forEach(y => { d[y] = { b: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].budget + k])), a: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].assigned + k])), v: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].variance + k])) }; });
+    const d = {}; years.forEach(y => { d[y] = { b: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].budget + k])), a: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].assigned + k])), v: [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].variance + k])) }; if (G[y].actual != null) d[y].x = [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].actual + k])); if (G[y].committed != null) d[y].c = [0, 1, 2, 3, 4, 5].map(k => num(r[G[y].committed + k])); });
     const gt = /^grand total/i.test(l); rows.push({ l, k: gt ? 'gt' : 'item', d });
     if (gt) break;
   }
@@ -4241,10 +4156,11 @@ function capAlt() {
   const E = EXT && EXT.cap;
   if (!E) { extEnsure(); return `<figure class="rcard wide"><figcaption>Alternative Budget Summary</figcaption><p class="muted">${EXT ? 'Drop the <b>Capital F20xx onwards</b> workbook on <b>Data Input</b> to show the Alternative Budget Summary.' : 'Loading…'}</p></figure>`; }
   const { ys, st } = capCols(E), open = new Set(capSt.open || []), full = !!capSt.full;
+  const MS = [['b', 'Budget'], ['x', 'Actual'], ['c', 'Committed'], ['a', 'Assigned'], ['v', 'Variance']], ms = MS.filter(m => (capSt.ms || ['b', 'a', 'v']).includes(m[0])), miss = ms.some(m => !E.rows[0].d[ys[0]][m[0]]);
   const f = v => { if (v == null || Math.abs(v) < (full ? 0.5 : 500)) return '–'; const x = full ? Math.round(v) : Math.round(v / 1000), s = Math.abs(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (x < 0 ? '−' : '') + (full ? 'R ' : '') + s; };
   const cols = []; ys.forEach(y => st.forEach(i => cols.push({ y, i })));
-  const cells = r => cols.map(c => { const d = r.d[c.y]; const b = d.b[c.i], a = d.a[c.i], v = d.v[c.i]; return `<td class="num">${f(b)}</td><td class="num">${f(a)}</td><td class="num${Math.abs(v) >= 0.5 ? v > 0 ? ' fv' : ' uf' : ''}">${f(v)}</td>`; }).join('');
-  const zero = r => cols.every(c => { const d = r.d[c.y]; return !d.b[c.i] && !d.a[c.i] && !d.v[c.i]; });
+  const cells = r => cols.map(c => { const d = r.d[c.y]; return ms.map(([k]) => { const v = d[k] ? d[k][c.i] : null; return `<td class="num${k === 'v' && v != null && Math.abs(v) >= 0.5 ? v > 0 ? ' fv' : ' uf' : ''}">${f(v)}</td>`; }).join(''); }).join('');
+  const zero = r => cols.every(c => { const d = r.d[c.y]; return ms.every(([k]) => !d[k] || !d[k][c.i]); });
   const body = E.rows.map((r, i) => {
     if (r.k === 'cat') { const o = open.has(r.l); return `<tr class="tot"><td><button class="tog" data-capt="${esc(r.l)}" aria-expanded="${o}" aria-label="${o ? 'Collapse' : 'Expand'} ${esc(r.l)}">${o ? '−' : '+'}</button>${esc(r.l)}</td>${cells(r)}</tr>`; }
     if (r.k === 'gt') return `<tr class="tot capgt"><td>${esc(r.l)}</td>${cells(r)}</tr>`;
@@ -4252,16 +4168,17 @@ function capAlt() {
     if (zero(r)) return '';
     return `<tr><td class="capi">${esc(r.l)}</td>${cells(r)}</tr>`;
   }).join('');
-  const grp = cols.map(c => `<th colspan="3">F${c.y} · ${esc(E.st[c.i])}</th>`).join(''), sub = cols.map(() => '<th class="num">Budget</th><th class="num">Assigned</th><th class="num hlc">Variance</th>').join('');
+  const grp = cols.map(c => `<th colspan="${ms.length}">F${c.y} · ${esc(E.st[c.i])}</th>`).join(''), sub = cols.map(() => ms.map(([k, l]) => `<th class="num${k === 'v' ? ' hlc' : ''}">${l}</th>`).join('')).join('');
   const chip = (attr, v, on, lab) => `<button type="button" class="chip2" ${attr}="${v}" aria-pressed="${on}">${esc(lab)}</button>`;
-  const ctl = `<div class="capctl"><span class="flab">Years</span>${E.years.map(y => chip('data-capy', y, ys.includes(y), 'F' + y)).join('')}<span class="flab">Stations</span>${E.st.map((s, i) => chip('data-caps', i, st.includes(i), s)).join('')}<span class="flab">Rows</span>${chip('data-capx', 'all', false, 'Expand all')}${chip('data-capx', 'none', false, 'Collapse all')}<label class="chk"><input type="checkbox" data-capfull${full ? ' checked' : ''} style="min-height:0;width:16px;height:16px"> Full Rand</label></div>`;
-  return `<figure class="rcard rtab wide capalt"><figcaption>Alternative Budget Summary: Budget, Assigned and Variance (Budget less Assigned)</figcaption>${ctl}<div class="tscroll"><table class="rt"><thead><tr class="grp"><th></th>${grp}</tr><tr><th>Capital item</th>${sub}</tr></thead><tbody>${body}</tbody></table></div><p class="rnote">${full ? 'Amounts in Rand.' : "Amounts in R'000."} From the “Alternative Budget Summary” sheet of ${esc(E.src || 'the capital workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Items with no figures in the columns shown are hidden. Variance: green is budget still available, red is over budget.</p></figure>`;
+  const ctl = `<div class="capctl"><span class="flab">Years</span>${E.years.map(y => chip('data-capy', y, ys.includes(y), 'F' + y)).join('')}<span class="flab">Stations</span>${E.st.map((s, i) => chip('data-caps', i, st.includes(i), s)).join('')}<span class="flab">Columns</span>${MS.map(([k, l]) => chip('data-capm', k, ms.some(m => m[0] === k), l)).join('')}<span class="flab">Rows</span>${chip('data-capx', 'all', false, 'Expand all')}${chip('data-capx', 'none', false, 'Collapse all')}<label class="chk"><input type="checkbox" data-capfull${full ? ' checked' : ''} style="min-height:0;width:16px;height:16px"> Full Rand</label></div>`;
+  return `<figure class="rcard rtab wide capalt"><figcaption>Alternative Budget Summary: Budget, Actual, Committed, Assigned and Variance (Budget less Assigned)</figcaption>${ctl}${miss ? '<p class="bad" style="margin:0 0 8px">Actual and Committed need the capital workbook loaded again: drop it on Data Input.</p>' : ''}<div class="tscroll"><table class="rt"><thead><tr class="grp"><th></th>${grp}</tr><tr><th>Capital item</th>${sub}</tr></thead><tbody>${body}</tbody></table></div><p class="rnote">${full ? 'Amounts in Rand.' : "Amounts in R'000."} From the “Alternative Budget Summary” sheet of ${esc(E.src || 'the capital workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Actual and Committed are year to date as at the workbook's date; Assigned = Actual + Committed. Items with no figures in the columns shown are hidden. Variance: green is budget still available, red is over budget. Scroll sideways when many columns are chosen.</p></figure>`;
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest && e.target.closest('[data-capy],[data-caps],[data-capx],[data-capt]'); if (!t || tab !== 'rv-capex' || !EXT || !EXT.cap) return;
+  const t = e.target.closest && e.target.closest('[data-capy],[data-caps],[data-capx],[data-capt],[data-capm]'); if (!t || tab !== 'rv-capex' || !EXT || !EXT.cap) return;
   const E = EXT.cap, C = capCols(E);
   if (t.dataset.capy) { const y = +t.dataset.capy; capSt.ys = C.ys.includes(y) ? C.ys.filter(x => x !== y) : C.ys.concat([y]).sort(); if (!capSt.ys.length) capSt.ys = [y]; }
   else if (t.dataset.caps) { const i = +t.dataset.caps; capSt.st = C.st.includes(i) ? C.st.filter(x => x !== i) : C.st.concat([i]).sort((a, b) => a - b); if (!capSt.st.length) capSt.st = [i]; }
+  else if (t.dataset.capm) { const all = ['b', 'x', 'c', 'a', 'v'], cur = capSt.ms || ['b', 'a', 'v'], k = t.dataset.capm; capSt.ms = cur.includes(k) ? cur.filter(x => x !== k) : all.filter(x => cur.includes(x) || x === k); if (!capSt.ms.length) capSt.ms = [k]; }
   else if (t.dataset.capx) capSt.open = t.dataset.capx === 'all' ? E.rows.filter(r => r.k === 'cat').map(r => r.l) : [];
   else if (t.dataset.capt) { const o = new Set(capSt.open || []); o.has(t.dataset.capt) ? o.delete(t.dataset.capt) : o.add(t.dataset.capt); capSt.open = [...o]; }
   capSave(); const y = scrollY; renderView(); scrollTo(0, y);
@@ -4269,37 +4186,6 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (!(e.target.matches && e.target.matches('[data-capfull]'))) return; capSt.full = e.target.checked; capSave(); const y = scrollY; renderView(); scrollTo(0, y); });
 // Forecast table: + / − on Total income and Total expenses
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-fctog]'); if (!b || tab !== 'rv-fc') return; fcSt.coll = Object.assign({}, fcSt.coll); fcSt.coll[b.dataset.fctog] = !fcSt.coll[b.dataset.fctog]; try { localStorage.setItem('mrs-fc-cols', JSON.stringify(fcSt)); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); });
-// Data Input (GitHub PRIVATE app): reset anyone's access code for the PRIVATE app or the staff apps
-var ACU = null, ACU_P = null;
-function acLoad() {
-  if (ACU_P || !window.__mrsKeys || !window.__mrsKeys.hasToken()) return;
-  ACU_P = Promise.all([window.__mrsKeys.listUsers('fin').catch(() => []), window.__mrsKeys.listUsers('staff').catch(() => [])]).then(([f, s]) => { ACU = { fin: f, staff: s }; if (tab === 'st') { const y = scrollY; renderView(); scrollTo(0, y); } });
-}
-function accessPanel() {
-  if (!window.__mrsKeys || !window.__AFS_PUBLISH) return '';
-  const tok = window.__mrsKeys.hasToken(); if (!tok) return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0">To change access codes here, first save your GitHub access key: on the AFS tab press <b>Publish to TEAM app</b> and tick the box to remember the key on this device.</p>`; acLoad();
-  const opt = w => ((ACU && ACU[w]) || []).map(n => `<option>${esc(n)}</option>`).join('');
-  return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0 0 8px">Set a new access code for anyone, for the PRIVATE app or the staff apps (the GitHub staff app and the staff Claude app). Give the person the new code yourself; their old code stops working within about a minute.</p>
-  <form id="acf" class="acf" autocomplete="off"><label>App<select id="acw"><option value="staff">Staff apps</option><option value="fin">PRIVATE app</option></select></label>
-  <label>Person<select id="acn">${opt('staff') || '<option value="">Loading…</option>'}</select></label>
-  <label>New code<input id="acc" type="text" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" maxlength="12"></label><label>New code again<input id="acc2" type="text" autocapitalize="characters" spellcheck="false" maxlength="12"></label>
-  ${tok ? '' : '<label>GitHub access key<input id="actok" type="password" placeholder="github_pat_…"></label>'}
-  <div class="acb"><button type="button" class="chip2" id="acs">Suggest a code</button><button type="submit" class="btn" id="acgo">Save new code</button></div><p class="note" id="acm" role="status" style="margin:6px 0 0"></p></form>`;
-}
-document.addEventListener('change', e => { if (e.target.id !== 'acw') return; const s = document.getElementById('acn'); if (s && ACU) s.innerHTML = (ACU[e.target.value] || []).map(n => `<option>${esc(n)}</option>`).join(''); });
-document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#acs'))) return; const c = window.__mrsKeys.suggestCode(); document.getElementById('acc').value = c; document.getElementById('acc2').value = c; });
-document.addEventListener('submit', async e => {
-  if (e.target.id !== 'acf') return; e.preventDefault();
-  const m = document.getElementById('acm'), b = document.getElementById('acgo'), w = document.getElementById('acw').value, n = document.getElementById('acn').value, c = document.getElementById('acc').value, c2 = document.getElementById('acc2').value, tk = document.getElementById('actok');
-  const pb = !n ? 'Choose the person.' : window.__mrsKeys.codeProblem(c, c2, n); if (pb) { m.className = 'bad'; m.textContent = pb; return; }
-  if (tk && !tk.value.trim()) { m.className = 'bad'; m.textContent = 'Paste your GitHub access key.'; return; }
-  b.disabled = true; b.textContent = 'Saving…'; m.className = 'note'; m.textContent = w === 'staff' ? 'Checking the staff key and saving…' : 'Saving…';
-  try { await window.__mrsKeys.setCode(w, n, c, tk ? tk.value.trim() : undefined);
-    m.className = 'ok'; m.textContent = `Saved: ${n}'s new code for the ${w === 'staff' ? 'staff apps' : 'PRIVATE app'} is ${c.toUpperCase()}. Give it to ${n}; it works within about a minute.`; document.getElementById('acc').value = ''; document.getElementById('acc2').value = ''; if (tk) tk.value = ''; }
-  catch (x) { m.className = 'bad'; m.textContent = x.message || String(x); }
-  finally { b.disabled = false; b.textContent = 'Save new code'; }
-});
-document.head.insertAdjacentHTML('beforeend', '<style>.acf{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;max-width:900px}.acf label{display:grid;gap:4px;font-size:13px;font-weight:600}.acf input,.acf select{font:inherit;min-height:38px;border:1px solid var(--rule);border-radius:8px;padding:0 10px;background:var(--bg);color:var(--ink)}.acf .acb{display:flex;gap:8px}.acf #acm{flex-basis:100%}</style>');
 // Data Input: the files that populate the app, to re-upload each month
 var SRC = null, SRC_P = null;
 function srcLoad() {
@@ -4333,7 +4219,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .mrsbrand{text-align:center;padding:4px 0 8px}.mrsbrand .ab{font-family:'Arial Black',Arial,sans-serif;font-weight:900;color:#c00000;font-size:20px;letter-spacing:.01em}.mrsbrand .gvb{font-family:'Great Vibes',cursive;font-weight:400;font-size:30px;color:var(--ink)}.mrsbrand small{display:block;font-size:14px;font-weight:800;margin-top:2px;color:var(--ink)}
 .stnsum table.rt{font-size:12.5px}.stnsum table.rt td,.stnsum table.rt th{padding:4px 6px}
 .capctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}.capctl .flab{margin-left:8px}.capctl .flab:first-child{margin-left:0}
-.capalt table.rt{font-size:12px}.capalt table.rt th{font-size:10.5px;letter-spacing:0;text-transform:none;padding:4px 4px}.capalt table.rt td{padding:3px 5px}.srcf td{text-align:left!important;white-space:normal!important;vertical-align:top}.capalt td.capi{padding-left:30px}.capalt tr.capgt td{background:var(--band)}.capalt table.rt td:first-child{min-width:170px;white-space:normal}
+.capalt table.rt{font-size:12px}.capalt table.rt th{font-size:10.5px;letter-spacing:0;text-transform:none;padding:4px 4px}.capalt table.rt td{padding:3px 5px}.srcf td{text-align:left!important;white-space:normal!important;vertical-align:top}.capalt td.capi{padding-left:30px}.capalt .tscroll{overflow-x:scroll;padding-bottom:2px}.capalt .tscroll::-webkit-scrollbar{height:12px}.capalt .tscroll::-webkit-scrollbar-thumb{background:var(--mute);border-radius:6px}.capalt table.rt td.num{white-space:nowrap}.capalt tr.capgt td{background:var(--band)}.capalt table.rt td:first-child{min-width:170px;white-space:normal}
 table.rt .tog{margin-right:6px}
 table.rt th{white-space:normal!important;vertical-align:bottom;line-height:1.25}table.rt{font-size:12.5px}table.rt td{padding:4px 6px}table.rt th{padding:5px 6px}
 .rcard.rbot{display:flex;flex-direction:column;justify-content:flex-end}
@@ -5439,7 +5325,6 @@ window.__afsBundle = async function () {
   }
   window.__afsAfterRender = t => { if (t === 'afs') { const v = document.getElementById('view'); if (v) { v.innerHTML = view(); bind(); } } };
   window.__afsPublish = () => publishTeam();
-  window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
     const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
     const all = [...files].filter(f => !ex.includes(f));
