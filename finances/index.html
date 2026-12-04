@@ -5474,7 +5474,10 @@ window.__afsBundle = async function () {
 </script><style id="logout-css">
 .bar.top{grid-template-columns:auto minmax(0,1fr) auto auto}
 #logoutb{grid-column:4;grid-row:1;align-self:center;justify-self:end;display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border-radius:7px;border:1px solid #ff9db5;background:transparent;color:#fff;font:600 12.5px "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
-#logoutb:hover{background:#ff5c8a;border-color:#ff5c8a}#logoutb:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}#logoutb svg{width:14px;height:14px}
+#logoutb:hover{background:#ff5c8a;border-color:#ff5c8a}#logoutb:focus-visible{outline:3px solid #8fd3ff;outline-offset:2px}
+#acctw{grid-column:4;grid-row:1;align-self:center;justify-self:end;display:flex;flex-direction:column;gap:6px;align-items:stretch}#acctw #logoutb{justify-content:center;align-self:stretch}
+#accb{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;padding:0 10px;border-radius:7px;border:1px solid #8fd3ff;background:transparent;color:#fff;font:600 12.5px "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;white-space:nowrap}#accb:hover{background:#1d4f86}#accb svg{width:14px;height:14px}
+@media(max-width:900px){#acctw{grid-column:3}}@media print{#accb{display:none!important}}#logoutb svg{width:14px;height:14px}
 @media(max-width:900px){.bar.top{grid-template-columns:auto minmax(0,1fr) auto}#logoutb{grid-column:3}}
 @media print{#logoutb{display:none!important}}
 </style>
@@ -5484,6 +5487,13 @@ var p=document.querySelector('section.plate .bar.top');if(!p||document.getElemen
 var b=document.createElement('button');b.id='logoutb';b.type='button';b.title='Log out and lock the app';
 b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Log out';
 p.appendChild(b);b.addEventListener('click',function(){try{localStorage.removeItem('mrs-cfo-key');}catch(e){}location.reload();});
+var w=document.createElement('div');w.id='acctw';p.appendChild(w);w.appendChild(b);
+var a=document.createElement('button');a.id='accb';a.type='button';a.title='Change your own access code or reset someone else\'s';
+a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="M17 6l3 3"/><path d="M15 8l2 2"/></svg>Profile Access Codes';
+w.appendChild(a);
+a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app.render();}catch(e){}
+  var n=0,t=setInterval(function(){var f=document.getElementById('acf')||[].slice.call(document.querySelectorAll('#view h2')).filter(function(h){return /Access codes/.test(h.textContent);})[0];
+    if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
 </body></html>
