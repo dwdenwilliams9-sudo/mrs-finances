@@ -3875,7 +3875,7 @@ function rvPanel(cats, ser, k, opt) {
     const yy = dual.includes(s) ? yv2 : yv, kk = dual.includes(s) ? 'p' : k, jj = labLines.indexOf(s);
     const pts = []; for (let i = 0; i < n; i++) { const v = val(s, i); if (v != null && !(v === 0 && s.zeroGap)) pts.push([pl + i * bw + bw / 2, yy(v), v]); }
     if (!pts.length) return;
-    g += `<polyline points="${pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="${s.col}" stroke-width="2" stroke-dasharray="${s.dash || ''}" stroke-linejoin="round" pointer-events="none"/>` + (s.labLast ? '' : pts.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5" fill="${s.col}" stroke="var(--bg)" stroke-width="1.5" pointer-events="none"/>`).join(''));
+    g += `<polyline points="${pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="${s.col}" stroke-width="2" stroke-dasharray="${s.dash || ''}" stroke-linejoin="round" pointer-events="none"/>` + (s.labLast || s.nodots ? '' : pts.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3.5" fill="${s.col}" stroke="var(--bg)" stroke-width="1.5" pointer-events="none"/>`).join(''));
     if (opt.nolab || s.nolab) return;
     if (!s.labLast && labLines.length <= 2 && pts.length <= 12) {
       // data label on every point: above the point (the second line's labels go below), kept inside the chart
@@ -4055,9 +4055,14 @@ function rvSecs() {
   const ado = RV_ADO()[REV.key];
   if (ado) mod('orders', b => b.t === 'img' && /average days outstanding/i.test(T(b)), () => {
     const st = Object.keys(ado.v), all = st.flatMap(k => ado.v[k]), avg = all.reduce((a, x) => a + x, 0) / all.length;
+    // year to date: every update date in this financial year up to the review month, each date counted once
+    const A = RV_ADO(), fy = rvFyOf(REV.key), seen = {}, ds = [];
+    Object.keys(A).filter(k => k <= REV.key && rvFyOf(k) === fy).sort().forEach(k => A[k].d.forEach((d, j) => { if (seen[d]) return; seen[d] = 1; ds.push(d.split('/').reverse().join('')); st.forEach(s => { const v = (A[k].v[s] || [])[j]; if (v != null) (seen['_' + s] = seen['_' + s] || []).push(v); }); }));
+    ds.sort(); const fmtD = x => x.slice(6, 8) + '/' + x.slice(4, 6) + '/' + x.slice(0, 4);
+    const ytd = { n: ds.length, from: ds.length ? fmtD(ds[0]) : '', to: ds.length ? fmtD(ds[ds.length - 1]) : '', v: Object.fromEntries(st.map(s => { const L = seen['_' + s] || []; return [s, L.length ? Math.round(L.reduce((a, x) => a + x, 0) / L.length) : null]; })) };
     return { t: 'chart', title: 'Average Days Outstanding for Incomplete Sales Orders', fmt: 'n', wide: true, cats: st,
-      series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', labLast: true, col: 'light-dark(#c00000,#ff8a8a)' }]),
-      note: 'Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates.' };
+      series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#c00000,#ff8a8a)' }, { name: `YTD average per station (${ytd.n} update dates)`, type: 'line', vals: st.map(k => ytd.v[k]), col: 'light-dark(#0a2540,#e6edf3)' }]),
+      note: `Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates of this review. The solid line is each station's average over every update date in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` };
   });
   return REV.__secs = S;
 }
