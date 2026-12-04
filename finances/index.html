@@ -4121,7 +4121,9 @@ function rvPlChart(wide) {
 // ----- extra workbook data: station summary and capex Alternative Budget Summary
 var EXT = null, EXT_P = null;
 async function extLoad() {
-  const out = {}, add = x => { if (!x) return; for (const k of ['soe', 'cap']) if (x[k] && (!out[k] || (x[k].date || '') > (out[k].date || ''))) out[k] = x[k]; };
+  // newer layout first (capex with Actual and Committed), then the latest date
+  const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : 1;
+  const out = {}, add = x => { if (!x) return; for (const k of ['soe', 'cap']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
   try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
   try { const r = await fetch('extras.json', { cache: 'no-store' }); if (r.ok) add(await r.json()); } catch (e) { }
