@@ -3730,7 +3730,7 @@ function rvPanel(cats, ser, k, opt) {
   let g = NT.t.map(v => `<line x1="${pl}" x2="${W - pr}" y1="${yv(v).toFixed(1)}" y2="${yv(v).toFixed(1)}" class="${Math.abs(v) < 1e-9 ? 'g0' : 'ggrid'}"/><text x="${pl - 5}" y="${yv(v).toFixed(1)}" class="gax" dominant-baseline="central">${rvFmtS(v, k)}</text>`).join('');
   for (let i = 0; i < n; i++) {
     const x0 = pl + i * bw + (bw - gw) / 2; let body = '', p = 0, m = 0;
-    const tip = [rvTitle(cats[i]) + (opt.fcFrom != null && i >= opt.fcFrom ? ' (forecast)' : '')].concat(ser.map(s => `${rvTitle(s.name) || 'Value'}: ${rvFmtL(val(s, i), k)}`)).join('\n');
+    const tip = [rvTitle(cats[i]) + (opt.fcFrom != null && i >= opt.fcFrom ? ' (forecast)' : '')].concat(ser.map(s => `${rvTitle(s.name) || 'Value'}: ${rvFmtL(val(s, i), dual.includes(s) ? 'p' : k)}`)).join('\n');
     const mxj = tl ? bars.reduce((b, s, j) => Math.abs(val(s, i) || 0) > Math.abs(val(bars[b], i) || 0) ? j : b, 0) : -1;
     bars.forEach((s, j) => {
       const v = val(s, i); if (v == null || v === 0) return; let y1, h, x;
@@ -3779,6 +3779,10 @@ function rvChart(blk, opt) {
   let cats = blk.cats || [];
   const monthly = cats.length > 3 && cats.every(c => /^[A-Z][a-z]{2}[- ]\d\d/.test(String(c)));
   let ser0 = blk.series;
+  { const yr = s => { const m = String(s.name || '').match(/(?:^|[^\d])(?:F|FY|C)?(20\d\d)(?!\d)/); return m ? +m[1] : null; }, idx = ser0.map((s, i) => yr(s) != null ? i : -1).filter(i => i >= 0);
+    if (idx.length > 1) { const sorted = idx.map(i => ser0[i]).sort((a, b) => yr(a) - yr(b)); ser0 = ser0.slice(); idx.forEach((i, j) => { ser0[i] = sorted[j]; }); }
+    const cy = cats.map(c => { const m = String(c).match(/^(?:F|FY|C)?(20\d\d)\b/); return m ? +m[1] : null; });
+    if (cats.length > 1 && cy.every(x => x != null) && cy.some((x, i) => i && x < cy[i - 1])) { const ord = cy.map((x, i) => i).sort((a, b) => cy[a] - cy[b]); cats = ord.map(i => cats[i]); ser0 = ser0.map(s => Object.assign({}, s, { vals: ord.map(i => s.vals[i]) })); } }
   if (monthly && !opt.keepTail) { ser0 = ser0.map(s => { const v = s.vals.slice(0, cats.length); let k = v.length - 1; while (k >= 0 && (v[k] == null || v[k] === 0)) k--; return Object.assign({}, s, { vals: v.map((x, i) => i > k ? null : x) }); }); let last = -1; ser0.forEach(s => s.vals.forEach((x, i) => { if (x != null && x !== 0) last = Math.max(last, i); })); if (last >= 2) cats = cats.slice(0, last + 1); }
   const nonBud = ser0.filter(s => !/budget/i.test(s.name)), buds = ser0.filter(s => /budget/i.test(s.name)), PAL = buds.length ? ['var(--s1)', 'var(--s3)', 'var(--s7)', 'var(--s4)', 'var(--s6)', 'light-dark(#0a2540,#c9d6e3)', 'light-dark(#7a8794,#9aa7b4)', 'var(--s2)'] : RVC, BUDC = ['var(--pink)', 'light-dark(#3d3d3d,#d0d0d0)'];
   let ser = ser0.filter(s => s.vals.some(v => v != null && v !== 0)).map((s, i) => Object.assign({}, s, { col: s.col || (/budget/i.test(s.name) ? BUDC[buds.indexOf(s) % 2] : PAL[nonBud.indexOf(s) % 8]) }));
