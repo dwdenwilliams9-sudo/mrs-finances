@@ -3240,8 +3240,21 @@ function finPicker(kind) {
 // rows with their group structure: openers (totals and sub-totals) can be collapsed; rows inside a collapsed group are hidden
 const finColl = new Set((() => { try { return JSON.parse(localStorage.getItem('mrs-stmt-coll') || '[]'); } catch (e) { return []; } })());
 const finCollSave = () => { try { localStorage.setItem('mrs-stmt-coll', JSON.stringify([...finColl])); } catch (e) { } };
+function finSortExp(L, kind) {
+  if (kind !== 'is') return L;
+  const out = [], v = l => +fv(l, 'a', finSel.y, 'is') || 0, stop = l => l.k === 'tot' || l.k === 'res';
+  let i = 0;
+  while (i < L.length) {
+    const l = L[i]; out.push(l); i++;
+    if (l.k !== 'tot' || !/EXPENSE/i.test(l.l)) continue;
+    const blocks = [];
+    while (i < L.length && !stop(L[i])) { const b = [L[i]]; i++; while (i < L.length && L[i].p && !stop(L[i])) { b.push(L[i]); i++; } blocks.push(b); }
+    blocks.sort((x, y) => v(y[0]) - v(x[0])).forEach(b => { out.push(b[0]); b.slice(1).sort((x, y) => v(y) - v(x)).forEach(c => out.push(c)); });
+  }
+  return out;
+}
 function finTree(kind) {
-  const L = finLines(kind), S = kind === 'is' ? finSect(L) : (() => { let c = 'inc'; return L.map(l => { const n = String(l.l || '').toUpperCase(); if (l.k === 'h') c = /^LIABILIT/.test(n) ? 'exp' : 'inc'; if (/EQUITY AND LIABILIT/.test(n)) return 'inc'; return c; }); })(), st = [], out = [];
+  const L = finSortExp(finLines(kind), kind), S = kind === 'is' ? finSect(L) : (() => { let c = 'inc'; return L.map(l => { const n = String(l.l || '').toUpperCase(); if (l.k === 'h') c = /^LIABILIT/.test(n) ? 'exp' : 'inc'; if (/EQUITY AND LIABILIT/.test(n)) return 'inc'; return c; }); })(), st = [], out = [];
   const pre = (finIsTrust() ? 't' : 'c') + '|' + kind + '|';
   L.forEach((l, i) => {
     const cls = kind === 'is' ? ({ tot: 'tot', sub: 'subt', res: 'net' }[l.k] || (l.p ? 'ch' : '')) : ({ h: 'hd', sec: 'tot', cap: 'cap', det: 'ch' }[l.k] || '');
@@ -3862,6 +3875,7 @@ function rvFc(blk) {
     <fieldset><legend>Months</legend>${months.map(m => `<label><input type="checkbox" data-fcc="${m.id}"${on(m.id) ? ' checked' : ''}> ${esc(m.l)} <span class="muted">${m.a ? 'actual' : 'forecast'}</span></label>`).join('')}</fieldset>
     <fieldset><legend>Totals and variances</legend>${fcCols().map(c => `<label><input type="checkbox" data-fcc="${c[0]}"${on(c[0]) ? ' checked' : ''}> ${esc(c[1])}</label>`).join('')}</fieldset></div></details>`;
   const head = `<thead><tr><th>Line item</th>${shown.map(c => `<th class="num${['yoyR', 'yoyP', 'budR', 'budP'].includes(c.id) ? ' hlc' : ''}">${esc(c.l)}${c.s ? `<small>${c.s}</small>` : ''}</th>`).join('')}</tr></thead>`;
+  { const ix = typed.map((r, i) => r.mem === 'exp' ? i : -1).filter(i => i >= 0), srt = ix.map(i => typed[i]).sort((a, b) => (val(b, 'tot') || 0) - (val(a, 'tot') || 0)); ix.forEach((i, j) => { typed[i] = srt[j]; }); }
   const fcColl = fcSt.coll || {};
   const body = typed.filter(r => !(r.mem && fcColl[r.mem])).map(r => `<tr class="${r.tot ? 'tot' : ''}"><td>${r.tg ? `<button class="tog" data-fctog="${r.tg}" aria-expanded="${!fcColl[r.tg]}" aria-label="${fcColl[r.tg] ? 'Expand' : 'Collapse'} ${r.tg === 'inc' ? 'income' : 'expenses'}">${fcColl[r.tg] ? '+' : '−'}</button>` : ''}${esc(rvTitle(r.v[0]))}</td>${shown.map(c => { const x = val(r, c.id); return `<td class="num${tone(r, c.id, x)}${x != null && x < 0 && !tone(r, c.id, x) && r.t !== 'pct' ? ' neg' : ''}">${fmt(r, c.id, x)}</td>`; }).join('')}</tr>`).join('');
   const tbl = `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="fctools">${pick}<span class="note" style="margin:0">Months to ${esc(months[nAct - 1] ? months[nAct - 1].l : '')} are actual; later months are forecast. Variances: green is favourable, red unfavourable.</span></div><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div><p class="rnote">YoY variance compares the ${rvFY()} actual + forecast with the ${rvPY()} actual. Actual vs budget compares it with the ${rvFY()} budget. Use Columns to choose what the table and graph show.</p></figure>`;
@@ -4142,7 +4156,10 @@ function stnTable() {
   if (!E) { extEnsure(); return `<figure class="rcard wide"><figcaption>Statement of financial performance by station</figcaption><p class="muted">${EXT ? 'Drop the latest <b>STATEMENT OF EARNINGS F20xx - MRS</b> workbook on <b>Data Input</b> to show the station summary (its sheet “Summary (YTD Actual vs Budget)”).' : 'Loading…'}</p></figure>`; }
   const G = E.groups, mi = G.length - 1;
   const head = ['Line item'].concat(...G.map(() => ['YTD Budget', 'YTD Actual']), ['% Var vs Budget']);
-  const rows = E.rows.map(r => { const m = /margin/i.test(r.l); return { v: [r.l].concat(r.v, [m ? null : r.pv]), k: ['raw'].concat(r.v.map(() => m ? 'p' : 'z'), ['p']), b: /^(INCOME|MINUS|PROFIT)/i.test(r.l) }; });
+  // expense lines from largest to smallest (MRS YTD actual)
+  const ER = E.rows.slice(), ex = ER.map((r, i) => i).filter(i => { const a = ER.findIndex(r => /^MINUS|EXPENSES$/i.test(r.l)), b = ER.findIndex(r => /^PROFIT/i.test(r.l)); return a >= 0 && i > a && (b < 0 || i < b) && ER[i].v.some(x => x != null); });
+  const mrsA = r => Math.abs(+r.v[(E.groups.length - 1) * 2 + 1] || 0), srt = ex.map(i => ER[i]).sort((x, y) => mrsA(y) - mrsA(x)); ex.forEach((i, j) => { ER[i] = srt[j]; });
+  const rows = ER.map(r => { const m = /margin/i.test(r.l); return { v: [r.l].concat(r.v, [m ? null : r.pv]), k: ['raw'].concat(r.v.map(() => m ? 'p' : 'z'), ['p']), b: /^(INCOME|MINUS|PROFIT)/i.test(r.l) }; });
   const blk = { t: 'table', title: E.sub, head, group: [['', 1]].concat(G.map(g => [g, 2]), [['', 1]]), rows, hlc: [mi * 2 + 1, mi * 2 + 2], vpos: true, noneg: true };
   const brand = `<figcaption class="mrsbrand"><span class="ab">MINES RESCUE SERVICES</span> <span class="gvb">South Africa</span><small>${esc(E.sub)}</small></figcaption>`;
   return rvTable(blk).replace('class="rcard rtab wide"', 'class="rcard rtab wide stnsum"').replace(/<figcaption>[\s\S]*?<\/figcaption>/, brand).replace('</figure>', `<p class="rnote">From the “Summary (YTD Actual vs Budget)” sheet of ${esc(E.src || 'the Statement of Earnings workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Rand; before interco and tax. % variance: green is better than budget, red worse. ${window.__AFS_EDIT ? 'Drop a newer Statement of Earnings workbook (next year F2028) on Data Input to update it.' : ''}</p></figure>`);
