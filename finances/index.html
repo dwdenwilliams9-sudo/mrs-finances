@@ -4047,6 +4047,8 @@ function rvSecs() {
   });
   // Subscriptions: the recovery-rate tables become graphs at the top of the tab (rvSubsRec)
   take('subs', b => b.t === 'table' && /recovery rate/i.test(T(b)));
+  // Income Summary table: say what the variance is measured against
+  mod('inc', b => b.t === 'table' && /summary of total income/i.test(T(b)), b => Object.assign(b, { head: (b.head || []).map(h => /^\s*ytd\s+variance\s*$/i.test(String(h || '')) ? 'YTD Variance vs YTD Budget' : h) }));
   // Income Summary: data labels in black above the bars
   mod('inc', b => b.t === 'chart' && /total income by year/i.test(T(b)), b => Object.assign(b, { dark: true, wide: true }));
   // Debtors: total balance as a line with its label; RDU & CIS in dark grey
@@ -5421,7 +5423,7 @@ window.__afsBundle = async function () {
       ${S.busy ? `<p class="note"><b>${h(S.busy)}</b></p>` : ''}${S.err && S.state === 'error' ? `<p class="neg">${h(S.err)}</p>` : ''}
       <div class="fctl"><button class="btn" id="afsxl" type="button">Download Excel</button><button class="btn" id="afspdf" type="button">Download PDF</button><span class="note" style="margin:0">${src}</span></div>
       <h3 class="rh">Key figures (Rand) <span class="note" style="font-weight:400">F${yr} and, in grey, F${yr - 1}</span></h3>
-      <div class="tscroll"><table class="rt afsfig"><thead><tr><th>Entity</th><th class="num" colspan="2">Total assets</th><th class="num" colspan="2">Total liabilities</th><th class="num" colspan="2">Equity</th><th class="num" colspan="2">Before tax</th><th class="num" colspan="2">For the year</th></tr></thead><tbody>${rowsFig}</tbody></table></div>
+      <div class="tscroll"><table class="rt afsfig"><thead><tr class="grp"><th rowspan="2" style="vertical-align:bottom">Entity</th><th class="num" colspan="2" style="text-align:center">Total assets</th><th class="num" colspan="2" style="text-align:center">Total liabilities</th><th class="num" colspan="2" style="text-align:center">Equity</th><th class="num" colspan="2" style="text-align:center">Profit/(loss) before tax</th><th class="num" colspan="2" style="text-align:center">Profit/(loss) for the year</th></tr><tr>${[1, 2, 3, 4, 5].map(() => `<th class="num">F${yr} YTD</th><th class="num" style="color:var(--mute)">F${yr - 1}</th>`).join('')}</tr></thead><tbody>${rowsFig}</tbody></table></div>
       ${checks}${drop}${GH() && CAN_EDIT ? `<div class="afspub"><div class="fctl" style="margin:0"><button class="btn" id="afspub" type="button" ${S.busy ? 'disabled' : ''}>Publish to TEAM app</button><span class="note" style="margin:0">${m.published ? 'Last published ' + h(new Date(m.published).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })) + '. ' : ''}Sends this AFS to the staff app and to the other PRIVATE devices.</span></div>
         ${S.askToken ? `<form id="afstok" class="afstok"><label>GitHub access key<input type="password" id="afstokv" autocomplete="off" placeholder="github_pat_…" required></label><label class="chk"><input type="checkbox" id="afstoks" checked> Remember on this device</label><button class="btn" type="submit">Publish</button><button class="chip2" type="button" id="afstokc">Cancel</button><p class="note" style="margin:0">Needed once per device: a fine-grained GitHub access key for the <b>mrs-finances</b> repository with <b>Contents: Read and write</b>.</p></form>` : ''}
         ${S.pubMsg ? `<p class="note"><b>${h(S.pubMsg)}</b>${tokenGet() ? ' <button class="chip2" type="button" id="afstokx">Forget access key</button>' : ''}</p>` : ''}</div>` : ''}
