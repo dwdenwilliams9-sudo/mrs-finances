@@ -4049,6 +4049,15 @@ function rvSecs() {
   take('subs', b => b.t === 'table' && /recovery rate/i.test(T(b)));
   // Income Summary table: say what the variance is measured against
   mod('inc', b => b.t === 'table' && /summary of total income/i.test(T(b)), b => Object.assign(b, { head: (b.head || []).map(h => /^\s*ytd\s+variance\s*$/i.test(String(h || '')) ? 'YTD Variance vs YTD Budget' : h) }));
+  // ... and its income lines from largest to smallest (YTD actual), total and notes stay at the bottom
+  mod('inc', b => b.t === 'table' && /summary of total income/i.test(T(b)), b => {
+    const H = b.head || []; let ci = H.findIndex(h => /ytd.*actual/i.test(String(h || ''))); if (ci < 0) ci = H.length - 2;
+    const rows = b.rows || [], isLine = r => typeof r.v[0] === 'string' && r.v[0].trim() && !/^total|^\*|^'/i.test(r.v[0].trim()) && r.v.slice(1).some(x => typeof x === 'number');
+    let first = rows.findIndex(isLine), last = first; while (last + 1 < rows.length && isLine(rows[last + 1])) last++;
+    if (first < 0) return b;
+    const body = rows.slice(first, last + 1).slice().sort((x, y) => (+y.v[ci] || 0) - (+x.v[ci] || 0));
+    return Object.assign(b, { rows: rows.slice(0, first).concat(body, rows.slice(last + 1)) });
+  });
   // Income Summary: data labels in black above the bars
   mod('inc', b => b.t === 'chart' && /total income by year/i.test(T(b)), b => Object.assign(b, { dark: true, wide: true }));
   // Debtors: total balance as a line with its label; RDU & CIS in dark grey
