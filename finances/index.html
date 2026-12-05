@@ -3945,7 +3945,7 @@ function rvTable(blk, opt) {
 function rvImg(blk) { return `<figure class="rcard wide rimg"><figcaption>${esc(blk.title)}</figcaption><a href="${esc(blk.src)}" target="_blank" rel="noopener"><img src="${esc(blk.src)}" alt="${esc(blk.title)}"></a><p class="rnote">${esc(blk.note)} Tap to open full size.</p></figure>`; }
 // ----- Forecast: chosen columns, prior-year and budget variances, and a graph of the chosen columns
 const rvFY = () => (REV && REV.dash.fy) || 'F2027', rvPY = () => 'F' + (+rvFY().slice(1) - 1);
-const fcCols = () => [['tot', rvFY() + ' Actual + Forecast', 'r'], ['py', rvPY() + ' Actual', 'r'], ['yoyR', 'YoY Variance (R)', 'v'], ['yoyP', 'YoY Variance %', 'vp'], ['bud', rvFY() + ' Budget', 'r'], ['budR', 'Actual vs Budget (R)', 'v'], ['budP', 'Actual vs Budget %', 'vp']];
+const fcCols = () => [['py', rvPY() + ' Actual', 'r'], ['tot', rvFY() + ' Actual + Forecast', 'r'], ['bud', rvFY() + ' Budget', 'r'], ['yoyR', 'YoY Variance (R)', 'v'], ['yoyP', 'YoY Variance %', 'vp'], ['budR', 'Actual vs Budget (R)', 'v'], ['budP', 'Actual vs Budget %', 'vp']];
 const fcSt = (() => { try { return JSON.parse(localStorage.getItem('mrs-fc-cols') || 'null'); } catch (e) { return null; } })() || { cols: null, open: false };
 function rvFc(blk) {
   const h = blk.head, mi = h.map((x, i) => /^[A-Z][a-z]{2}-\d\d$/.test(String(x)) ? i : -1).filter(i => i >= 0);
@@ -3966,7 +3966,7 @@ function rvFc(blk) {
     if (r.t === 'pct') return k === 'vp' ? '–' : k === 'v' ? `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1).replace('.', ',')} pts` : rvP(x);
     if (k === 'vp') return (x >= 0 ? '+' : '−') + rvP(Math.abs(x), 1); if (k === 'v') return (x >= 0 ? '+' : '') + rvR(x).replace(/^\((.*)\)$/, '−$1'); return rvR(x); };
   const tone = (r, id, x) => { const c = fcCols().find(c => c[0] === id); if (!c || c[2][0] !== 'v' || x == null || Math.abs(x) < 1e-9) return ''; const good = r.t === 'exp' ? x < 0 : x > 0; return good ? ' fv' : ' uf'; };
-  const shown = months.filter(m => on(m.id)).map(m => ({ id: m.id, l: m.l, s: m.a ? 'Actual' : 'Forecast' })).concat(fcCols().filter(c => on(c[0])).map(c => ({ id: c[0], l: c[1], s: '' })));
+  const fcS = c => ({ id: c[0], l: c[1], s: '' }), shown = fcCols().filter(c => c[0] === 'py' && on('py')).map(fcS).concat(months.filter(m => on(m.id)).map(m => ({ id: m.id, l: m.l, s: m.a ? 'Actual' : 'Forecast' })), fcCols().filter(c => c[0] !== 'py' && on(c[0])).map(fcS));
   const pick = `<details class="fcp" id="fcp"${fcSt.open ? ' open' : ''}><summary>Columns (${shown.length}) ▾</summary><div class="fcpb">
     <div class="fcq"><button type="button" class="lnk2" data-fcq="def">Default</button><button type="button" class="lnk2" data-fcq="sum">Summary only</button><button type="button" class="lnk2" data-fcq="all">All months</button><button type="button" class="lnk2" data-fcq="act">Actual months</button></div>
     <fieldset><legend>Months</legend>${months.map(m => `<label><input type="checkbox" data-fcc="${m.id}"${on(m.id) ? ' checked' : ''}> ${esc(m.l)} <span class="muted">${m.a ? 'actual' : 'forecast'}</span></label>`).join('')}</fieldset>
