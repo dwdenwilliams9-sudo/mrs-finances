@@ -4056,7 +4056,13 @@ function rvSecs() {
     let first = rows.findIndex(isLine), last = first; while (last + 1 < rows.length && isLine(rows[last + 1])) last++;
     if (first < 0) return b;
     const body = rows.slice(first, last + 1).slice().sort((x, y) => (+y.v[ci] || 0) - (+x.v[ci] || 0));
-    return Object.assign(b, { rows: rows.slice(0, first).concat(body, rows.slice(last + 1)) });
+    let out = rows.slice(0, first).concat(body, rows.slice(last + 1));
+    // YoY variance: the latest full year against the year before it, after that year's column
+    const yi = H.map((h, i) => /^\s*F?20\d\d\s*$/i.test(String(h || '')) ? i : -1).filter(i => i > 0);
+    if (yi.length >= 2) { const a = yi[yi.length - 1], p = yi[yi.length - 2], ya = String(H[a]).trim(), yp = String(H[p]).trim();
+      out = out.map(r => { const A = r.v[a], B = r.v[p], ok = typeof A === 'number' && typeof B === 'number'; const v = r.v.slice(), k = (r.k || []).slice(); v.splice(a + 1, 0, ok ? A - B : null, ok && B ? (A - B) / Math.abs(B) : null); k.splice(a + 1, 0, 'r', 'p'); return Object.assign({}, r, { v, k }); });
+      const head = H.slice(); head.splice(a + 1, 0, `YoY Variance ${ya} vs ${yp}`, `YoY Variance %`); b = Object.assign(b, { head, hlc: (b.hlc || []).map(i => i > a ? i + 2 : i) }); }
+    return Object.assign(b, { rows: out });
   });
   // Income Summary: data labels in black above the bars
   mod('inc', b => b.t === 'chart' && /total income by year/i.test(T(b)), b => Object.assign(b, { dark: true, wide: true }));
