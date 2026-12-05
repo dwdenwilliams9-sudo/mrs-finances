@@ -3843,7 +3843,7 @@ function rvTable(blk, opt) {
     const tot = r.b || /^(total|grand total|net|gross profit|balance)/i.test(f.trim()), neg = v => typeof v === 'number' && v < 0;
     return `<tr class="${tot ? 'tot' : ''}${r.v.slice(1).every(x => x == null || x === '') ? ' rsec' : ''}">${Array.from({ length: nc }, (_, i) => { const v = r.v[i]; const vt = vtone(r, i, v); return `<td class="${i ? 'num' : ''}${typeof v === 'string' ? ' s' : ''}${vt || (neg(v) && !blk.noneg ? ' neg' : '')}${hl.has(i) ? ' hlc' : ''}">${rvCell(v, r.k[i])}</td>`; }).join('')}</tr>`;
   }).join('');
-  return `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div>${blk.note ? `<p class="rnote">${esc(blk.note)}</p>` : ''}</figure>`;
+  return `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div>${blk.note ? `<p class="rnote"${blk.stale ? ' style="color:var(--bad);font-weight:600"' : ''}>${esc(blk.note)}</p>` : ''}</figure>`;
 }
 function rvImg(blk) { return `<figure class="rcard wide rimg"><figcaption>${esc(blk.title)}</figcaption><a href="${esc(blk.src)}" target="_blank" rel="noopener"><img src="${esc(blk.src)}" alt="${esc(blk.title)}"></a><p class="rnote">${esc(blk.note)} Tap to open full size.</p></figure>`; }
 // ----- Forecast: chosen columns, prior-year and budget variances, and a graph of the chosen columns
@@ -3993,6 +3993,11 @@ function rvSecs() {
       series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `YTD average (${ytd.n} dates)`, type: 'bar', vals: st.map(k => ytd.v[k]), col: 'light-dark(#0a2540,#9fb7d0)' }, { name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#6b7785,#aab6c2)' }]),
       note: `Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates of this review. The dark bar is each station's YTD average over every update date in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` };
   });
+  // flag a table whose figures are exactly last month's (the workbook sheet was probably not refreshed)
+  { const ks = REVALL ? REVALL.list.map(x => x.k).sort() : [], pk = ks[ks.indexOf(REV.key) - 1], P = pk && REVALL.data[pk];
+    if (P) { const base = t => String(t || '').replace(/:\s*[^:]*\d{4}\s*$/, '').trim().toLowerCase(), prev = {}; (P.sections || []).forEach(sec => (sec.blocks || []).forEach(b => { if (b.t === 'table') prev[base(b.title)] = b; }));
+      Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => { if (b.t !== 'table') return b; const q = prev[base(b.title)]; if (!q || q.title === b.title || JSON.stringify(q.rows) !== JSON.stringify(b.rows)) return b;
+        return Object.assign({}, b, { note: `⚠ These figures are identical to last month's review (${q.title}). This sheet in the ${REV.dash.month} review workbook may not have been refreshed.` + (b.note ? ' ' + b.note : ''), stale: true }); }); }); } }
   Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
   return REV.__secs = S;
 }
@@ -4007,6 +4012,8 @@ function rvSortRows(blk) {
   if (rows.some(r => typeof r.v[0] === 'string' && fixed(r.v[0].trim()))) return blk;
   let key = -1;
   for (let i = (rows[0] ? rows[0].v.length : 0) - 1; i > 0; i--) { if (/var|%|vs\b|diff|movement|change|budget|recovery|rate|margin|ratio|days|yoy|no\.|number|count|qty/i.test(String(H[i] || ''))) continue; if (rows.filter(isLine).some(r => num(r.v[i]))) { key = i; break; } }
+  // a "Total" column (total orders, say) is the natural ranking
+  { const it = H.findIndex((h, i) => i > 0 && /^\s*total\b/i.test(String(h || '')) && !/%|var/i.test(String(h || '')) && rows.filter(isLine).some(r => num(r.v[i]))); if (it > 0) key = it; }
   // grouped columns (MRS total, then stations): rank on the total group
   if (blk.group && blk.group.length > 1) { let c = 0; const G = blk.group.map(([t, n]) => { const g = { t: String(t || ''), a: c, b: c + (n || 1) - 1 }; c += n || 1; return g; }).filter(g => g.a > 0);
     const g = G.find(g => /total|mrs|all/i.test(g.t)) || G[0];
