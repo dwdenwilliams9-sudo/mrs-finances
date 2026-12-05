@@ -4076,6 +4076,11 @@ function rvSecs() {
     if (yi.length >= 2) { const a = yi[yi.length - 1], p = yi[yi.length - 2], ya = String(H[a]).trim(), yp = String(H[p]).trim();
       out = out.map(r => { const A = r.v[a], B = r.v[p], ok = typeof A === 'number' && typeof B === 'number'; const v = r.v.slice(), k = (r.k || []).slice(); v.splice(a + 1, 0, ok ? A - B : null, ok && B ? (A - B) / Math.abs(B) : null); k.splice(a + 1, 0, 'r', 'p'); return Object.assign({}, r, { v, k }); });
       const head = H.slice(); head.splice(a + 1, 0, `YoY Variance ${ya} vs ${yp}`, `YoY Variance %`); b = Object.assign(b, { head, hlc: (b.hlc || []).map(i => i > a ? i + 2 : i) }); }
+    // YTD variance % against YTD budget, as the last column
+    { const H2 = b.head || H, ib = H2.findIndex(h => /^\s*ytd.*budget\s*$/i.test(String(h || '')) && !/variance/i.test(String(h || ''))), ia = H2.findIndex(h => /^\s*ytd.*actual\s*$/i.test(String(h || '')));
+      if (ib > 0 && ia > 0 && !H2.some(h => /ytd variance %/i.test(String(h || '')))) {
+        out = out.map(r => { const A = r.v[ia], B = r.v[ib], ok = typeof A === 'number' && typeof B === 'number' && B; return Object.assign({}, r, { v: r.v.concat([ok ? (A - B) / Math.abs(B) : null]), k: (r.k || []).concat(['p']) }); });
+        b = Object.assign(b, { head: H2.concat(['YTD Variance % vs YTD Budget']) }); } }
     return Object.assign(b, { rows: out });
   });
   // Income Summary: data labels in black above the bars
