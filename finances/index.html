@@ -4102,9 +4102,33 @@ function rvSecs() {
       series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `YTD average (${ytd.n} dates)`, type: 'bar', vals: st.map(k => ytd.v[k]), col: 'light-dark(#0a2540,#9fb7d0)' }, { name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#6b7785,#aab6c2)' }]),
       note: `Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates of this review. The dark bar is each station's YTD average over every update date in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` };
   });
+  Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
   return REV.__secs = S;
 }
 function rvSec(id) { return REV ? rvSecs()[id] || null : null; }
+// tables: line items from largest to smallest (latest-period column); totals, headings, reconciliations, months/years and age buckets keep their order
+function rvSortRows(blk) {
+  if (!blk || blk.nosort || blk.kind === 'fcst' || !blk.rows || blk.rows.length < 3) return blk;
+  if (/reconciliation|age analysis|movement|cash ?flow|days outstanding|by month|monthly|history|historic/i.test(blk.title || '')) return blk;
+  const H = blk.head || [], rows = blk.rows, num = x => typeof x === 'number' && isFinite(x);
+  const fixed = l => /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|^f?y?20\d\d|^\d{1,2}[\/-]\d|\d+\s*[-–]\s*\d+\s*days|^(over|current|<|>)\s*\d|opening|closing|balance b\/f|brought forward|^less\b|^add\b|^plus\b|^minus\b|^[+\-=]/i.test(l);
+  const isLine = r => { const l = typeof r.v[0] === 'string' ? r.v[0].trim() : ''; return l && !r.b && !/^(total|grand total|net |sub ?total|gross profit|all\b|minority|others?$)|\(total\)|:\s*$|^\*/i.test(l) && r.v.slice(1).some(num); };
+  if (rows.some(r => typeof r.v[0] === 'string' && fixed(r.v[0].trim()))) return blk;
+  let key = -1;
+  for (let i = (rows[0] ? rows[0].v.length : 0) - 1; i > 0; i--) { if (/var|%|vs\b|diff|movement|change|budget|recovery|rate|margin|ratio|days|yoy|no\.|number|count|qty/i.test(String(H[i] || ''))) continue; if (rows.filter(isLine).some(r => num(r.v[i]))) { key = i; break; } }
+  // grouped columns (MRS total, then stations): rank on the total group
+  if (blk.group && blk.group.length > 1) { let c = 0; const G = blk.group.map(([t, n]) => { const g = { t: String(t || ''), a: c, b: c + (n || 1) - 1 }; c += n || 1; return g; }).filter(g => g.a > 0);
+    const g = G.find(g => /total|mrs|all/i.test(g.t)) || G[0];
+    if (g) { let k2 = -1; for (let i = g.a; i <= g.b; i++) if (!/var|%|vs\b|diff|budget|rate|margin/i.test(String(H[i] || '')) && rows.filter(isLine).some(r => num(r.v[i]))) { k2 = i; break; } if (k2 >= 0) key = k2; } }
+  if (key < 0) return blk;
+  const out = rows.slice(); let i = 0;
+  while (i < out.length) { if (!isLine(out[i])) { i++; continue; } let j = i; while (j + 1 < out.length && isLine(out[j + 1])) j++;
+    const sorted = c => out.slice(i, j + 1).every((r, k, A) => !k || !num(r.v[c]) || !num(A[k - 1].v[c]) || A[k - 1].v[c] >= r.v[c]);
+    // a list the workbook already ranks (a Top 10, say) keeps its order
+    if (j > i && !(j - i >= 2 && out[i].v.some((x, c) => c && num(x) && sorted(c)))) { const run = out.slice(i, j + 1).sort((a, b) => (num(b.v[key]) ? b.v[key] : -Infinity) - (num(a.v[key]) ? a.v[key] : -Infinity)); out.splice(i, run.length, ...run); }
+    i = j + 1; }
+  return Object.assign({}, blk, { rows: out });
+}
 // header tiles for the re-arranged tabs
 function rvHl(id) {
   if (!REV) return null; const H = REV.hl || {};
@@ -4274,7 +4298,7 @@ function stnTable() {
   const ER = E.rows.slice(), ex = ER.map((r, i) => i).filter(i => { const a = ER.findIndex(r => /^MINUS|EXPENSES$/i.test(r.l)), b = ER.findIndex(r => /^PROFIT/i.test(r.l)); return a >= 0 && i > a && (b < 0 || i < b) && ER[i].v.some(x => x != null); });
   const mrsA = r => Math.abs(+r.v[(E.groups.length - 1) * 2 + 1] || 0), srt = ex.map(i => ER[i]).sort((x, y) => mrsA(y) - mrsA(x)); ex.forEach((i, j) => { ER[i] = srt[j]; });
   const rows = ER.map(r => { const m = /margin/i.test(r.l); return { v: [r.l].concat(r.v, [m ? null : r.pv]), k: ['raw'].concat(r.v.map(() => m ? 'p' : 'z'), ['p']), b: /^(INCOME|MINUS|PROFIT)/i.test(r.l) }; });
-  const blk = { t: 'table', title: E.sub, head, group: [['', 1]].concat(G.map(g => [g, 2]), [['', 1]]), rows, hlc: [mi * 2 + 1, mi * 2 + 2], vpos: true, noneg: true };
+  const blk = { t: 'table', title: E.sub, head, group: [['', 1]].concat(G.map(g => [g, 2]), [['', 1]]), rows, hlc: [mi * 2 + 1, mi * 2 + 2], vpos: true, noneg: true, nosort: true };
   const brand = `<figcaption class="mrsbrand"><span class="ab">MINES RESCUE SERVICES</span> <span class="gvb">South Africa</span><small>${esc(E.sub)}</small></figcaption>`;
   return rvTable(blk).replace('class="rcard rtab wide"', 'class="rcard rtab wide stnsum"').replace(/<figcaption>[\s\S]*?<\/figcaption>/, brand).replace('</figure>', `<p class="rnote">From the “Summary (YTD Actual vs Budget)” sheet of ${esc(E.src || 'the Statement of Earnings workbook')}${E.date ? ', loaded ' + esc(E.date.slice(0, 10)) : ''}. Rand; before interco and tax. % variance: green is better than budget, red worse. ${window.__AFS_EDIT ? 'Drop a newer Statement of Earnings workbook (next year F2028) on Data Input to update it.' : ''}</p></figure>`);
 }
