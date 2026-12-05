@@ -3806,7 +3806,7 @@ function rvKind(s, blk) {
 }
 const rvFmtS = (v, k) => v == null ? '' : k === 'p' ? Math.round(v * 100) + '%' : k === 'n' ? String(Math.round(v)) : fmtS(v);
 const rvFmtL = (v, k) => v == null ? '–' : k === 'p' ? rvP(v) : k === 'n' ? rvN(v) : rvR(v);
-const RVC = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)', 'var(--s7)', 'var(--s8)'];
+const RVC = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s7)', 'var(--s6)', 'light-dark(#0a2540,#c9d6e3)', 'var(--s5)'];
 // one panel: bars (grouped or stacked) and lines on a single axis
 function rvPanel(cats, ser, k, opt) {
   // category labels: wrapped onto up to three lines when they fit under the bars, otherwise slanted; never cut off at the edge
@@ -3863,7 +3863,7 @@ function rvPanel(cats, ser, k, opt) {
       if (lab && !stack) { const cx = x + ww / 2, ly = v >= 0 ? y1 - 4 : y1 + h + 11; body += `<text x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" class="rdl">${rvFmtS(v, k)}</text>`; }
     });
     buds.forEach(s => { const v = val(s, i); if (v == null) return; const j = Math.max(0, bars.findIndex(b => b.name === s.tgt)), bx = stack ? x0 : x0 + j * (w1 + (nb > 1 ? 2 : 0)), bwid = stack ? gw : w1, yb = yv(v);
-      body += `<line x1="${(bx - 3).toFixed(1)}" x2="${(bx + bwid + 3).toFixed(1)}" y1="${yb.toFixed(1)}" y2="${yb.toFixed(1)}" class="gbud"/>`;
+      body += `<line x1="${(bx - 3).toFixed(1)}" x2="${(bx + bwid + 3).toFixed(1)}" y1="${yb.toFixed(1)}" y2="${yb.toFixed(1)}" class="gbud" style="stroke:${s.col}"/>`;
       if (!opt.nolab && nb === 1 && n <= 8 && bw - gw >= 34) body += `<text x="${(bx + bwid + 4).toFixed(1)}" y="${(yb - 3).toFixed(1)}" class="rdb">${rvFmtS(v, k)}</text>`; });
     if (lab && stack && !tl && (p || m)) body += `<text x="${(x0 + gw / 2).toFixed(1)}" y="${(yv(p) - 4).toFixed(1)}" class="rdl">${rvFmtS(p + m, k)}</text>`;
     const cx = pl + i * bw + bw / 2;
@@ -3894,8 +3894,8 @@ function rvChart(blk, opt) {
   const monthly = cats.length > 3 && cats.every(c => /^[A-Z][a-z]{2}[- ]\d\d/.test(String(c)));
   let ser0 = blk.series;
   if (monthly && !opt.keepTail) { ser0 = ser0.map(s => { const v = s.vals.slice(0, cats.length); let k = v.length - 1; while (k >= 0 && (v[k] == null || v[k] === 0)) k--; return Object.assign({}, s, { vals: v.map((x, i) => i > k ? null : x) }); }); let last = -1; ser0.forEach(s => s.vals.forEach((x, i) => { if (x != null && x !== 0) last = Math.max(last, i); })); if (last >= 2) cats = cats.slice(0, last + 1); }
-  const nonBud = ser0.filter(s => !/budget/i.test(s.name));
-  let ser = ser0.filter(s => s.vals.some(v => v != null && v !== 0)).map((s, i) => Object.assign({}, s, { col: s.col || (/budget/i.test(s.name) ? 'var(--pink)' : RVC[nonBud.indexOf(s) % 8]) }));
+  const nonBud = ser0.filter(s => !/budget/i.test(s.name)), buds = ser0.filter(s => /budget/i.test(s.name)), PAL = buds.length ? ['var(--s1)', 'var(--s3)', 'var(--s7)', 'var(--s4)', 'var(--s6)', 'light-dark(#0a2540,#c9d6e3)', 'light-dark(#7a8794,#9aa7b4)', 'var(--s2)'] : RVC, BUDC = ['var(--pink)', 'light-dark(#3d3d3d,#d0d0d0)'];
+  let ser = ser0.filter(s => s.vals.some(v => v != null && v !== 0)).map((s, i) => Object.assign({}, s, { col: s.col || (/budget/i.test(s.name) ? BUDC[buds.indexOf(s) % 2] : PAL[nonBud.indexOf(s) % 8]) }));
   if (!ser.length || !cats.length) return '';
   // budgets are always a red line, as on the statement graphs: a budget bar becomes a red marker over the bar it is measured against
   if (ser.length === 1 && cats.some(c => /budget/i.test(c))) {
@@ -3905,9 +3905,9 @@ function rvChart(blk, opt) {
     if (ti >= 0) ser.push({ name: 'YTD budget', type: 'bud', tgt: ser[0].name, col: 'var(--pink)', vals: cats.map((_, i) => i === ti ? b : null) });
   }
   ser = ser.map((s, i) => { if (!/budget/i.test(s.name) || s.type === 'bud') return s;
-    if (s.type === 'line') return Object.assign({}, s, { col: 'var(--pink)', dash: '6 4' });
+    if (s.type === 'line') return Object.assign({}, s, { col: s.col || 'var(--pink)', dash: '6 4' });
     const tgt = ser.slice(i + 1).find(x => !/budget/i.test(x.name) && x.type !== 'line') || ser.slice(0, i).reverse().find(x => !/budget/i.test(x.name) && x.type !== 'line');
-    return Object.assign({}, s, { type: 'bud', tgt: tgt ? tgt.name : '', col: 'var(--pink)', y2: tgt ? tgt.y2 : s.y2 }); });
+    return Object.assign({}, s, { type: 'bud', tgt: tgt ? tgt.name : '', col: s.col || 'var(--pink)', y2: tgt ? tgt.y2 : s.y2 }); });
   ser = ser.map(s => s.type === 'line' && /^total\b/i.test(s.name || '') ? Object.assign({}, s, { isTot: true }) : s);
   // never two scales on one axis: series the workbook puts on a secondary axis get their own panel below (unless the chart has a right-hand % axis)
   const groups = []; const a = ser.filter(s => !s.y2 || blk.dual), b = ser.filter(s => s.y2 && !blk.dual);
@@ -3979,7 +3979,7 @@ function rvFc(blk) {
   const gcols = shown.filter(c => ['tot', 'py', 'yoyR'].includes(c.id)), gr = typed.filter(r => r.t !== 'pct' && (fcSt.rows === 'all' ? !/^TOTAL/i.test(r.v[0]) && (val(r, 'tot') || val(r, 'py') || val(r, 'bud')) : r.tot));
   const gsel = `<label class="rvm"><span>Graph shows</span><select id="fcgr"><option value="tot"${fcSt.rows !== 'all' ? ' selected' : ''}>Totals: income, expenses, profit</option><option value="all"${fcSt.rows === 'all' ? ' selected' : ''}>Each line item</option></select></label>`;
   const gb = gcols.length ? { t: 'chart', title: (fcSt.rows === 'all' ? 'Forecast by line item: ' : 'Forecast totals: ') + gcols.map(c => c.l).join(', '), cats: gr.map(r => rvTitle(r.v[0]).replace(/:$/, '')), fmt: 'r', note: `The graph follows the columns ticked under Columns (${rvFY()} actual + forecast, ${rvPY()} actual and the YoY variance; YoY Variance % on the right-hand axis). Budget columns and months show in the table only.`, series: gcols.map(c => ({ name: c.l + (c.s ? ' (' + c.s.toLowerCase() + ')' : ''), type: 'bar', y2: false, stack: false, vals: gr.map(r => val(r, c.id)), fmt: '"R"' })) } : null;
-  if (gb && on('yoyP')) { gb.dual = true; gb.title += ', YoY Variance %'; gb.series.push({ name: 'YoY Variance %', type: 'line', y2: true, vals: gr.map(r => val(r, 'yoyP')), fmt: '0%', col: 'light-dark(#c00000,#ff8a8a)' }); }
+  if (gb && on('yoyP')) { gb.dual = true; gb.title += ', YoY Variance %'; gb.series.push({ name: 'YoY Variance %', type: 'line', y2: true, vals: gr.map(r => val(r, 'yoyP')), fmt: '0%', col: 'var(--s7)' }); }
   return tbl + `<div class="rcard wide fcgbar">${gsel}</div>` + (gb ? rvChart(gb, { wide: true, h: 320 }) : `<figure class="rcard wide"><figcaption>Forecast graph</figcaption><p class="muted">Tick ${rvFY()} Actual + Forecast, ${rvPY()} Actual, ${rvFY()} Budget or a Rand variance under Columns to draw the graph.</p></figure>`);
 }
 document.addEventListener('change', e => { const c = e.target.closest && e.target.closest('[data-fcc]'); if (!c || tab !== 'rv-fc') return;
@@ -4062,9 +4062,9 @@ function rvSecs() {
     ds.sort(); const fmtD = x => x.slice(6, 8) + '/' + x.slice(4, 6) + '/' + x.slice(0, 4);
     const ytd = { n: ds.length, from: ds.length ? fmtD(ds[0]) : '', to: ds.length ? fmtD(ds[ds.length - 1]) : '', v: Object.fromEntries(st.map(s => { const L = seen['_' + s] || []; return [s, L.length ? Math.round(L.reduce((a, x) => a + x, 0) / L.length) : null]; })) };
     { const vv = st.map(k => ytd.v[k]), ok = vv.filter(x => x != null), all = ok.reduce((a, x) => a + x, 0) / (ok.length || 1);
-      adoYtd = { t: 'chart', title: `YTD Average Days Outstanding per Station (${rvFyOf(REV.key)})`, fmt: 'n', cats: st, series: [{ name: 'YTD average days', type: 'bar', vals: vv }, { name: `Average of the stations: ${Math.round(all)} days`, type: 'line', vals: st.map(() => all), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#c00000,#ff8a8a)' }], note: `Each station's average days outstanding over all ${ytd.n} update dates in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` }; }
+      adoYtd = { t: 'chart', title: `YTD Average Days Outstanding per Station (${rvFyOf(REV.key)})`, fmt: 'n', cats: st, series: [{ name: 'YTD average days', type: 'bar', vals: vv }, { name: `Average of the stations: ${Math.round(all)} days`, type: 'line', vals: st.map(() => all), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#0a2540,#e6edf3)' }], note: `Each station's average days outstanding over all ${ytd.n} update dates in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` }; }
     return { t: 'chart', title: 'Average Days Outstanding for Incomplete Sales Orders', fmt: 'n', wide: true, cats: st,
-      series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `YTD average (${ytd.n} dates)`, type: 'bar', vals: st.map(k => ytd.v[k]), col: 'light-dark(#0a2540,#9fb7d0)' }, { name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#c00000,#ff8a8a)' }]),
+      series: ado.d.map((d, j) => ({ name: d, type: 'bar', vals: st.map(k => ado.v[k][j]) })).concat([{ name: `YTD average (${ytd.n} dates)`, type: 'bar', vals: st.map(k => ytd.v[k]), col: 'light-dark(#0a2540,#9fb7d0)' }, { name: `Overall average: ${Math.round(avg)} days`, type: 'line', vals: st.map(() => avg), dash: '6 4', nolab: true, nodots: true, col: 'light-dark(#6b7785,#aab6c2)' }]),
       note: `Days outstanding per station at each update date, as in the review workbook. The dashed line is the overall average over all stations and dates of this review. The dark bar is each station's YTD average over every update date in ${rvFyOf(REV.key)} so far (${ytd.from} to ${ytd.to}).` };
   });
   return REV.__secs = S;
