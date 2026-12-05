@@ -4172,14 +4172,24 @@ function rvPie(b) {
 }
 // Subscriptions: recovery rates for the last three review months, as graphs
 function rvSubsRec() {
-  const keys = (REVALL ? REVALL.list.map(x => x.k) : [REV.key]).filter(k => k <= REV.key).sort().slice(-3);
+  const all = (REVALL ? REVALL.list.map(x => x.k) : [REV.key]).filter(k => k <= REV.key).sort(), keys = all.slice(-3);
+  const fy = typeof rvFyOf === 'function' ? rvFyOf(REV.key) : null, ytdKeys = all.filter(k => !fy || rvFyOf(k) === fy);
   const ml = k => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+k.slice(5, 7) - 1] + '-' + k.slice(2, 4);
-  const get = (k, re) => { const D = REVALL && REVALL.data[k] ? REVALL.data[k] : k === REV.key ? REV : null; if (!D) return null; for (const s of D.sections || []) for (const b of s.blocks || []) if (b.t === 'table' && /recovery rate/i.test(b.title || '') && re.test(b.title || '')) return b; return null; };
+  const D = k => REVALL && REVALL.data[k] ? REVALL.data[k] : k === REV.key ? REV : null;
+  const find = (k, f) => { const d = D(k); if (!d) return null; for (const s of d.sections || []) for (const b of s.blocks || []) if (b.t === 'table' && f(b.title || '')) return b; return null; };
+  const rate = (k, re, c) => { const b = find(k, t => /recovery rate/i.test(t) && re.test(t)); const r = b && b.rows.find(r => String(r.v[0]) === c); return r && typeof r.v[1] === 'number' ? r.v[1] : null; };
+  // all stations together: total paid / (paid + outstanding), from the "Paid (YTD)" table
+  const total = (k, re) => { const b = find(k, t => /paid/i.test(t) && re.test(t)); if (!b) return null; const H = b.head || [], ip = H.findIndex(h => /total paid/i.test(String(h || ''))), io = H.findIndex(h => /total outstanding/i.test(String(h || ''))), r = b.rows.find(r => /^total/i.test(String(r.v[0] || ''))); if (!r || ip < 0 || io < 0) return null; const p = +r.v[ip] || 0, o = +r.v[io] || 0; return p + o ? p / (p + o) : null; };
+  const avg = L => { const v = L.filter(x => x != null); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
   return [['PROTO', /PROTO/i], ['SFR', /\bSFR\b/i]].map(([nm, re]) => {
-    const cur = get(REV.key, re); if (!cur) return '';
-    const cats = cur.rows.map(r => String(r.v[0])).filter(x => x && !/total/i.test(x));
-    const series = keys.map(k => { const b = get(k, re); return b ? { name: ml(k), type: 'bar', fmt: '0%', vals: cats.map(c => { const r = b.rows.find(r => String(r.v[0]) === c); return r && typeof r.v[1] === 'number' ? r.v[1] : null; }) } : null; }).filter(Boolean);
-    return rvChart({ t: 'chart', title: `${nm} Subscription Fees Recovery Rate: last ${series.length} month${series.length > 1 ? 's' : ''}`, cats, series, fmt: 'p', note: `Recovery rate per station for ${series.map(s => s.name).join(', ')}, from the monthly review workbooks.` });
+    const cur = find(REV.key, t => /recovery rate/i.test(t) && re.test(t)); if (!cur) return '';
+    const st = cur.rows.map(r => String(r.v[0])).filter(x => x && !/total/i.test(x)), cats = st.concat(['All stations']);
+    const months = keys.filter(k => find(k, t => /recovery rate/i.test(t) && re.test(t)));
+    const yk = ytdKeys.filter(k => find(k, t => /recovery rate/i.test(t) && re.test(t)));
+    const series = months.map(k => ({ name: ml(k), type: 'bar', fmt: '0%', vals: st.map(c => rate(k, re, c)).concat([total(k, re)]) }));
+    series.push({ name: `YTD average (${yk.map(ml).join(', ')})`, type: 'bar', fmt: '0%', col: 'light-dark(#0a2540,#9fb7d0)', vals: st.map(c => avg(yk.map(k => rate(k, re, c)))).concat([avg(yk.map(k => total(k, re)))]) });
+    return rvChart({ t: 'chart', title: `${nm} Subscription Fees Recovery Rate: last ${months.length} month${months.length > 1 ? 's' : ''} and YTD average`, cats, series, fmt: 'p', wide: true, hlcat: cats.length - 1,
+      note: `Each month's rate is paid ÷ invoiced for the year to date, per station; "All stations" is total paid ÷ total invoiced. The dark bar is the YTD average of the monthly rates in ${fy || 'this year'} (${yk.length} month${yk.length > 1 ? 's' : ''}).` }, { wide: true });
   }).join('');
 }
 // monthly Profit/(Loss) graph (Dashboard and Forecast)
