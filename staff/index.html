@@ -306,7 +306,7 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 <section class="band"><div class="wrap">
   <div class="bar"><div class="tabs" role="tablist" id="tabs">
     <button role="tab" data-t="sum">Dashboard</button><button role="tab" data-t="is" aria-selected="true">Income Statement</button><button role="tab" data-t="rv-stn">Station Income Statements</button><button role="tab" data-t="bs">Balance Sheet</button><button role="tab" data-t="isg">Graphs – Income Statement</button><button role="tab" data-t="bsg">Graphs – Balance Sheet</button></div>
-  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button></div>
+  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-sup">Suppliers</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button></div>
     <label class="chk" hidden><input type="checkbox" id="partial"></label><button class="chip2" id="lockb" type="button" title="Lock the app and forget the code on this device">🔒 Lock</button></div>
   <div id="view"></div>
 </div></section>
@@ -3029,7 +3029,7 @@ $('#view').addEventListener('change', e => {
   else if (e.target.dataset.k && e.target.value === '__new') { const k = e.target.dataset.k; renderView(); openNew([k]); }
   else if (e.target.dataset.k) { overrides[e.target.dataset.k] = e.target.value; saveOverrides(); refresh(); toast('Category saved for this payee.', 2500); }
 });
-const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
+const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-sup': 'Suppliers', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
 let pvBuf = null, pvName = '', deskWin = null;
 async function printPdf(which) {
   if (!which.length || (!SUM.months.length && !REV && !which.some(w => ['inv', 'is', 'bs', 'isg', 'bsg'].includes(w)))) return;
@@ -3688,7 +3688,7 @@ function revSetAll(all) {
   REV = REVALL.data[k] || REVALL.data[REVALL.cur];
 }
 function revPick(k) { if (!REVALL || !REVALL.data[k]) return; REV = REVALL.data[k]; try { localStorage.setItem('mrs-rev-month', k); } catch (e) { } }
-const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex']];
+const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['sup', 'Suppliers'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex']];
 /* review data is loaded with the encrypted statements */
 const rvTitle = s => { s = String(s == null ? '' : s).trim(); if (s.length > 3 && s === s.toUpperCase() && /[A-Z]{3}/.test(s)) s = s.toLowerCase().replace(/(^|[\s(\/&:-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Ytd|Mrs|Sfr|Rdu|Cis|Ppe|Vat|Psa|Ho|Cen|Car|Eva|Ste|Wel|Lsa|Proto)\b/g, w => w.toUpperCase()); return s; };
 const rvR = v => { if (v == null || isNaN(v)) return '–'; const r = Math.round(v); if (r === 0) return '–'; const s = 'R ' + Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return r < 0 ? `(${s})` : s; };
@@ -3825,6 +3825,7 @@ function rvCell(v, k) {
   if (k === 'p') return rvP(v);
   if (k === 'r') return rvR(v);
   if (k === 'z') return rvR(v).replace('R ', '');
+  if (k === 'n') return rvN(v);
   if (Math.abs(v) <= 1.5 && v % 1) return rvP(v);
   return Math.abs(v) >= 1000 ? rvR(v) : rvN(v);
 }
@@ -3835,7 +3836,7 @@ function rvTable(blk, opt) {
   const hl = new Set(blk.hlc || []);
   // variance columns: green when beneficial, red when not (debtors and costs: a decrease is beneficial; capex variance is budget less spend)
   const vcol = new Set((blk.head || []).map((h, i) => i && /varian|vs\s*bud|yoy|movement/i.test(String(h || '')) ? i : -1).filter(i => i > 0));
-  const vdir = /debtor|outstanding|expens|cost|bad debt|overdue/i.test(blk.title || '') ? -1 : 1;
+  const vdir = blk.vdir || (/debtor|outstanding|expens|cost|bad debt|overdue/i.test(blk.title || '') ? -1 : 1);
   const vtone = (r, i, v) => { if (!vcol.has(i) || typeof v !== 'number' || Math.abs(v) < 1e-9) return ''; const d = blk.vpos ? 1 : /expens|cost|salar|purchase/i.test(String(r.v[0] || '')) ? -vdir : vdir; return v * d > 0 ? ' fv' : ' uf'; };
   const grp = blk.group ? `<tr class="grp">${(() => { let c = 0; return blk.group.map(([t, n]) => { const on = [...Array(n)].some((_, j) => hl.has(c + j)); c += n; return `<th colspan="${n}" class="${on ? 'hlc' : ''}">${esc(t)}</th>`; }).join(''); })()}</tr>` : '';
   const head = blk.head ? `<thead>${grp}<tr>${blk.head.map((h, i) => `<th class="${i ? 'num' : ''}${hl.has(i) ? ' hlc' : ''}">${esc(rvTitle(h || ''))}</th>`).join('')}</tr></thead>` : '';
@@ -3933,6 +3934,7 @@ function rvSecs() {
   // RDU & CIS and LSA on tabs of their own
   S.rdu = { id: 'rdu', title: 'RDU & CIS', blocks: take('members', b => /RDU|CIS/.test(T(b))) };
   S.lsa = { id: 'lsa', title: 'LSA Fees', blocks: take('fc', b => /\bLSA\b/i.test(T(b))) };
+  S.sup = { id: 'sup', title: 'Suppliers', blocks: [] };
   if (S.members) S.members.title = 'Member Mines';
   mod('members', b => b.t === 'table' && /top 10 contributors/i.test(T(b)), b => Object.assign(b, { rows: b.rows.filter(r => !(String(r.v[0]) === '0' && r.v.slice(1).every(x => !x))).map(r => /^total contribution/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: ['Total Fixed Opex (Proto) Contributions'].concat(r.v.slice(1)), k: ['raw'].concat(r.k.slice(1)) }) : r) }));
   // Member Mines: agreements by type as a pie (A + B + TRAIN + SFR = 100%)
@@ -4037,6 +4039,10 @@ function rvHl(id) {
     const t = ((H.members || {}).t || []).filter(t => /RDU|CIS/.test(t.l));
     return { h: `${REV.dash.month}: RDU + CIS balance year to date ${tot == null ? '–' : rvM(tot)}`, sub: 'RDU and CIS fund income, expenditure and balances.', t: (tot == null ? [] : [{ l: 'Total RDU + CIS Balance YTD', v: rvM(tot), s: ['RDU and CIS together, after expenditure'], c: null }]).concat(t) };
   }
+  if (id === 'sup') { const P = EXT && EXT.po; if (!P) return { h: 'Suppliers', sub: 'Purchases from suppliers, from the SAGE Purchase Order History Report.', t: [] };
+    const ytd = P.tot[P.cy] || 0, ch = P.same ? (ytd - P.same) / P.same : null, top = (P.vend || [])[0], ts = top && ytd ? (top.y[P.cy] || 0) / ytd : null, mo = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'][P.cp - 1];
+    return { h: `Purchases F${P.cy} to ${P.last.split('-').reverse().join('/')}: ${rvM(ytd)}${ch == null ? '' : `, ${ch >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(ch * 100))}% on the same months of F${P.py}`}`, sub: `Receipts less returns, from the SAGE Purchase Order History Report (transactions to ${P.last.split('-').reverse().join('/')}).`,
+      t: [{ l: `Purchases F${P.cy} YTD`, v: rvM(ytd), s: [`Same months F${P.py}: ${rvM(P.same)}`], c: ch == null ? null : [(ch >= 0 ? '+' : '−') + Math.abs(ch * 100).toFixed(1) + '%', ch <= 0 ? 'up' : 'dn'] }, { l: 'Suppliers used', v: String(P.cnt[P.cy].sup), s: [`F${P.py} same months: ${P.cnt[P.py].sup}`], c: null }, { l: 'Purchase orders', v: String(P.cnt[P.cy].po), s: [`F${P.py} same months: ${P.cnt[P.py].po}`], c: null }, { l: 'Largest supplier', v: top ? rvTitle(top.n).replace(/\s*\(pty\)\s*ltd\.?|\s+ltd\.?$/ig, '').trim() : '–', s: [ts == null ? '' : `${Math.round(ts * 100)}% of F${P.cy} purchases`], c: null }] }; }
   if (id === 'lsa') return { h: `${REV.dash.month}: LSA fees budget`, sub: 'LSA fees budget, from the monthly review workbook.', t: [] };
   if (id === 'stn') {
     const E = EXT && EXT.soe; let L = [];
@@ -4100,7 +4106,7 @@ var EXT = null, EXT_P = null;
 async function extLoad() {
   // newer layout first (capex with Actual and Committed), then the latest date
   const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : 1;
-  const out = {}, add = x => { if (!x) return; for (const k of ['soe', 'cap']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
+  const out = {}, add = x => { if (!x) return; for (const k of ['soe', 'cap', 'po']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
   try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
   try { const r = await fetch('extras.json', { cache: 'no-store' }); if (r.ok) add(await r.json()); } catch (e) { }
@@ -4111,7 +4117,7 @@ async function extLoad() {
   return out;
 }
 function extEnsure() {
-  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if (['rv-stn', 'rv-capex', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
+  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if (['rv-stn', 'rv-capex', 'rv-sup', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
   return EXT_P;
 }
 async function extSave(part, obj) {
@@ -4120,7 +4126,7 @@ async function extSave(part, obj) {
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
   await extEnsure(); EXT = Object.assign({}, EXT || {}, { [part]: obj });
 }
-window.__extGet = async () => { await extEnsure(); return { soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null }; };
+window.__extGet = async () => { await extEnsure(); return { soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null }; };
 // ----- extra workbooks: station summary (Statement of Earnings) and capex Alternative Budget Summary
 function extTxt(x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); }
 function extSoe(sheets) {
@@ -4184,19 +4190,80 @@ function extCap(sheets) {
   return { years, st, rows };
 }
 
+// Purchase Order History Report (SAGE): supplier and item summaries for the Suppliers tab
+function extPo(sheets) {
+  const sh = sheets.find(s => /^data$/i.test(extTxt(s.name))); if (!sh) return null;
+  const R = sh.rows, H = (R[0] || []).map(extTxt);
+  const ix = re => H.findIndex(h => re.test(h));
+  const c = { vno: ix(/^vendor number/i), ven: ix(/^vendor\s*name/i), ino: ix(/^item number/i), ides: ix(/^item description/i), yp: ix(/^yr\.?\s*-?\s*pd/i), typ: ix(/^type/i), date: ix(/^date/i), doc: ix(/^document/i), loc: ix(/^location/i), qty: ix(/^quantity/i), cost: ix(/^cost/i), fy: ix(/^years date/i), ppu: ix(/^price\/unit/i) };
+  if (c.ven < 0 || c.cost < 0 || c.typ < 0 || c.yp < 0) return null;
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const recs = []; let last = '';
+  for (let i = 1; i < R.length; i++) {
+    const r = R[i] || [], t = extTxt(r[c.typ]).toUpperCase(); if (t !== 'RC' && t !== 'RT') continue;
+    const yp = extTxt(r[c.yp]).match(/^(\d{4})-(\d{1,2})$/); if (!yp) continue;
+    const N = x => typeof x === 'number' ? x : +String(x == null ? '' : x).replace(/[\s\u00a0]/g, '').replace(/,(?=\d{3}\b)/g, '') || 0;
+    const fy = +yp[1], per = +yp[2], cost = N(r[c.cost]), qty = N(r[c.qty]);
+    const d = extTxt(r[c.date]).match(/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})$/); if (d) { const k = `${d[3]}-${String(MON[d[2].toLowerCase()] || 0).padStart(2, '0')}-${d[1].padStart(2, '0')}`; if (k > last) last = k; }
+    const lc = extTxt(r[c.loc]).toUpperCase();
+    recs.push({ fy, per, cost, qty, ven: extTxt(r[c.ven]) || extTxt(r[c.vno]), ino: extTxt(r[c.ino]), ides: extTxt(r[c.ides]), doc: extTxt(r[c.doc]), loc: ['CAR', 'EVA', 'STE', 'WEL'].includes(lc) ? lc : 'Other', ppu: +r[c.ppu] || 0, t });
+  }
+  if (!recs.length) return null;
+  const cy = Math.max(...recs.map(r => r.fy)), py = cy - 1, cp = Math.max(...recs.filter(r => r.fy === cy).map(r => r.per));
+  const years = [...new Set(recs.map(r => r.fy))].sort((a, b) => a - b), rd = x => Math.round(x);
+  const sum = (f, g) => { const m = {}; recs.forEach(r => { if (!f(r)) return; const k = g(r); m[k] = (m[k] || 0) + r.cost; }); return m; };
+  const tot = sum(() => true, r => r.fy), totSame = sum(r => r.fy === py && r.per <= cp, () => py);
+  const mon = { [cy]: Array(12).fill(0), [py]: Array(12).fill(0) }; recs.forEach(r => { if (mon[r.fy] && r.per >= 1 && r.per <= 12) mon[r.fy][r.per - 1] += r.cost; });
+  const vy = {}; recs.forEach(r => { const v = vy[r.ven] = vy[r.ven] || { n: r.ven, y: {}, same: 0 }; v.y[r.fy] = (v.y[r.fy] || 0) + r.cost; if (r.fy === py && r.per <= cp) v.same += r.cost; });
+  const last5 = years.slice(-5);
+  const vend = Object.values(vy).sort((a, b) => (b.y[cy] || 0) - (a.y[cy] || 0)).slice(0, 10).map(v => ({ n: v.n, y: Object.fromEntries(last5.map(y => [y, rd(v.y[y] || 0)])), same: rd(v.same) }));
+  const vend5 = Object.values(vy).map(v => ({ n: v.n, t: last5.reduce((a, y) => a + (v.y[y] || 0), 0), y: v.y })).sort((a, b) => b.t - a.t).slice(0, 10).map(v => ({ n: v.n, y: Object.fromEntries(last5.map(y => [y, rd(v.y[y] || 0)])), t: rd(v.t) }));
+  const it = {}; recs.forEach(r => { if (r.fy !== cy) return; const k = r.ino + '|' + r.ven; const x = it[k] = it[k] || { no: r.ino, d: r.ides, v: r.ven, q: 0, c: 0 }; x.q += r.qty; x.c += r.cost; });
+  const items = Object.values(it).sort((a, b) => b.c - a.c).slice(0, 15).map(x => ({ no: x.no, d: x.d, v: x.v, q: rd(x.q), c: rd(x.c) }));
+  const loc = { [cy]: sum(r => r.fy === cy, r => r.loc), [py]: sum(r => r.fy === py && r.per <= cp, r => r.loc) };
+  // prices: cost ÷ quantity per item and year (returns included)
+  const pr = {}; recs.forEach(r => { if ((r.fy !== cy && r.fy !== py) || !r.ino || /^na$/i.test(r.ino) || /non-?inventory/i.test(r.ides)) return; const k = r.ino + '|' + r.ven; const x = pr[k] = pr[k] || { no: r.ino, d: r.ides, v: r.ven }; const y = x[r.fy] = x[r.fy] || { s: 0, n: 0, q: 0 }; y.s += r.cost; y.q += r.qty; y.n = y.q; });
+  const cmp = Object.values(pr).filter(x => x[cy] && x[py] && x[cy].q > 0 && x[py].q > 0 && x[cy].s > 0 && x[py].s > 0).map(x => { const p0 = x[py].s / x[py].q, p1 = x[cy].s / x[cy].q; return { no: x.no, d: x.d, v: x.v, p0: +p0.toFixed(2), p1: +p1.toFixed(2), pct: p0 ? (p1 - p0) / p0 : null, q0: rd(x[py].q), q1: rd(x[cy].q), imp: rd((p1 - p0) * x[cy].q) }; }).filter(x => x.pct != null && isFinite(x.pct));
+  const up = cmp.slice().sort((a, b) => b.pct - a.pct).slice(0, 20), down = cmp.slice().sort((a, b) => a.pct - b.pct).filter(x => x.pct < 0).slice(0, 10);
+  const imp = cmp.slice().sort((a, b) => b.imp - a.imp).filter(x => x.imp > 0).slice(0, 20);
+  const cnt = y => { const f = recs.filter(r => r.fy === y && (y !== py || r.per <= cp)); return { sup: new Set(f.map(r => r.ven)).size, po: new Set(f.map(r => r.doc)).size, items: new Set(f.map(r => r.ino)).size }; };
+  return { cy, py, cp, years, last, tot: Object.fromEntries(years.map(y => [y, rd(tot[y] || 0)])), same: rd(totSame[py] || 0), mon: { [cy]: mon[cy].map(rd), [py]: mon[py].map(rd) }, vend, vend5, last5, items, loc: { [cy]: Object.fromEntries(Object.entries(loc[cy]).map(([k, v]) => [k, rd(v)])), [py]: Object.fromEntries(Object.entries(loc[py]).map(([k, v]) => [k, rd(v)])) }, up, down, imp, cnt: { [cy]: cnt(cy), [py]: cnt(py) } };
+}
+
 window.__extTake = async files => {
   const used = [], msgs = [], WS = window.__AFS_API && window.__AFS_API.workbookSheets; if (!WS) return used;
   for (const f of files) {
-    if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital/i.test(f.name)) continue;
+    if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital|purchase|order.?history/i.test(f.name)) continue;
     let W; try { W = await WS(f); } catch (e) { continue; }
     const names = W.sheets.map(s => s.name.trim()), when = new Date().toISOString(); let took = false;
     if (!/stand.?alone/i.test(f.name)) { const s = extSoe(W.sheets); if (s) { s.src = f.name; s.date = when; await extSave('soe', s); msgs.push(`Station Income Statements: summary from ${f.name}`); took = true; } }
+    const po = /purchase|order.?history/i.test(f.name) ? extPo(W.sheets) : null; if (po) { po.src = f.name; po.date = when; await extSave('po', po); msgs.push(`Suppliers: purchase orders to ${po.last} from ${f.name}`); took = true; }
     const c = extCap(W.sheets); if (c) { c.src = f.name; c.date = when; await extSave('cap', c); msgs.push(`Capex: Alternative Budget Summary from ${f.name}`); took = true; }
     if (took && !names.some(n => /^TB\s*(MRS|SFR|MRSFR|TRUST)$/i.test(n) || /^AFS /.test(n))) used.push(f);
   }
   if (msgs.length) { try { window.__app.toast(msgs.join(' · ') + (window.__AFS_PUBLISH ? ' — press Publish to TEAM app (AFS tab) to send it to staff.' : ''), 9000); } catch (e) { } }
   return used;
 };
+// Suppliers: purchases from the SAGE Purchase Order History Report
+function supView() {
+  const P = EXT && EXT.po;
+  if (!P) { extEnsure(); return `<figure class="rcard wide"><figcaption>Suppliers</figcaption><p class="muted">${EXT ? 'Drop the <b>Purchase Order History Report</b> workbook (SAGE export) on <b>Data Input</b> to show supplier purchases.' : 'Loading…'}</p></figure>`; }
+  const MO = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'], cy = P.cy, py = P.py, nm = n => rvTitle(String(n || '')).replace(/\s*\(pty\)\s*ltd\.?|\s*\(pty\)|\s+ltd\.?$|\s+cc$/ig, '').trim();
+  const asAt = P.last.split('-').reverse().join('/'), src = `From ${esc(P.src || 'the Purchase Order History Report')} (receipts less returns; transactions to ${asAt}).`;
+  const out = [];
+  out.push(rvChart({ t: 'chart', title: `Purchases by Financial Year (F${cy} to ${MO[P.cp - 1]})`, fmt: 'r', wide: true, cats: P.years.map(y => 'F' + y + (y === cy ? ' YTD' : '')), series: [{ name: 'Purchases', type: 'bar', vals: P.years.map(y => P.tot[y] || 0) }], note: `${src} F${cy} covers ${MO[0]}–${MO[P.cp - 1]} only; the same months of F${py} came to ${rvM(P.same)}.` }, { wide: true }));
+  out.push(rvChart({ t: 'chart', title: `Monthly Purchases: F${py} vs F${cy}`, fmt: 'r', wide: true, cats: MO, series: [{ name: `F${py}`, type: 'bar', vals: P.mon[py] }, { name: `F${cy}`, type: 'bar', vals: P.mon[cy].map((v, i) => i < P.cp ? v : null) }], note: `${MO[P.cp - 1]} ${cy - 1 + (P.cp > 6 ? 1 : 0)} may be part of a month only.` }, { wide: true }));
+  out.push(rvChart({ t: 'chart', title: `Top 10 Suppliers F${cy} YTD vs Same Months F${py}`, fmt: 'r', wide: true, cats: P.vend.map(v => nm(v.n)), series: [{ name: `F${py} (${MO[0]}–${MO[P.cp - 1]})`, type: 'bar', vals: P.vend.map(v => v.same) }, { name: `F${cy} YTD`, type: 'bar', vals: P.vend.map(v => v.y[cy] || 0) }], note: 'The ten suppliers with the largest purchases this year.' }, { wide: true }));
+  const L5 = P.last5, t5 = P.vend5.reduce((a, v) => a + v.t, 0), all5 = L5.reduce((a, y) => a + (P.tot[y] || 0), 0);
+  out.push(rvTable({ t: 'table', title: `Top 10 Suppliers: Last Five Years (F${L5[0]} to F${cy} YTD)`, head: ['Supplier'].concat(L5.map(y => 'F' + y + (y === cy ? ' YTD' : '')), ['Total', '% of all purchases']), rows: P.vend5.map(v => ({ v: [nm(v.n)].concat(L5.map(y => v.y[y] || null), [v.t, all5 ? v.t / all5 : null]), k: ['raw'].concat(L5.map(() => 'r'), ['r', 'p']) })).concat([{ v: ['Top 10 together'].concat(L5.map(y => P.vend5.reduce((a, v) => a + (v.y[y] || 0), 0)), [t5, all5 ? t5 / all5 : null]), k: ['raw'].concat(L5.map(() => 'r'), ['r', 'p']), b: true }]), hlc: [L5.length], note: `Ranked on the five-year total. ${src}`, nosort: true }));
+  out.push(rvChart({ t: 'chart', title: `Purchases by Station: F${cy} YTD vs Same Months F${py}`, fmt: 'r', cats: ['CAR', 'EVA', 'STE', 'WEL', 'Other'], series: [{ name: `F${py} (${MO[0]}–${MO[P.cp - 1]})`, type: 'bar', vals: ['CAR', 'EVA', 'STE', 'WEL', 'Other'].map(k => P.loc[py][k] || 0) }, { name: `F${cy} YTD`, type: 'bar', vals: ['CAR', 'EVA', 'STE', 'WEL', 'Other'].map(k => P.loc[cy][k] || 0) }], note: '"Other" is purchases with no station or a consignment location.' }));
+  out.push(rvTable({ t: 'table', title: `Top 15 Items Purchased: F${cy} YTD`, head: ['Item', 'Supplier', 'Quantity', 'Cost'], rows: P.items.map(x => ({ v: [x.no && !/^na$/i.test(x.no) ? `${x.d} (${x.no})` : x.d, nm(x.v), x.q, x.c], k: ['raw', 'raw', 'n', 'r'] })), nosort: true }));
+  const pt = (title, L, extra) => rvTable({ t: 'table', title, head: ['Item', 'Supplier', `Unit Cost F${py}`, `Unit Cost F${cy}`, 'Price Change %'].concat(extra ? [`Qty F${cy}`, 'Cost Impact (Price Effect)'] : []), rows: L.map(x => ({ v: [`${x.d} (${x.no})`, nm(x.v), x.p0, x.p1, x.pct].concat(extra ? [x.q1, x.imp] : []), k: ['raw', 'raw', 'r', 'r', 'p'].concat(extra ? ['n', 'r'] : []) })), vdir: -1, nosort: true, note: extra ? `Cost impact = (unit cost F${cy} − unit cost F${py}) × quantity bought in F${cy}: what the price change has cost this year. Unit cost is cost ÷ quantity for the year.` : `Unit cost is cost ÷ quantity for the year; items bought in both years. Non-inventory lines are left out.` });
+  out.push(pt(`Top 20 Price Increases: F${cy} vs F${py}`, P.up));
+  out.push(pt(`Top 20 Cost Impact of Price Increases: F${cy} vs F${py}`, P.imp, true));
+  if (P.down && P.down.length) out.push(pt(`Largest Price Decreases: F${cy} vs F${py}`, P.down));
+  return out.join('');
+}
 // Station Income Statements: "Summary (YTD Actual vs Budget)" from the latest Statement of Earnings workbook
 function stnTable() {
   const E = EXT && EXT.soe;
@@ -4303,6 +4370,7 @@ function srcFilesPanel() {
   if (FIN && FIN.ents) { const c = FIN.ents.cons || {}; R.push(['Income Statement, Balance Sheet and their graphs', 'STATEMENT OF EARNINGS workbooks F2018 – F2027 (MRS, MRSFR and consolidated) and the Trust workbooks', `Period ${esc(c.per || '–')} of F2027`, 'Each month: the latest STATEMENT OF EARNINGS F2027 workbooks']); }
   const E = EXT || {};
   R.push(['Station Income Statements', E.soe ? esc(E.soe.src || '') : '<span class="muted">not loaded yet</span>', E.soe ? d(E.soe.date) : '–', 'STATEMENT OF EARNINGS F20xx - MRS (sheet “Summary (YTD Actual vs Budget)”)']);
+  R.push(['Suppliers', E.po ? esc(E.po.src || '') : '<span class="muted">not loaded yet</span>', E.po ? d(E.po.date) : '–', 'Purchase Order History Report (SAGE export, sheet “Data”)']);
   R.push(['Capex: Alternative Budget Summary', E.cap ? esc(E.cap.src || '') : '<span class="muted">not loaded yet</span>', E.cap ? d(E.cap.date) : '–', 'Capital F20xx onwards (sheet “Alternative Budget Summary”)']);
   const S = SRC || { afs: [] };
   if (S.afs.length) S.afs.forEach(f => R.push([`AFS: ${f.ent === 'MRSFR' ? 'MRSFR' : f.ent === 'TRUST' ? 'Trust' : 'MRS'} trial balance`, esc(f.name || ''), d(f.date), f.ent === 'TRUST' ? 'Trust trial balance' : 'STATEMENT OF EARNINGS F20xx - ' + (f.ent === 'MRSFR' ? 'MRSFR' : 'MRS') + ' Company Stand-alone (TB sheet)']));
@@ -4327,7 +4395,7 @@ table.rt th.hlc,table.rt tr.grp th.hlc{background:light-dark(#d6e8fa,#24476e)!im
 function revSection(id) {
   if (!REV) return REV_ERR ? `<p class="bad">Could not load the monthly review (${esc(REV_ERR)}).</p>` : '<p class="muted">Locked. Enter your access code to view the monthly review.</p>';
   const s = rvSec(id); if (!s) return '<p class="muted">Section not found.</p>';
-  const pre = id === 'stn' ? stnTable() : id === 'fc' ? rvPlChart(true) : id === 'subs' ? rvSubsRec() : '';
+  const pre = id === 'stn' ? stnTable() : id === 'fc' ? rvPlChart(true) : id === 'subs' ? rvSubsRec() : id === 'sup' ? supView() : '';
   const post = id === 'capex' ? capAlt() : '';
   return `${rvHead(s.title, `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Amounts in Rand; hover any bar for its figures.`)}<div class="rgrid">${pre}${s.blocks.map(rvBlock).join('')}${post}</div>`;
 }
