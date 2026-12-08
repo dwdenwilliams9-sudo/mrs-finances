@@ -4132,7 +4132,7 @@ async function extSave(part, obj) {
   let cur = {}; try { cur = JSON.parse(localStorage.getItem('mrs-extras') || '{}') || {}; } catch (e) { }
   if (part === 'rev') { const R = cur.rev && cur.rev.data ? cur.rev : { data: {}, img: {} }; Object.assign(R.data, obj.data); Object.assign(R.img, obj.img || {}); obj = R; }
   if (part === 'rdu' || part === 'lsa') { const R = cur[part] && cur[part].data ? cur[part] : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
-  cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { try { const c2 = Object.assign({}, cur); if (c2.rev) c2.rev = { data: c2.rev.data, img: {} }; localStorage.setItem('mrs-extras', JSON.stringify(c2)); } catch (e2) { } }
+  cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { try { const c2 = Object.assign({}, cur); if (c2.rev) c2.rev = { data: c2.rev.data, img: {} }; if (c2.lsa && c2.lsa.data) c2.lsa = { data: Object.fromEntries(Object.entries(c2.lsa.data).map(([k, v]) => [k, Object.assign({}, v, { img: null })])) }; localStorage.setItem('mrs-extras', JSON.stringify(c2)); } catch (e2) { } }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
   await extEnsure(); if ((part === 'rdu' || part === 'lsa') && EXT && EXT[part]) { Object.assign(EXT[part].data, obj.data); obj = EXT[part]; } if ((part === 'rdu' || part === 'lsa') && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
 }
@@ -4298,14 +4298,15 @@ function rvRduBvA(rc) {
 }
 // ===== Signed LSA recon PDF (F2027 - 2202 & 2203 LSA RECONS - dd-mm-yyyy.pdf) dropped on Data Input: the LSA tab
 async function extLsaPdf(f) {
-  if (!window.pdfjsLib) return null;
+  for (let i = 0; i < 40 && !window.pdfjsLib; i++) await new Promise(r => setTimeout(r, 250));
+  if (!window.pdfjsLib) throw new Error('the PDF reader did not load (check the internet connection and try again)');
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), verbosity: 0 }).promise, lines = [];
   for (let p = 1; p <= pdf.numPages; p++) { const tc = await (await pdf.getPage(p)).getTextContent(), L = [];
     tc.items.forEach(it => { const s = String(it.str || '').trim(); if (!s) return; const x = it.transform[4], y = it.transform[5]; let ln = L.find(l => Math.abs(l.y - y) < 2.5); if (!ln) L.push(ln = { y, it: [] }); ln.it.push({ x, s }); });
     L.sort((a, b) => b.y - a.y).forEach(l => lines.push({ p, c: l.it.sort((a, b) => a.x - b.x).map(o => o.s).filter(s => s !== '^') })); }
   const e = lsaParse(lines, f.name); if (!e) return null;
-  try { const pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1.8 }), cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: g, viewport: vp }).promise; e.img = cv.toDataURL('image/jpeg', 0.8); } catch (x) { }
+  try { const pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1.5 }), cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: g, viewport: vp }).promise; e.img = cv.toDataURL('image/jpeg', 0.75); } catch (x) { }
   return e;
 }
 function lsaParse(lines, name) {
@@ -5151,11 +5152,14 @@ function srcFilesPanel() {
   R.push(['Station Income Statements', E.soe ? esc(E.soe.src || '') : '<span class="muted">not loaded yet</span>', E.soe ? d(E.soe.date) : '–', 'STATEMENT OF EARNINGS F20xx - MRS (sheet “Summary (YTD Actual vs Budget)”)']);
   R.push(['Suppliers', E.po ? esc(E.po.src || '') : '<span class="muted">not loaded yet</span>', E.po ? d(E.po.date) : '–', 'Purchase Order History Report (SAGE export, sheet “Data”)']);
   R.push(['Capex: Alternative Budget Summary', E.cap ? esc(E.cap.src || '') : '<span class="muted">not loaded yet</span>', E.cap ? d(E.cap.date) : '–', 'Capital F20xx onwards (sheet “Alternative Budget Summary”)']);
+  const lt = P => P && P.data ? Object.values(P.data).sort((a, b) => a.key < b.key ? -1 : 1).pop() : null, ru = lt(E.rdu), ls = lt(E.lsa);
+  R.push(['RDU & CIS: Budget vs Actual (RDU & CIS tab)', ru ? `${esc(ru.src || '')} <span class="muted">(YTD ${esc(ru.month || ru.key)})</span>` : '<span class="muted">not loaded yet</span>', ru ? d(ru.date) : '–', 'CIS & RDU - F20xx BUDGET vs F20xx ACTUAL workbook (sheet “SUMMARY”)']);
+  R.push(['LSA Fees (LSA tab)', ls ? `${esc(ls.src || '')} <span class="muted">(recon to ${esc(ls.month || ls.key)})</span>` : '<span class="muted">not loaded yet</span>', ls ? d(ls.date) : '–', 'F20xx - 2202 & 2203 LSA RECONS - dd-mm-yyyy.pdf (signed LSA recon with the G/L listings)']);
   const S = SRC || { afs: [] };
   if (S.afs.length) S.afs.forEach(f => R.push([`AFS: ${f.ent === 'MRSFR' ? 'MRSFR' : f.ent === 'TRUST' ? 'Trust' : 'MRS'} trial balance`, esc(f.name || ''), d(f.date), f.ent === 'TRUST' ? 'Trust trial balance' : 'STATEMENT OF EARNINGS F20xx - ' + (f.ent === 'MRSFR' ? 'MRSFR' : 'MRS') + ' Company Stand-alone (TB sheet)']));
   else R.push(['AFS', '<span class="muted">Statement of Earnings stand-alone workbooks and Trust trial balance (none dropped on this device yet)</span>', '–', 'MRS and MRSFR Company Stand-alone workbooks, Trust trial balance']);
   if (S.tpl) R.push(['AFS workbook (template)', esc(S.tpl.name || ''), d(S.tpl.date), 'Only when the AFS layout changes']);
-  const pub = window.__AFS_PUBLISH ? `<p class="note" style="margin:8px 0 0">After dropping files here, press <b>Publish to TEAM app</b> on the AFS tab so the staff apps get the new Station Income Statements, Capex and AFS figures. <button type="button" class="chip2" id="srcpub">Go to Publish to TEAM app</button></p>` : '';
+  const pub = window.__AFS_PUBLISH ? `<p class="note" style="margin:8px 0 0">After dropping files here, press <b>Publish to TEAM app</b> on the AFS tab so the staff apps get the new Station Income Statements, Capex, RDU & CIS, LSA and AFS figures. <button type="button" class="chip2" id="srcpub">Go to Publish to TEAM app</button></p>` : '';
   return `<h2 style="margin-top:4px">Files used to populate the app</h2><p class="note" style="margin:0 0 8px">Drop the newer version of each file on this page (or anywhere in the app) to update the figures.</p>
   <div class="tscroll"><table class="rt srcf"><thead><tr><th>Used for</th><th>File</th><th>Date</th><th>To update, drop</th></tr></thead><tbody>${R.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody></table></div>${pub}`;
 }
@@ -6391,4 +6395,4 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-</body></html>
+<script>window.__mrsBuild='20261208-1705';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
