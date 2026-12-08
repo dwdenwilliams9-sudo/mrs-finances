@@ -443,7 +443,7 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
   <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><span class="atag priv" title="Private version">PRIVATE</span><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns">
     <div class="addm"><button class="btn" id="addb" aria-haspopup="menu" aria-expanded="false">+ Data Input ▾</button><div class="addmenu" id="addmenu" role="menu" hidden><label role="menuitem" for="file">Choose files…<span>PDF, CSV or workbook</span></label><label role="menuitem" for="dir">Choose a folder…<span>Reads every file in the folder and its subfolders</span></label></div></div><input id="file" type="file" accept="application/pdf,.pdf,.xlsx,.xlsm,.csv,text/csv" multiple hidden><input id="dir" type="file" webkitdirectory directory multiple hidden>
     <button class="btn ghost" id="xl" hidden title="Every tab in one Excel file (the AFS tab has its own Excel download)">Download Excel (all tabs)</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
-    <div class="pbtns" id="pbtns"><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button></div></div></div>
+    <div class="pbtns" id="pbtns"><button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Monthly income and expenses"></svg></div>
   <div class="legend"><span><i style="background:var(--sky)"></i>Income</span><span><i style="background:var(--pink)"></i>Expenses</span><span><i style="background:#fff;border-radius:50%"></i>Net</span><span>Savings and transfers between your own accounts are kept out of both.</span></div>
@@ -5143,7 +5143,7 @@ window.__extTake = async files => {
     const c = extCap(W.sheets); if (c) { c.src = f.name; c.date = when; await extSave('cap', c); msgs.push(`Capex: Alternative Budget Summary from ${f.name}`); took = true; }
     if (took && !names.some(n => /^TB\s*(MRS|SFR|MRSFR|TRUST)(\s+20\d\d)?$/i.test(n) || /^TB\s*MRS\s*Consol/i.test(n) || /^sensitivity$/i.test(n) || /^AFS /.test(n))) used.push(f);   // Statement of Earnings files also go on to the AFS
   }
-  if (msgs.length) { try { window.__app.toast(msgs.join(' · ') + (window.__AFS_PUBLISH ? ' — press Publish to TEAM app (AFS tab) to send it to staff.' : ''), 9000); } catch (e) { } }
+  if (msgs.length) { try { window.__app.toast(msgs.join(' · ') + (window.__AFS_PUBLISH ? ' — press Publish to TEAM app (top of the page) to send it to staff.' : ''), 9000); } catch (e) { } }
   return used;
 };
 // Suppliers: purchases from the SAGE Purchase Order History Report
@@ -5230,7 +5230,7 @@ function acLoad() {
 }
 function accessPanel() {
   if (!window.__mrsKeys || !window.__AFS_PUBLISH) return '';
-  const tok = window.__mrsKeys.hasToken(); if (!tok) return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0">To change access codes here, first save your GitHub access key: on the AFS tab press <b>Publish to TEAM app</b> and tick the box to remember the key on this device.</p>`; acLoad();
+  const tok = window.__mrsKeys.hasToken(); if (!tok) return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0">To change access codes here, first save your GitHub access key: press <b>Publish to TEAM app</b> at the top of the page and tick the box to remember the key on this device.</p>`; acLoad();
   const opt = w => ((ACU && ACU[w]) || []).map(n => `<option>${esc(n)}</option>`).join('');
   return `<h2 style="margin-top:28px">Access codes</h2><p class="note" style="margin:0 0 8px">Set a new access code for anyone, for the PRIVATE app or the staff apps (the GitHub staff app and the staff Claude app). Give the person the new code yourself; their old code stops working within about a minute.</p>
   <form id="acf" class="acf" autocomplete="off"><label>App<select id="acw"><option value="staff">Staff apps</option><option value="fin">PRIVATE app</option></select></label>
@@ -5281,11 +5281,11 @@ function srcFilesPanel() {
   if (S.afs.length) S.afs.forEach(f => R.push([`AFS: ${f.ent === 'MRSFR' ? 'MRSFR' : f.ent === 'TRUST' ? 'Trust' : 'MRS'} trial balance`, esc(f.name || ''), d(f.date), f.ent === 'TRUST' ? 'Trust trial balance' : 'STATEMENT OF EARNINGS F20xx - ' + (f.ent === 'MRSFR' ? 'MRSFR' : 'MRS') + ' Company Stand-alone (TB sheet)']));
   else R.push(['AFS', '<span class="muted">Statement of Earnings stand-alone workbooks and Trust trial balance (none dropped on this device yet)</span>', '–', 'MRS and MRSFR Company Stand-alone workbooks, Trust trial balance']);
   if (S.tpl) R.push(['AFS workbook (template)', esc(S.tpl.name || ''), d(S.tpl.date), 'Only when the AFS layout changes']);
-  const pub = window.__AFS_PUBLISH ? `<p class="note" style="margin:8px 0 0">After dropping files here, press <b>Publish to TEAM app</b> on the AFS tab so the staff apps get the new Station Income Statements, Capex, RDU & CIS, LSA and AFS figures. <button type="button" class="chip2" id="srcpub">Go to Publish to TEAM app</button></p>` : '';
+  const pub = window.__AFS_PUBLISH ? `<p class="note" style="margin:8px 0 0">After dropping files here, press <b>Publish to TEAM app</b> at the top of the page so the staff apps get the new Station Income Statements, Capex, RDU & CIS, LSA and AFS figures. <button type="button" class="chip2" id="srcpub">Publish to TEAM app now</button></p>` : '';
   return `<h2 style="margin-top:4px">Files used to populate the app</h2><p class="note" style="margin:0 0 8px">Drop the newer version of each file on this page (or anywhere in the app) to update the figures.</p>
   <div class="tscroll"><table class="rt srcf"><thead><tr><th>Used for</th><th>File</th><th>Date</th><th>To update, drop</th></tr></thead><tbody>${R.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${esc(r[3])}</td></tr>`).join('')}</tbody></table></div>${pub}`;
 }
-document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#srcpub'))) return; try { window.__app.setTab('afs'); window.__app.render(); } catch (x) { } setTimeout(() => { try { window.__afsPublish && window.__afsPublish(); } catch (x) { } }, 300); });
+document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#srcpub'))) return; try { if (window.__topPublish) return window.__topPublish(); window.__app.setTab('afs'); window.__app.render(); } catch (x) { } setTimeout(() => { try { window.__afsPublish && window.__afsPublish(); } catch (x) { } }, 300); });
 document.head.insertAdjacentHTML('beforeend', `<style>
 .mrsbrand{text-align:center;padding:4px 0 8px}.mrsbrand .ab{font-family:'Arial Black',Arial,sans-serif;font-weight:900;color:#c00000;font-size:20px;letter-spacing:.01em}.mrsbrand .gvb{font-family:'Great Vibes',cursive;font-weight:400;font-size:30px;color:var(--ink)}.mrsbrand small{display:block;font-size:14px;font-weight:800;margin-top:2px;color:var(--ink)}
 .stnsum table.rt{font-size:12.5px}.stnsum table.rt td,.stnsum table.rt th{padding:4px 6px}
@@ -6366,6 +6366,7 @@ window.__afsBundle = async function () {
     const P = GH(); if (!P) return;
     const token = newToken || tokenGet();
     if (!token) { S.askToken = true; refresh(); return; }
+    if (!S.bundle) { try { S.bundle = await loadBundle(); } catch (e) { } }
     if (!S.bundle || !S.bundle.teamKey || !window.__mrsDataKey) { S.pubMsg = 'Open the app with your access code first.'; refresh(); return; }
     try {
       S.busy = 'Publishing to the TEAM app… (1/3 preparing files)'; S.pubMsg = ''; refresh();
@@ -6386,11 +6387,11 @@ window.__afsBundle = async function () {
       S.busy = 'Publishing to the TEAM app… (3/3 saving)'; refresh();
       const tree = await gh(token, 'POST', '/git/trees', { base_tree: head.tree.sha, tree: [{ path: P.staffPath, mode: '100644', type: 'blob', sha: b1.sha }, { path: P.privatePath, mode: '100644', type: 'blob', sha: b2.sha }] });
       const src = (meta.sources || []).map(x => x.name).join(', ');
-      const commit = await gh(token, 'POST', '/git/commits', { message: 'AFS update published from the PRIVATE app' + (src ? '\n\nFrom: ' + src : ''), tree: tree.sha, parents: [ref.object.sha] });
+      const commit = await gh(token, 'POST', '/git/commits', { message: 'TEAM app update published from the PRIVATE app' + (src ? '\n\nAFS from: ' + src : ''), tree: tree.sha, parents: [ref.object.sha] });
       await gh(token, 'PATCH', '/git/refs/heads/main', { sha: commit.sha });
       if (newToken && S.saveToken) tokenSet(newToken);
       S.bundle.meta = meta; S.askToken = false; S.busy = '';
-      S.pubMsg = 'Published. The TEAM app shows this AFS within about a minute (staff may need to reload).';
+      S.pubMsg = 'Published. The TEAM app shows the new figures within about a minute (staff may need to reload).';
     } catch (e) { S.busy = ''; S.pubMsg = e.message || String(e); if (/access key/.test(S.pubMsg)) { tokenSet(''); S.askToken = true; } }
     refresh();
   }
@@ -6449,7 +6450,7 @@ window.__afsBundle = async function () {
       ${fcst}<div class="fctl"><button class="btn" id="afsxl" type="button">Download Excel</button><button class="btn" id="afspdf" type="button">Download PDF</button><span class="note" style="margin:0">${src}</span></div>
       <h3 class="rh">Key figures (Rand) <span class="note" style="font-weight:400">F${yr} and, in grey, F${yr - 1}</span></h3>
       <div class="tscroll"><table class="rt afsfig"><thead><tr class="grp"><th rowspan="2" style="vertical-align:bottom">Entity</th><th class="num" colspan="2" style="text-align:center">Total assets</th><th class="num" colspan="2" style="text-align:center">Total liabilities</th><th class="num" colspan="2" style="text-align:center">Equity</th><th class="num" colspan="2" style="text-align:center">Profit/(loss) before tax</th><th class="num" colspan="2" style="text-align:center">Profit/(loss) for the year</th></tr><tr>${[1, 2, 3, 4, 5].map(() => `<th class="num">F${yr} YTD</th><th class="num" style="color:var(--mute)">F${yr - 1}</th>`).join('')}</tr></thead><tbody>${rowsFig}</tbody></table></div>
-      ${checks}${drop}${GH() && CAN_EDIT ? `<div class="afspub"><div class="fctl" style="margin:0"><button class="btn" id="afspub" type="button" ${S.busy ? 'disabled' : ''}>Publish to TEAM app</button><span class="note" style="margin:0">${m.published ? 'Last published ' + h(new Date(m.published).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })) + '. ' : ''}Sends this AFS to the staff app and to the other PRIVATE devices.</span></div>
+      ${checks}${drop}${GH() && CAN_EDIT ? `<div class="afspub"><div class="fctl" style="margin:0"><span class="note" style="margin:0">${S.busy ? '<b>' + h(S.busy) + '</b> ' : ''}${m.published ? 'Last published ' + h(new Date(m.published).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })) + '. ' : ''}Use <b>Publish to TEAM app</b> at the top of the page to send this AFS and the other figures to the staff app and the other PRIVATE devices.</span></div>
         ${S.askToken ? `<form id="afstok" class="afstok"><label>GitHub access key<input type="password" id="afstokv" autocomplete="off" placeholder="github_pat_…" required></label><label class="chk"><input type="checkbox" id="afstoks" checked> Remember on this device</label><button class="btn" type="submit">Publish</button><button class="chip2" type="button" id="afstokc">Cancel</button><p class="note" style="margin:0">Needed once per device: a fine-grained GitHub access key for the <b>mrs-finances</b> repository with <b>Contents: Read and write</b>.</p></form>` : ''}
         ${S.pubMsg ? `<p class="note"><b>${h(S.pubMsg)}</b>${tokenGet() ? ' <button class="chip2" type="button" id="afstokx">Forget access key</button>' : ''}</p>` : ''}</div>` : ''}
       <h3 class="rh">The AFS</h3>
@@ -6485,6 +6486,17 @@ window.__afsBundle = async function () {
   }
   window.__afsAfterRender = t => { if (t === 'afs') { const v = document.getElementById('view'); if (v) { v.innerHTML = view(); bind(); } } };
   window.__afsPublish = () => publishTeam();
+  // Publish to TEAM app: top button (all tabs), not only the AFS tab
+  window.__topPublish = async () => {
+    const tp = document.getElementById('toppub'), toast = (t, ms) => { try { window.__app.toast(t, ms); } catch (e) { } };
+    if (!tokenGet()) { try { window.__app.setTab('afs'); window.__app.render(); } catch (e) { } toast('Paste your GitHub access key on the AFS tab (needed once per device).', 7000); return publishTeam(); }
+    if (tp) { tp.disabled = true; tp.textContent = 'Publishing…'; }
+    const iv = setInterval(() => { if (tp && S.busy) tp.textContent = S.busy.replace('Publishing to the TEAM app… ', 'Publishing '); }, 300);
+    try { await publishTeam(); } finally { clearInterval(iv); if (tp) { tp.disabled = false; tp.textContent = 'Publish to TEAM app'; } }
+    if (S.askToken) { try { window.__app.setTab('afs'); window.__app.render(); } catch (e) { } }
+    if (S.pubMsg) toast(S.pubMsg, 9000);
+  };
+  { const tp = document.getElementById('toppub'); if (tp && GH() && CAN_EDIT) { tp.hidden = false; tp.onclick = () => window.__topPublish(); } }
   window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
     const ex = window.__extTake ? await window.__extTake([...files].filter(f => (/\.(xlsx|xlsm)$/i.test(f.name) || (/\.pdf$/i.test(f.name) && /\blsa\b|long service/i.test(f.name))) && !/^~\$|^\./.test(f.name))) : [];
@@ -6527,4 +6539,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261208-170807';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261208-171240';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
