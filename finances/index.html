@@ -5718,6 +5718,15 @@ window.__afsBundle = async function () {
   // flush with the top right of the print area. The app's PDF uses the same positions.
   async function fixPics(wbData) {
     if (wbData.__picsFixed) return; wbData.__picsFixed = true;
+    // badges: MRS badge on AFS MRS, AFS TRUST and AFS CONS; SFR badge only on AFS MRSFR (official images: mrs-badge.png, mrsfr-badge.png)
+    const sig = async p => { const f = wbData.zip.file(p); if (!f) return ''; const u = await f.async('uint8array'); let s = 0; for (let i = 0; i < Math.min(u.length, 4096); i++) s = (s * 31 + u[i]) >>> 0; return u.length + ':' + s; };
+    const OFF = {}; for (const [k, fn] of [['mrs', 'mrs-badge.png'], ['sfr', 'mrsfr-badge.png']]) { try { const r = await fetch(fn); if (r.ok) OFF[k] = new Uint8Array(await r.arrayBuffer()); } catch (e) { } }
+    const KIND = {};   // media signature -> 'mrs' | 'sfr', learnt from the MRS and MRSFR stand-alone sheets
+    for (const sh of wbData.sheets) { const kd = /^AFS MRSFR$/i.test(sh.name) ? 'sfr' : /^AFS MRS$/i.test(sh.name) ? 'mrs' : null; if (!kd) continue;
+      const base = sh.path.split('/').pop(), relp = sh.path.replace(base, '_rels/' + base + '.rels'); if (!wbData.zip.file(relp)) continue;
+      for (const m of (await wbData.zip.file(relp).async('string')).matchAll(/<Relationship\b[^>]*\/drawing"[^>]*>/g)) { const dp = (attr(m[0], 'Target') || '').replace(/^\//, '').replace(/^\.\.\//, 'xl/'), drp = dp.replace(/[^/]+$/, '_rels/' + dp.split('/').pop() + '.rels'); if (!wbData.zip.file(drp)) continue;
+        for (const r of (await wbData.zip.file(drp).async('string')).matchAll(/<Relationship\b[^>]*>/g)) { const t = attr(r[0], 'Target') || ''; const mp = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\.\//, ''); const s = await sig(mp); if (s && !KIND[s]) KIND[s] = kd; } } }
+    let ctAdd = false;
     const zip = wbData.zip, EMU = 9525, MDW = 7, colPx = w => Math.trunc(((256 * w + Math.trunc(128 / MDW)) / 256) * MDW);
     const norm = (from, t) => t.startsWith('/') ? t.slice(1) : (from.replace(/[^/]+$/, '') + t).split('/').reduce((a, p) => (p === '..' ? a.pop() : p !== '.' && a.push(p), a), []).join('/');
     for (const sh of wbData.sheets) {
@@ -5730,7 +5739,16 @@ window.__afsBundle = async function () {
       const afs = /^AFS /i.test(sh.name);
       for (const m of rels.matchAll(/<Relationship\b[^>]*\/drawing"[^>]*>/g)) {
         const dp = norm(sh.path, attr(m[0], 'Target')); if (!zip.file(dp)) continue;
-        let dx = await zip.file(dp).async('string'); const anchors = [...dx.matchAll(/<((?:xdr:)?)oneCellAnchor\b[\s\S]*?<\/\1oneCellAnchor>/g)]; if (!anchors.length) continue;
+        let dx = await zip.file(dp).async('string');
+        if (afs) {   // keep only the right badge for this entity, and use the official badge image
+          const want = /^AFS MRSFR$/i.test(sh.name) ? 'sfr' : 'mrs', drp = dp.replace(/[^/]+$/, '_rels/' + dp.split('/').pop() + '.rels'); let drels = zip.file(drp) ? await zip.file(drp).async('string') : '';
+          const tgt = {}; for (const r of drels.matchAll(/<Relationship\b[^>]*>/g)) { const t = attr(r[0], 'Target') || ''; tgt[attr(r[0], 'Id')] = t.startsWith('/') ? t.slice(1) : norm(dp, t); }
+          for (const a of [...dx.matchAll(/<((?:xdr:)?)oneCellAnchor\b[\s\S]*?<\/\1oneCellAnchor>/g)]) { const emb = /r:embed="([^"]+)"/.exec(a[0]); const k = emb ? KIND[await sig(tgt[emb[1]])] : null; if (k && k !== want) dx = dx.replace(a[0], ''); }
+          if (OFF[want]) { const mp = `xl/media/badge_${want}.png`, rid = `rIdBadge${want}`; zip.file(mp, OFF[want]); ctAdd = true;
+            if (!drels.includes(`Id="${rid}"`)) { drels = (drels || '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>').replace('</Relationships>', `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="/${mp}"/></Relationships>`); zip.file(drp, drels); }
+            dx = dx.replace(/r:embed="[^"]+"/g, `r:embed="${rid}"`); }
+        }
+        const anchors = [...dx.matchAll(/<((?:xdr:)?)oneCellAnchor\b[\s\S]*?<\/\1oneCellAnchor>/g)]; if (!anchors.length) { zip.file(dp, dx); continue; }
         const g = (blk, p, tag) => +((new RegExp('<' + p + tag + '>(-?\\d+)<').exec(blk) || [, 0])[1]);
         const info = anchors.map(a => { const p = a[1], fr = (new RegExp('<' + p + 'from>([\\s\\S]*?)</' + p + 'from>').exec(a[0]) || [, ''])[1], ext = /<(?:xdr:)?ext\b[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(a[0]);
           return { a: a[0], p, col: g(fr, p, 'col'), colOff: g(fr, p, 'colOff') / EMU, row: g(fr, p, 'row'), rowOff: g(fr, p, 'rowOff') / EMU, w: ext ? +ext[1] / EMU : 0 }; });
@@ -5746,6 +5764,7 @@ window.__afsBundle = async function () {
         zip.file(dp, dx);
       }
     }
+    if (ctAdd) { let ct = await zip.file('[Content_Types].xml').async('string'); if (!/Extension="png"/i.test(ct)) { ct = ct.replace('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">', '$&<Default Extension="png" ContentType="image/png"/>'); if (!/Extension="png"/i.test(ct)) ct = ct.replace(/(<Types\b[^>]*>)/, '$1<Default Extension="png" ContentType="image/png"/>'); zip.file('[Content_Types].xml', ct); } }
   }
   async function write(wbData, edits, JSZipLib, outType) {
     await fixPics(wbData);
@@ -6350,19 +6369,20 @@ window.__afsBundle = async function () {
         S.inputs = await loadInputs();
         const tpl = await idbGet('template');
         if (tpl && (!S.bundle.meta.built || tpl.date > S.bundle.meta.built)) S.bundle.template = tpl.buf;
-        if (S.inputs && (!S.bundle.meta.built || S.inputs.date > S.bundle.meta.built || (tpl && tpl.date > S.bundle.meta.built))) await rebuild('Updating the AFS from the latest trial balances…');
+        if (S.inputs && (!S.bundle.meta.built || S.inputs.date > S.bundle.meta.built || (tpl && tpl.date > S.bundle.meta.built) || (S.bundle.meta.layout || 0) < AFS_LAYOUT)) await rebuild('Updating the AFS from the latest trial balances…');
       }
       S.state = 'ready';
     } catch (e) { S.state = 'error'; S.err = e.message || String(e); }
     refresh();
   }
+  const AFS_LAYOUT = 2;   // 2: badges per entity (MRS on MRS, Trust and consolidated; SFR on MRSFR)
   async function rebuild(msg) {
     if (!S.bundle || !S.bundle.template) throw new Error('The AFS workbook is not available in this app.');
     S.busy = msg || 'Recalculating the AFS…'; refresh();
     await new Promise(r => setTimeout(r, 30));
     const calc = await recalc(S.bundle.template, S.inputs);
     const out = await makeOutputs(calc, S.inputs);
-    S.result = out; S.bundle.pdf = out.pdf; S.bundle.xlsx = null; S.bundle.meta = Object.assign({}, S.bundle.meta, out.meta, { live: true });
+    S.result = out; S.bundle.pdf = out.pdf; S.bundle.xlsx = null; S.bundle.meta = Object.assign({}, S.bundle.meta, out.meta, { live: true, layout: AFS_LAYOUT });
     S.pdfDoc = null; S.busy = '';
   }
   // called from Data Input; returns messages, and the files it did not take
@@ -6586,4 +6606,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261208-175351';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261208-181721';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
