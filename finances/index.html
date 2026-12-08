@@ -3943,6 +3943,8 @@ function rvCell(v, k) {
   if (Math.abs(v) <= 1.5 && v % 1) return rvP(v);
   return Math.abs(v) >= 1000 ? rvR(v) : rvN(v);
 }
+const rvColl = new Set((() => { try { return JSON.parse(localStorage.getItem('mrs-rv-coll') || '[]'); } catch (e) { return []; } })());
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rvtog]'); if (!b) return; e.stopPropagation(); const k = b.dataset.rvtog; rvColl.has(k) ? rvColl.delete(k) : rvColl.add(k); try { localStorage.setItem('mrs-rv-coll', JSON.stringify([...rvColl])); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); }, true);
 function rvTable(blk, opt) {
   opt = opt || {}; if (!blk.rows.length) return '';
   if (!blk.group) { let last = 0; blk.rows.forEach(r => r.v.forEach((v, i) => { if (v != null && v !== '' && v !== 0) last = Math.max(last, i); })); if (blk.head && last < blk.head.length - 1) blk = Object.assign({}, blk, { head: blk.head.slice(0, last + 1), rows: blk.rows.map(r => ({ v: r.v.slice(0, last + 1), k: r.k.slice(0, last + 1) })) }); }
@@ -3954,10 +3956,10 @@ function rvTable(blk, opt) {
   const vtone = (r, i, v) => { if (!vcol.has(i) || typeof v !== 'number' || Math.abs(v) < 1e-9) return ''; const d = blk.vpos ? 1 : /expens|cost|salar|purchase/i.test(String(r.v[0] || '')) ? -vdir : vdir; return v * d > 0 ? ' fv' : ' uf'; };
   const grp = blk.group ? `<tr class="grp">${(() => { let c = 0; return blk.group.map(([t, n]) => { const on = [...Array(n)].some((_, j) => hl.has(c + j)); c += n; return `<th colspan="${n}" class="${on ? 'hlc' : ''}">${esc(t)}</th>`; }).join(''); })()}</tr>` : '';
   const head = blk.head ? `<thead>${grp}<tr>${blk.head.map((h, i) => `<th class="${i ? 'num' : ''}${hl.has(i) ? ' hlc' : ''}">${esc(rvTitle(h || ''))}</th>`).join('')}</tr></thead>` : '';
-  const body = blk.rows.map(r => {
+  const body = blk.rows.filter(r => !(r.mem && rvColl.has(r.mem))).map(r => {
     const f = String(r.v[0] == null ? '' : r.v[0]), rest = r.v.slice(1), sec = rest.every(x => x == null || x === '' || typeof x === 'string') && rest.some(x => x) && !blk.head;
     const tot = r.b || /^(total|grand total|net|gross profit|balance)/i.test(f.trim()), neg = v => typeof v === 'number' && v < 0;
-    return `<tr class="${tot ? 'tot' : ''}${r.v.slice(1).every(x => x == null || x === '') ? ' rsec' : ''}">${Array.from({ length: nc }, (_, i) => { const v = r.v[i]; const vt = vtone(r, i, v); return `<td class="${i ? 'num' : ''}${typeof v === 'string' ? ' s' : ''}${vt || (neg(v) && !blk.noneg ? ' neg' : '')}${hl.has(i) ? ' hlc' : ''}">${rvCell(v, r.k[i])}</td>`; }).join('')}</tr>`;
+    return `<tr class="${tot ? 'tot' : ''}${r.v.slice(1).every(x => x == null || x === '') ? ' rsec' : ''}">${Array.from({ length: nc }, (_, i) => { const v = r.v[i]; const vt = vtone(r, i, v); return `<td class="${i ? 'num' : ''}${typeof v === 'string' ? ' s' : ''}${vt || (neg(v) && !blk.noneg ? ' neg' : '')}${hl.has(i) ? ' hlc' : ''}">${!i && r.tg ? `<button class="tog" data-rvtog="${esc(r.tg)}" aria-expanded="${!rvColl.has(r.tg)}" aria-label="${rvColl.has(r.tg) ? 'Expand' : 'Collapse'} ${esc(f)}">${rvColl.has(r.tg) ? '+' : '−'}</button>` : !i && r.mem ? '<span class="togsp"></span>' : ''}${rvCell(v, r.k[i])}</td>`; }).join('')}</tr>`;
   }).join('');
   return `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div>${blk.note ? `<p class="rnote"${blk.stale ? ' style="color:var(--bad);font-weight:600"' : ''}>${esc(blk.note)}</p>` : ''}</figure>`;
 }
@@ -4401,13 +4403,19 @@ function rvRduBvA(rc) {
     if (mp && !kd) { v[12] = null; v[13] = null; }
     const hdr = x.v.every(y => y == null);
     if (!hdr && !mp && v.every(y => !y)) continue;              // line items with no budget and no actual
-    rows.push({ v: [rvTitle(/[A-Z]{4}/.test(x.l) ? x.l.toUpperCase() : x.l).replace(/\bYtd\b/g, 'YTD').replace(/\bCtc\b/g, 'CTC').replace(/\bMrs\b/g, 'MRS')].concat(v, [x.r || null]), k: ['raw'].concat(v.map(() => 'r'), ['raw']), b: !!(mp && /^(total|surplus)/i.test(x.l)) || /^surplus/i.test(x.l) });
+    rows.push({ v: [rvTitle(/[A-Z]{4}/.test(x.l) ? x.l.toUpperCase() : x.l).replace(/\bYtd\b/g, 'YTD').replace(/\bCtc\b/g, 'CTC').replace(/\bMrs\b/g, 'MRS')].concat(v), k: ['raw'].concat(v.map(() => 'r')), hdr, b: !!(mp && /^(total|surplus)/i.test(x.l)) || /^surplus/i.test(x.l) });
   }
+  // expand / collapse: Total Income, Total Expenses and Total Net Adjustment hide or show their line items
+  let grpOpen = false, mem = [];
+  rows.forEach(r => { const l = String(r.v[0] || '');
+    if (/^total (income|expenses|net adjustment)/i.test(l)) { if (grpOpen && mem.length) { const id = 'rdu:' + l.split(' ').slice(0, 2).join(' ').toLowerCase(); r.tg = id; mem.forEach(m => m.mem = id); } grpOpen = false; mem = []; return; }
+    if (r.hdr && !grpOpen) { grpOpen = true; mem = []; return; }
+    if (grpOpen) mem.push(r); });
   const agree = !frUsed ? 'The Finance Review reconciliation was not found, so all figures are from the CIS & RDU workbook.' : md <= 1 ? 'The CIS & RDU workbook agrees to the Finance Review on these balances.' : `⚠ The CIS & RDU workbook differs from the Finance Review by up to ${rvR(md)} on these balances; the table shows the Finance Review figures.`;
   const stale = k !== REV.key ? ` ⚠ This is the CIS & RDU workbook for ${mon}; drop the ${REV.dash.month} workbook on Data Input to update the line items.` : '';
   return { t: 'table', title: `${ttl} (YTD ${mon})`, vpos: true, stale: !!stale,
-    group: [['', 1], [`Total Budget ${P[0] || ''}`.trim(), 3], [`Total Budget ${P[3] || ''}`.trim(), 3], [`YTD Budget ${mon}`, 3], [`YTD Actual ${mon}`, 3], ['Variance', 2], ['', 1]],
-    head: ['Line item', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'YTD Variance', 'Remaining Funds (Full Year)', 'Remark'], hlc: [10, 11, 12],
+    group: [['', 1], [`Total Budget ${P[0] || ''}`.trim(), 3], [`Total Budget ${P[3] || ''}`.trim(), 3], [`YTD Budget ${mon}`, 3], [`YTD Actual ${mon}`, 3], ['Variance', 2]],
+    head: ['Line item', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'YTD Variance', 'Remaining Funds (Full Year)'], hlc: [10, 11, 12],
     rows, note: `Line items, budgets and the C2026 comparative from ${E.src || 'the CIS & RDU workbook'} (SUMMARY sheet). Opening balance, total income, total expenses, surplus, month-end balance and the cash-flow adjustments are from the ${REV.dash.month} Finance Review (Reconciliation of RDU & CIS Fees). ${agree} YTD Variance: income is actual less budget, expenses are budget less actual, so green is favourable and red unfavourable. Remaining funds: full-year budget less YTD actual.${stale}` };
 }
 // ===== Signed LSA recon PDF (F2027 - 2202 & 2203 LSA RECONS - dd-mm-yyyy.pdf) dropped on Data Input: the LSA tab
@@ -6519,4 +6527,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261208-1705';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261208-170807';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
