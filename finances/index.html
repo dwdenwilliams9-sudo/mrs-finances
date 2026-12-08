@@ -5979,18 +5979,19 @@ window.__afsBundle = async function () {
       if (best) tbs.TRUST = best;
     }
     if (Object.keys(tbs).length) return { kind: 'tb', tbs, sens };
+    const soe = soeFrom(W.sheets); if (soe) return { kind: 'soe', soe };
     if (/statement.of.earnings/i.test(f.name)) return { kind: 'skip', msg: `${f.name}: no TB MRS / TB SFR sheet, so not used for the AFS${names.some(n => /consol/i.test(n)) ? ' (the AFS does its own MRS + MRSFR consolidation from the stand-alone files)' : ''}` };
     return null;
   }
 
-  // ---------- Sensitivity sheet: full-year forecast sales and cost of sales per stock line ----------
-  // Returns { years: { 2027: { basis: 'FORECAST', gp, items: [{ prod, sales, cos }] } } } for every year with a FORECAST column.
+  // ---------- Sensitivity sheet: year-to-date actual sales and cost of sales per stock line ----------
+  // Returns { years: { 2027: { basis: 'YTD', gp, items: [{ prod, sales, cos }] } } } for every year with an "F20xx (YTD)" ACTUAL column.
   function sensFrom(rows) {
     const txt = v => String(v ?? '').trim();
     const years = {};
     for (let r = 0; r < Math.min(rows.length, 15); r++) for (let c = 1; c < (rows[r] || []).length; c++) {
-      const m = /^F(20\d\d)$/.exec(txt(rows[r][c])); if (!m) continue;
-      let basis = null; for (let k = r + 1; k < Math.min(rows.length, 15); k++) { const t = txt((rows[k] || [])[c]).toUpperCase(); if (t === 'FORECAST') { basis = t; break; } }
+      const m = /^F(20\d\d)\s*\(YTD\)$/i.exec(txt(rows[r][c])); if (!m) continue;
+      let basis = null; for (let k = r + 1; k < Math.min(rows.length, 15); k++) { const t = txt((rows[k] || [])[c]).toUpperCase(); if (t === 'ACTUAL') { basis = 'YTD'; break; } }
       if (basis && !years[m[1]]) years[m[1]] = { basis, col: c };
     }
     const num = v => typeof v === 'number' && isFinite(v) ? v : 0;
@@ -6009,16 +6010,16 @@ window.__afsBundle = async function () {
     }
     return Object.keys(years).length ? { years } : null;
   }
-  // Trial-balance lines that bring the current year's sales and cost of sales up to the Sensitivity full-year forecast,
-  // so gross profit in the AFS equals the stock gross profit on the income statement sheets. The other side goes to
-  // trade receivables (2200) and trade payables (6498), so the trial balance and the AFS still balance.
+  // Trial-balance lines (normally none, or rounding) that bring the current year's sales and cost of sales to the Sensitivity
+  // year-to-date actual, so gross profit in the AFS equals the stock gross profit on the income statement sheets. Any
+  // difference goes to trade receivables (2200) and trade payables (6498), so the trial balance and the AFS still balance.
   function sensTopUp(rows, sens, year) {
     const Y = sens && sens.years && sens.years[year]; if (!Y) return null;
     const desc = r => String(r[1] ?? '').trim().toUpperCase(), acc = r => String(r[0] ?? '').trim();
     const bal = (pred, sign) => rows.filter(pred).reduce((t, r) => t + sign * ((+r[2] || 0) - (+r[3] || 0)), 0);
     const pick = (label, prefix) => { const r = rows.find(x => desc(x) === label && acc(x).startsWith(prefix)); return r ? acc(r) : null; };
     const fallS = (rows.find(x => acc(x).startsWith('0P01')) || [])[0] || '0P01', fallC = (rows.find(x => acc(x).startsWith('0D01')) || [])[0] || '0D01';
-    const add = [], note = `F${year} full-year forecast top-up (Sensitivity)`;
+    const add = [], note = `F${year} YTD agreement to Sensitivity`;
     let dS = 0, dC = 0, tbS = bal(r => acc(r).startsWith('0P01'), -1), tbC = bal(r => acc(r).startsWith('0D01'), 1), fS = 0, fC = 0;
     for (const it of Y.items) {
       const aS = pick('SALES - ' + it.prod, '0P01') || fallS, aC = pick('COST OF SALES - ' + it.prod, '0D01') || fallC;
@@ -6032,6 +6033,24 @@ window.__afsBundle = async function () {
     if (Math.abs(dC) >= 0.005) add.push(['6498', note + ' – payables', dC < 0 ? -dC : 0, dC > 0 ? dC : 0]);
     return { add, year, basis: Y.basis, tbSales: tbS, tbCos: tbC, sales: tbS + dS, cos: tbC + dC, gp: tbS + dS - tbC - dC, target: Y.gp, fSales: fS, fCos: fC };
   }
+  // Consolidated Statement of Earnings (MRS + MRSFR): the actual figures used on 'Recon to SoE', per year
+  function soeFrom(sheets) {
+    const is = sheets.find(s => /^INCOME STATEMENT - MRS$/i.test(s.name.trim())), sfp = sheets.find(s => /^STATEMENT OF FINANCIAL POSITION$/i.test(s.name.trim()));
+    if (!is || !sheets.some(s => /consol/i.test(s.name))) return null;
+    const txt = v => String(v ?? '').trim(), num = v => typeof v === 'number' && isFinite(v) ? v : 0, R = is.rows;
+    const row = label => R.findIndex(r => txt((r || [])[0]).toUpperCase() === label);
+    const ix = { p: row('PROTO SCHEME - SUBSCRIPTION FEES'), s: row('SFR SCHEME - SUBSCRIPTION FEES'), gp: row('STOCK HANDLING INCOME'), pbt: row('PROFIT/(LOSS) BEFORE TAX'), tax: row('TAX AND DEFFERED TAX'), pat: row('PROFIT/(LOSS)') };
+    if (ix.gp < 0 || ix.pbt < 0) return null;
+    const years = {};
+    for (let r = 0; r < Math.min(R.length, 8); r++) for (let c = 1; c < (R[r] || []).length; c++) {
+      const m = /^F(20\d\d)$/.exec(txt(R[r][c])); if (!m || txt((R[r + 1] || [])[c]).toUpperCase() !== 'ACTUAL') continue;
+      const v = k => ix[k] >= 0 ? num((R[ix[k]] || [])[c]) : 0;
+      years[m[1]] = { subs: v('p') + v('s'), gp: v('gp'), pbt: v('pbt'), tax: v('tax'), pat: v('pat') };
+    }
+    if (sfp) { const S = sfp.rows, er = S.findIndex(r => txt((r || [])[0]).toUpperCase() === 'TOTAL EQUITY'); if (er >= 0) for (let r = 0; r < Math.min(S.length, 8); r++) for (let c = 1; c < (S[r] || []).length; c++) { const m = /^F(20\d\d)$/.exec(txt(S[r][c])); if (m && years[m[1]] && typeof (S[er] || [])[c] === 'number') years[m[1]].equity = S[er][c]; } }
+    return Object.keys(years).length ? { years } : null;
+  }
+
   // ---------- recalculation ----------
   async function recalc(templateBuf, inputs) {
     if (!window.HyperFormula) await loadScript(HF_URL);
@@ -6048,8 +6067,14 @@ window.__afsBundle = async function () {
       for (let r = 1; r < maxRow; r++) { arr[r] = arr[r] || []; for (let c = 0; c < 4; c++) arr[r][c] = r - 1 < rows.length ? (rows[r - 1][c] === undefined ? null : (c === 0 && rows[r - 1][c] !== null ? E.inputFor({ v: String(rows[r - 1][c]) }) : rows[r - 1][c])) : null; }
       replace[sh.name] = arr;
     }
+    const setv = {}, rsh = wb.sheets.find(s => s.name === 'Recon to SoE'), sy = cy && inputs && inputs.soe && inputs.soe.years && inputs.soe.years[cy];
+    if (rsh && sy) {                                          // Recon to SoE: current-year 'per SoE' figures from the consolidated Statement of Earnings
+      const arr = E.toArrays(rsh, X), put = (a, v) => { if (typeof v !== 'number') return; const [c, r] = X.splitAddr(a); arr[r - 1] = arr[r - 1] || []; arr[r - 1][c - 1] = v; (setv['Recon to SoE'] = setv['Recon to SoE'] || {})[a] = v; };
+      put('F6', sy.subs); put('F7', sy.gp); put('F8', sy.pbt); put('F9', sy.tax); put('F10', sy.pat); put('F11', sy.equity);
+      replace['Recon to SoE'] = arr;
+    }
     const hf = E.build(window.HyperFormula, wb, X, replace);
-    return { wb, hf, replace, topups };
+    return { wb, hf, replace, topups, setv };
   }
   function cellVal(hf, sheet, r, c) { const id = hf.getSheetId(sheet); if (id === undefined) return null; const v = hf.getCellValue({ sheet: id, row: r - 1, col: c - 1 }); return v && typeof v === 'object' ? null : v; }
 
@@ -6103,7 +6128,8 @@ window.__afsBundle = async function () {
       const res = {}; const id = hf.getSheetId(sh.name);
       for (const [a, c] of sh.cells) if (c.f !== undefined) { const [cc, rr] = X.splitAddr(a); const v = hf.getCellValue({ sheet: id, row: rr - 1, col: cc - 1 }); res[a] = v && typeof v === 'object' ? null : v; }
       edits[sh.name] = { results: res };
-      if (replace[sh.name]) edits[sh.name].tbRows = replace[sh.name];
+      if (replace[sh.name] && /^TB /.test(sh.name)) edits[sh.name].tbRows = replace[sh.name];
+      if (calc.setv && calc.setv[sh.name]) edits[sh.name].setValues = calc.setv[sh.name];
     }
     const meta = Object.assign(figuresAndChecks(wb, val), { topups: calc.topups || {}, pages: index, index: pageIndex(wb, val, index), sources: (inputs && inputs.files) || [], date: (inputs && inputs.date) || null });
     return { pdf, meta, wb, edits };
@@ -6111,7 +6137,7 @@ window.__afsBundle = async function () {
   async function excelFrom(result) {
     const X = XLSXIO, wb = result.wb, edits = {};
     for (const [name, e] of Object.entries(result.edits)) {
-      edits[name] = { results: e.results };
+      edits[name] = { results: e.results, setValues: e.setValues };
       if (e.tbRows) { const sv = {}; for (let r = 1; r < e.tbRows.length; r++) for (let c = 0; c < 4; c++) { let v = (e.tbRows[r] || [])[c]; if (typeof v === 'string' && v[0] === "'") v = v.slice(1); sv[X.colName(c + 1) + (r + 1)] = v === undefined ? null : v; } edits[name].setValues = sv; }
     }
     return X.write(wb, edits, JSZip, 'arraybuffer');
@@ -6152,6 +6178,7 @@ window.__afsBundle = async function () {
       let r = null; try { r = await inspectFile(f); } catch (e) { r = null; }
       if (!r) { rest.push(f); continue; }
       if (r.kind === 'skip') { msgs.push(r.msg); continue; }
+      if (r.kind === 'soe') { inp.soe = Object.assign({}, r.soe, { fileName: f.name }); msgs.push(`AFS: consolidated Statement of Earnings figures for Recon to SoE from ${f.name}`); changed = true; continue; }
       if (r.kind === 'template') { await idbSet('template', { buf: r.buf, name: f.name, date: new Date().toISOString() }); msgs.push(`AFS workbook: ${f.name} (now used for the AFS)`); changed = true; if (S.bundle) S.bundle.template = r.buf; continue; }
       inp.sens = Object.assign({}, inp.sens || {});
       for (const e of Object.keys(r.tbs)) { if (r.sens && r.sens[e]) inp.sens[e] = Object.assign({}, r.sens[e], { fileName: f.name }); else delete inp.sens[e]; }
@@ -6264,7 +6291,7 @@ window.__afsBundle = async function () {
     const idx = m.index || []; const groups = ENT.map(([k, name]) => { const items = []; const seen = new Set(); for (const p of idx) if (p.ent === k && p.title && !seen.has(p.title)) { seen.add(p.title); items.push(p); } return items.length ? `<div class="afsgrp"><b>${h(k === 'CONS' ? 'Consolidated' : k === 'TRUST' ? 'Trust' : k)}</b>${items.map(p => `<button class="chip2" data-afsgo="${p.page}" aria-pressed="false">${h(p.title.replace(/^(Consolidated )?Statement of /, '').replace(/Directors'|Trustees'/, '').trim())}</button>`).join('')}</div>` : ''; }).join('');
     const src = (m.sources || []).length ? `Updated ${m.date ? new Date(m.date).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) : ''} from ${m.sources.map(s => h(s.name)).join(', ')}.` : (m.basis ? h(m.basis) : '');
     const tu = Object.entries(m.topups || {}).filter(([, t]) => t && t.year);
-    const fcst = tu.length ? `<p class="note">Sales and cost of sales F${tu[0][1].year}: full-year ${h(String(tu[0][1].basis || 'forecast').toLowerCase())} from each file's <b>Sensitivity</b> sheet, so gross profit agrees to the income statements: ${tu.map(([e, t]) => `${e === 'MRSFR' ? 'MRSFR' : 'MRS'} sales ${R(t.sales)}, cost of sales ${R(t.cos)}, gross profit ${R(t.gp)}${Math.abs((t.target || 0) - t.gp) > 10 ? ` <span class="neg">(Sensitivity ${R(t.target)})</span>` : ''}`).join(' · ')}. The top-up above the year-to-date trial balance is posted to trade receivables and trade payables.</p>` : '';
+    const fcst = tu.length ? `<p class="note">Sales and cost of sales F${tu[0][1].year}: year-to-date actual, agreed to each file's <b>Sensitivity</b> sheet so gross profit agrees to the income statements: ${tu.map(([e, t]) => { const d = Math.abs(t.sales - t.tbSales) + Math.abs(t.cos - t.tbCos); return `${e === 'MRSFR' ? 'MRSFR' : 'MRS'} sales ${R(t.sales)}, cost of sales ${R(t.cos)}, gross profit ${R(t.gp)}${Math.abs((t.target || 0) - t.gp) > 10 ? ` <span class="neg">(Sensitivity ${R(t.target)})</span>` : d > 10 ? ` <span class="neg">(adjusted from the trial balance by ${R(t.sales - t.tbSales)} / ${R(t.cos - t.tbCos)} via trade receivables / payables)</span>` : ' – agrees to the trial balance'}`; }).join(' · ')}.</p>` : '';
     const drop = CAN_EDIT ? `<p class="note">To update: drop the latest <b>Statement of Earnings</b> workbook(s) (with the TB MRS / TB SFR sheets) and the <b>Trust trial balance</b> on <b>Data Input</b>. The AFS, this PDF and the Excel file recalculate here.${m.live ? ' <b>This app\'s figures are from your latest files</b>; ask Claude to update the TEAM app.' : ''}</p>` : '';
     return head + `
       ${S.busy ? `<p class="note"><b>${h(S.busy)}</b></p>` : ''}${S.err && S.state === 'error' ? `<p class="neg">${h(S.err)}</p>` : ''}
