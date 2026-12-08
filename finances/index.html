@@ -4993,7 +4993,7 @@ window.__extTake = async files => {
     if (!/stand.?alone/i.test(f.name)) { const s = extSoe(W.sheets); if (s) { s.src = f.name; s.date = when; await extSave('soe', s); msgs.push(`Station Income Statements: summary from ${f.name}`); took = true; } }
     const po = /purchase|order.?history/i.test(f.name) ? extPo(W.sheets) : null; if (po) { po.src = f.name; po.date = when; await extSave('po', po); msgs.push(`Suppliers: purchase orders to ${po.last} from ${f.name}`); took = true; }
     const c = extCap(W.sheets); if (c) { c.src = f.name; c.date = when; await extSave('cap', c); msgs.push(`Capex: Alternative Budget Summary from ${f.name}`); took = true; }
-    if (took && !names.some(n => /^TB\s*(MRS|SFR|MRSFR|TRUST)$/i.test(n) || /^AFS /.test(n))) used.push(f);
+    if (took && !names.some(n => /^TB\s*(MRS|SFR|MRSFR|TRUST)(\s+20\d\d)?$/i.test(n) || /^TB\s*MRS\s*Consol/i.test(n) || /^sensitivity$/i.test(n) || /^AFS /.test(n))) used.push(f);   // Statement of Earnings files also go on to the AFS
   }
   if (msgs.length) { try { window.__app.toast(msgs.join(' · ') + (window.__AFS_PUBLISH ? ' — press Publish to TEAM app (AFS tab) to send it to staff.' : ''), 9000); } catch (e) { } }
   return used;
