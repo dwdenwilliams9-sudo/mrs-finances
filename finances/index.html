@@ -4119,6 +4119,7 @@ function rvSecs() {
       Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => { if (b.t !== 'table') return b; const q = prev[base(b.title)]; if (!q || q.title === b.title || JSON.stringify(q.rows) !== JSON.stringify(b.rows)) return b;
         return Object.assign({}, b, { note: `⚠ These figures are identical to last month's review (${q.title}). This sheet in the ${REV.dash.month} review workbook may not have been refreshed.` + (b.note ? ' ' + b.note : ''), stale: true }); }); }); } }
   Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
+  if (S.rdu) { try { S.rdu.blocks.unshift(rvRduBvA(S.rdu.blocks.find(b => b.t === 'table' && /reconciliation of rdu/i.test(T(b))))); } catch (e) { } }
   return REV.__secs = S;
 }
 function rvSec(id) { return REV ? rvSecs()[id] || null : null; }
@@ -4224,6 +4225,7 @@ async function extLoad() {
   // newer layout first (capex with Actual and Committed), then the latest date
   const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : 1;
   const out = {}, add = x => { if (!x) return; if (x.rev && x.rev.data) { const R = out.rev = out.rev || { data: {}, img: {} }; for (const [k, e] of Object.entries(x.rev.data)) { const o = R.data[k]; if (!o || (e.date || '') > (o.date || '')) { R.data[k] = e; Object.assign(R.img, x.rev.img || {}); } } }
+    if (x.rdu && x.rdu.data) { const D = out.rdu = out.rdu || { data: {} }; for (const [k, e] of Object.entries(x.rdu.data)) { const o = D.data[k]; if (!o || (e.date || '') > (o.date || '')) D.data[k] = e; } }
     for (const k of ['soe', 'cap', 'po', 'fin']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
   try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
@@ -4235,17 +4237,18 @@ async function extLoad() {
   return out;
 }
 function extEnsure() {
-  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
+  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if (EXT.rdu && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-rdu', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
   return EXT_P;
 }
 async function extSave(part, obj) {
   let cur = {}; try { cur = JSON.parse(localStorage.getItem('mrs-extras') || '{}') || {}; } catch (e) { }
   if (part === 'rev') { const R = cur.rev && cur.rev.data ? cur.rev : { data: {}, img: {} }; Object.assign(R.data, obj.data); Object.assign(R.img, obj.img || {}); obj = R; }
+  if (part === 'rdu') { const R = cur.rdu && cur.rdu.data ? cur.rdu : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
   cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { try { const c2 = Object.assign({}, cur); if (c2.rev) c2.rev = { data: c2.rev.data, img: {} }; localStorage.setItem('mrs-extras', JSON.stringify(c2)); } catch (e2) { } }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
-  await extEnsure(); if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
+  await extEnsure(); if (part === 'rdu' && EXT && EXT.rdu) { Object.assign(EXT.rdu.data, obj.data); obj = EXT.rdu; } if (part === 'rdu' && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
 }
-window.__extGet = async () => { await extEnsure(); return { soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
+window.__extGet = async () => { await extEnsure(); return { rdu: (EXT && EXT.rdu) || null, soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
 // ===== Monthly Financial Review workbook dropped on Data Input: becomes that month's review (Dashboard and review tabs)
 async function revImgData(u8, path) {
   try { const bm = await createImageBitmap(new Blob([u8], { type: /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' })); const sc = Math.min(1, 1400 / bm.width), cv = document.createElement('canvas'); cv.width = Math.round(bm.width * sc); cv.height = Math.round(bm.height * sc); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); }
@@ -4345,6 +4348,66 @@ function extCap(sheets) {
 }
 
 // Purchase Order History Report (SAGE): supplier and item summaries for the Suppliers tab
+// ===== CIS & RDU Budget vs Actual workbook (SUMMARY sheet) dropped on Data Input: line items for the RDU & CIS tab
+function extRdu(sheets) {
+  const sh = sheets.find(s => /^summary$/i.test(extTxt(s.name)) && /rescue drill unit/i.test(extTxt(((s.rows || [])[0] || [])[0]))); if (!sh) return null;
+  const R = sh.rows, N = x => typeof x === 'number' && isFinite(x) ? x : null, r0 = R[0] || [];
+  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }, MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const per = Array.from({ length: 14 }, (_, i) => extTxt((R[4] || [])[i + 1]));
+  let key = null, ml = extTxt(r0[16]); const m = ml.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$/);
+  if (m && MON[m[1].toLowerCase()]) key = `${m[2]}-${String(MON[m[1].toLowerCase()]).padStart(2, '0')}`;
+  else if (r0[16] instanceof Date) key = `${r0[16].getFullYear()}-${String(r0[16].getMonth() + 1).padStart(2, '0')}`;
+  else { const n = +r0[15], fy = +(per[0].match(/(\d{4})/) || [])[1]; if (n >= 1 && n <= 12 && fy) { const mo = (n + 5) % 12 + 1; key = `${mo >= 7 ? fy - 1 : fy}-${String(mo).padStart(2, '0')}`; } }
+  if (!key) return null; if (!m) ml = MN[+key.slice(5) - 1] + ' ' + key.slice(0, 4);
+  const rows = [];
+  for (let i = 7; i < R.length; i++) {
+    const r = R[i] || [], l = extTxt(r[0]); if (/pending orders|reconciliation to mrs books/i.test(l)) break;
+    if (!l || l === '0' || /^check/i.test(l)) continue;
+    const v = Array.from({ length: 14 }, (_, j) => N(r[j + 1])), rm = extTxt(r[15]);
+    if (v.every(x => x == null) && /^\d+$/.test(l)) continue;
+    rows.push({ l, v, r: rm });
+  }
+  return rows.length ? { key, month: ml, per, rows } : null;
+}
+// RDU & CIS Budget vs Actual table: line items from the CIS & RDU workbook, balances from the Finance Review
+function rvRduBvA(rc) {
+  const D = EXT && EXT.rdu && EXT.rdu.data, ttl = 'RDU & CIS: Budget vs Actual';
+  const ks = D ? Object.keys(D).filter(k => k <= REV.key).sort() : [], k = ks.pop();
+  if (!k) return { t: 'table', title: ttl, rows: [{ v: ['Not loaded yet: drop the CIS & RDU F2027 Budget vs Actual workbook on Data Input (PRIVATE app) to show this table.'], k: ['raw'] }] };
+  const E = D[k], P = E.per || [], mon = E.month || k;
+  // Finance Review: Reconciliation of RDU & CIS Fees (RDU and CIS columns)
+  const F = {}; let iR = -1, iC = -1;
+  if (rc && rc.head) { rc.head.forEach((h, i) => { if (/\bRDU\b/i.test(String(h || ''))) iR = i; if (/\bCIS\b/i.test(String(h || ''))) iC = i; }); }
+  const fr = re => { if (!rc || iR < 0 || iC < 0) return null; const r = rc.rows.find(x => re.test(String(x.v[0] || '').trim())); if (!r) return null; const a = r.v[iR], b = r.v[iC]; return typeof a === 'number' || typeof b === 'number' ? [+a || 0, +b || 0] : null; };
+  F.open = fr(/^opening balance/i); F.inv = fr(/^invoiced ytd/i); F.add = fr(/^additional income ytd/i); F.exp = fr(/^expenses ytd/i) || fr(/^total expenditure on budget/i);
+  F.bal = fr(/^balance as at month end/i); F.qm = fr(/^quarterly maint/i); F.cap = fr(/^capital requirements? income outstanding/i); F.com = fr(/^expenses not paid/i); F.adj = fr(/^total net adjustment/i); F.cash = fr(/^total balance available in cash/i);
+  const ab = x => x && x.map(Math.abs), sum = (a, b) => a && b ? [a[0] + b[0], a[1] + b[1]] : null, dif = (a, ...b) => a && b.every(x => x) ? a.map((x, i) => b.reduce((s, y) => s - y[i], x)) : null;
+  const inc = sum(F.inv, F.add), exp = ab(F.exp), MAP = [
+    [/^total income/i, inc, 'inc'], [/^total expenses/i, exp, 'exp'], [/^surplus/i, inc && exp ? dif(inc, exp) : null, 'sur'],
+    [/balance brought forward|opening balance/i, F.open], [/^total balance as per financial records/i, F.bal],
+    [/quarterly maint.*outstanding/i, F.qm], [/capital requirements? income outstanding/i, F.cap],
+    [/drilling income outstanding/i, F.adj && F.qm && F.cap && F.com ? dif(F.adj, F.qm, F.cap, F.com) : null], [/expenses not paid/i, F.com],
+    [/^total net adjustment/i, F.adj], [/^total balance available in cash/i, F.cash]];
+  let md = 0, frUsed = 0; const T = {};
+  const rows = [];
+  for (const x of E.rows) {
+    const v = x.v.slice(), mp = MAP.find(q => q[0].test(x.l)), f = mp && mp[1];
+    if (f) { [0, 1].forEach(j => { if (v[9 + j] != null || f[j]) md = Math.max(md, Math.abs((v[9 + j] || 0) - f[j])); }); v[9] = f[0]; v[10] = f[1]; v[11] = f[0] + f[1]; frUsed++; }
+    const kd = mp && mp[2];
+    if (kd === 'inc' || kd === 'exp') { const s = kd === 'inc' ? 1 : -1; if (v[8] != null && v[11] != null) v[12] = s * (v[11] - v[8]); if (v[2] != null && v[11] != null) v[13] = s * (v[11] - v[2]); T[kd] = v; }
+    if (kd === 'sur' && T.inc && T.exp) { v[12] = (T.inc[12] || 0) + (T.exp[12] || 0); v[13] = (T.inc[13] || 0) + (T.exp[13] || 0); }
+    if (mp && !kd) { v[12] = null; v[13] = null; }
+    const hdr = x.v.every(y => y == null);
+    if (!hdr && !mp && v.every(y => !y)) continue;              // line items with no budget and no actual
+    rows.push({ v: [rvTitle(/[A-Z]{4}/.test(x.l) ? x.l.toUpperCase() : x.l).replace(/\bYtd\b/g, 'YTD').replace(/\bCtc\b/g, 'CTC').replace(/\bMrs\b/g, 'MRS')].concat(v, [x.r || null]), k: ['raw'].concat(v.map(() => 'r'), ['raw']), b: !!(mp && /^(total|surplus)/i.test(x.l)) || /^surplus/i.test(x.l) });
+  }
+  const agree = !frUsed ? 'The Finance Review reconciliation was not found, so all figures are from the CIS & RDU workbook.' : md <= 1 ? 'The CIS & RDU workbook agrees to the Finance Review on these balances.' : `⚠ The CIS & RDU workbook differs from the Finance Review by up to ${rvR(md)} on these balances; the table shows the Finance Review figures.`;
+  const stale = k !== REV.key ? ` ⚠ This is the CIS & RDU workbook for ${mon}; drop the ${REV.dash.month} workbook on Data Input to update the line items.` : '';
+  return { t: 'table', title: `${ttl} (YTD ${mon})`, vpos: true, stale: !!stale,
+    group: [['', 1], [`Total Budget ${P[0] || ''}`.trim(), 3], [`Total Budget ${P[3] || ''}`.trim(), 3], [`YTD Budget ${mon}`, 3], [`YTD Actual ${mon}`, 3], ['Variance', 2], ['', 1]],
+    head: ['Line item', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'YTD Variance', 'Remaining Funds (Full Year)', 'Remark'], hlc: [10, 11, 12],
+    rows, note: `Line items, budgets and the C2026 comparative from ${E.src || 'the CIS & RDU workbook'} (SUMMARY sheet). Opening balance, total income, total expenses, surplus, month-end balance and the cash-flow adjustments are from the ${REV.dash.month} Finance Review (Reconciliation of RDU & CIS Fees). ${agree} YTD Variance: income is actual less budget, expenses are budget less actual, so green is favourable and red unfavourable. Remaining funds: full-year budget less YTD actual.${stale}` };
+}
 function extPo(sheets) {
   const sh = sheets.find(s => /^data$/i.test(extTxt(s.name))); if (!sh) return null;
   const R = sh.rows, H = (R[0] || []).map(extTxt);
@@ -4985,6 +5048,7 @@ window.__extTake = async files => {
   const used = [], msgs = [], WS = window.__AFS_API && window.__AFS_API.workbookSheets; if (!WS) return used;
   for (const f of files) {
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /review/i.test(f.name) && window.REVPARSE) { try { const r = await revFromFile(f); const k = Object.keys(r.data)[0]; await extSave('rev', r); msgs.push(`Monthly Review: ${r.data[k].month} from ${f.name}`); used.push(f); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } continue; }
+    if (/\.(xlsx|xlsm)$/i.test(f.name) && /\brdu\b|\bcis\b|drill unit/i.test(f.name)) { try { const W0 = await WS(f), r = extRdu(W0.sheets); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('rdu', { data: { [r.key]: r } }); msgs.push(`RDU & CIS Budget vs Actual: YTD ${r.month} from ${f.name}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
     if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital|purchase|order.?history|trust/i.test(f.name)) continue;
     let W; try { W = await WS(f); } catch (e) { continue; }
     const names = W.sheets.map(s => s.name.trim()), when = new Date().toISOString(); let took = false;
