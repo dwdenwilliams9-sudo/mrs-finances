@@ -4005,6 +4005,7 @@ function rvSecs() {
       Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => { if (b.t !== 'table') return b; const q = prev[base(b.title)]; if (!q || q.title === b.title || JSON.stringify(q.rows) !== JSON.stringify(b.rows)) return b;
         return Object.assign({}, b, { note: `⚠ These figures are identical to last month's review (${q.title}). This sheet in the ${REV.dash.month} review workbook may not have been refreshed.` + (b.note ? ' ' + b.note : ''), stale: true }); }); }); } }
   Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
+  if (S.lsa) { try { const LE = rvLsaEntry(); if (LE) S.lsa.blocks = rvLsaBlocks(LE); } catch (e) { } }
   if (S.rdu) { try { S.rdu.blocks.unshift(rvRduBvA(S.rdu.blocks.find(b => b.t === 'table' && /reconciliation of rdu/i.test(T(b))))); } catch (e) { } }
   return REV.__secs = S;
 }
@@ -4047,6 +4048,7 @@ function rvHl(id) {
     const ytd = P.tot[P.cy] || 0, ch = P.same ? (ytd - P.same) / P.same : null, top = (P.vend || [])[0], ts = top && ytd ? (top.y[P.cy] || 0) / ytd : null, mo = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'][P.cp - 1];
     return { h: `Purchases F${P.cy} to ${P.last.split('-').reverse().join('/')}: ${rvM(ytd)}${ch == null ? '' : `, ${ch >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(ch * 100))}% on the same months of F${P.py}`}`, sub: `Receipts less returns, from the SAGE Purchase Order History Report (transactions to ${P.last.split('-').reverse().join('/')}).`,
       t: [{ l: `Purchases F${P.cy} YTD`, v: rvM(ytd), s: [`Same months F${P.py}: ${rvM(P.same)}`], c: ch == null ? null : [(ch >= 0 ? '+' : '−') + Math.abs(ch * 100).toFixed(1) + '%', ch <= 0 ? 'up' : 'dn'] }, { l: 'Suppliers used', v: String(P.cnt[P.cy].sup), s: [`F${P.py} same months: ${P.cnt[P.py].sup}`], c: null }, { l: 'Purchase orders', v: String(P.cnt[P.cy].po), s: [`F${P.py} same months: ${P.cnt[P.py].po}`], c: null }, { l: 'Largest supplier', v: top ? rvTitle(top.n).replace(/\s*\(pty\)\s*ltd\.?|\s+ltd\.?$/ig, '').trim() : '–', s: [ts == null ? '' : `${Math.round(ts * 100)}% of F${P.cy} purchases`], c: null }] }; }
+  if (id === 'lsa' && rvLsaEntry()) return rvLsaHl(rvLsaEntry());
   if (id === 'lsa') return { h: `${REV.dash.month}: LSA fees budget`, sub: 'LSA fees budget, from the monthly review workbook.', t: [] };
   if (id === 'stn') {
     const E = EXT && EXT.soe; let L = [];
@@ -4111,7 +4113,7 @@ async function extLoad() {
   // newer layout first (capex with Actual and Committed), then the latest date
   const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : 1;
   const out = {}, add = x => { if (!x) return; if (x.rev && x.rev.data) { const R = out.rev = out.rev || { data: {}, img: {} }; for (const [k, e] of Object.entries(x.rev.data)) { const o = R.data[k]; if (!o || (e.date || '') > (o.date || '')) { R.data[k] = e; Object.assign(R.img, x.rev.img || {}); } } }
-    if (x.rdu && x.rdu.data) { const D = out.rdu = out.rdu || { data: {} }; for (const [k, e] of Object.entries(x.rdu.data)) { const o = D.data[k]; if (!o || (e.date || '') > (o.date || '')) D.data[k] = e; } }
+    for (const pk of ['rdu', 'lsa']) if (x[pk] && x[pk].data) { const D = out[pk] = out[pk] || { data: {} }; for (const [k, e] of Object.entries(x[pk].data)) { const o = D.data[k]; if (!o || (e.date || '') > (o.date || '')) D.data[k] = e; } }
     for (const k of ['soe', 'cap', 'po', 'fin']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
   try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
@@ -4123,18 +4125,18 @@ async function extLoad() {
   return out;
 }
 function extEnsure() {
-  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if (EXT.rdu && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-rdu', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
+  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if ((EXT.rdu || EXT.lsa) && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-rdu', 'rv-lsa', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
   return EXT_P;
 }
 async function extSave(part, obj) {
   let cur = {}; try { cur = JSON.parse(localStorage.getItem('mrs-extras') || '{}') || {}; } catch (e) { }
   if (part === 'rev') { const R = cur.rev && cur.rev.data ? cur.rev : { data: {}, img: {} }; Object.assign(R.data, obj.data); Object.assign(R.img, obj.img || {}); obj = R; }
-  if (part === 'rdu') { const R = cur.rdu && cur.rdu.data ? cur.rdu : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
+  if (part === 'rdu' || part === 'lsa') { const R = cur[part] && cur[part].data ? cur[part] : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
   cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { try { const c2 = Object.assign({}, cur); if (c2.rev) c2.rev = { data: c2.rev.data, img: {} }; localStorage.setItem('mrs-extras', JSON.stringify(c2)); } catch (e2) { } }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
-  await extEnsure(); if (part === 'rdu' && EXT && EXT.rdu) { Object.assign(EXT.rdu.data, obj.data); obj = EXT.rdu; } if (part === 'rdu' && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
+  await extEnsure(); if ((part === 'rdu' || part === 'lsa') && EXT && EXT[part]) { Object.assign(EXT[part].data, obj.data); obj = EXT[part]; } if ((part === 'rdu' || part === 'lsa') && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
 }
-window.__extGet = async () => { await extEnsure(); return { rdu: (EXT && EXT.rdu) || null, soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
+window.__extGet = async () => { await extEnsure(); return { rdu: (EXT && EXT.rdu) || null, lsa: (EXT && EXT.lsa) || null, soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
 // ===== Monthly Financial Review workbook dropped on Data Input: becomes that month's review (Dashboard and review tabs)
 async function revImgData(u8, path) {
   try { const bm = await createImageBitmap(new Blob([u8], { type: /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' })); const sc = Math.min(1, 1400 / bm.width), cv = document.createElement('canvas'); cv.width = Math.round(bm.width * sc); cv.height = Math.round(bm.height * sc); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); }
@@ -4293,6 +4295,78 @@ function rvRduBvA(rc) {
     group: [['', 1], [`Total Budget ${P[0] || ''}`.trim(), 3], [`Total Budget ${P[3] || ''}`.trim(), 3], [`YTD Budget ${mon}`, 3], [`YTD Actual ${mon}`, 3], ['Variance', 2], ['', 1]],
     head: ['Line item', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'RDU', 'CIS', 'Total', 'YTD Variance', 'Remaining Funds (Full Year)', 'Remark'], hlc: [10, 11, 12],
     rows, note: `Line items, budgets and the C2026 comparative from ${E.src || 'the CIS & RDU workbook'} (SUMMARY sheet). Opening balance, total income, total expenses, surplus, month-end balance and the cash-flow adjustments are from the ${REV.dash.month} Finance Review (Reconciliation of RDU & CIS Fees). ${agree} YTD Variance: income is actual less budget, expenses are budget less actual, so green is favourable and red unfavourable. Remaining funds: full-year budget less YTD actual.${stale}` };
+}
+// ===== Signed LSA recon PDF (F2027 - 2202 & 2203 LSA RECONS - dd-mm-yyyy.pdf) dropped on Data Input: the LSA tab
+async function extLsaPdf(f) {
+  if (!window.pdfjsLib) return null;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), verbosity: 0 }).promise, lines = [];
+  for (let p = 1; p <= pdf.numPages; p++) { const tc = await (await pdf.getPage(p)).getTextContent(), L = [];
+    tc.items.forEach(it => { const s = String(it.str || '').trim(); if (!s) return; const x = it.transform[4], y = it.transform[5]; let ln = L.find(l => Math.abs(l.y - y) < 2.5); if (!ln) L.push(ln = { y, it: [] }); ln.it.push({ x, s }); });
+    L.sort((a, b) => b.y - a.y).forEach(l => lines.push({ p, c: l.it.sort((a, b) => a.x - b.x).map(o => o.s).filter(s => s !== '^') })); }
+  const e = lsaParse(lines, f.name); if (!e) return null;
+  try { const pg = await pdf.getPage(1), vp = pg.getViewport({ scale: 1.8 }), cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: g, viewport: vp }).promise; e.img = cv.toDataURL('image/jpeg', 0.8); } catch (x) { }
+  return e;
+}
+function lsaParse(lines, name) {
+  const num = s => { s = String(s == null ? '' : s).replace(/[\s R]/g, ''); if (s === '-' || s === '–') return 0; const neg = /^\(.*\)$/.test(s) || /^-/.test(s), v = parseFloat(s.replace(/[()\-,]/g, '')); return isFinite(v) ? (neg ? -v : v) : null; };
+  const isN = s => /^\(?-?[\d\s ]*\d(\.\d+)?\)?$|^[-–]$/.test(String(s || '').trim());
+  const after = (c, i) => { const t = []; for (let j = i + 1; j < c.length && (isN(c[j]) || c[j] === ':'); j++) if (c[j] !== ':') t.push(c[j]); return t; };
+  const ST = { central: 'Central', carletonville: 'CAR', evander: 'EVA', steelpoort: 'STE', welkom: 'WEL' };
+  const st = {}, mv = {}, gl = { mrs: {}, sfr: {} }; let cur = null, acc = null, per = null;
+  const MV = [[/^opening balance:?$/i, 'open'], [/^proto fees recovered/i, 'proto'], [/^sfr fees recovered/i, 'sfr'], [/^proto host mine fees/i, 'hproto'], [/^sfr host mine fees/i, 'hsfr'], [/^expenses ytd/i, 'exp'], [/^totals? as per recon & gl/i, 'close'],
+    [/^mrs 2203 tb/i, 'tbMrs'], [/^less:\s*mrsfr 2202 tb/i, 'tbSfr'], [/^net per ledgers/i, 'net'], [/^per lsa recon/i, 'recon'], [/^difference/i, 'diff']];
+  for (const { p, c } of lines) {
+    c.forEach((t, i) => {
+      const m = t.match(/^(\w+) Ledger Opening Balance:?$/i); if (m && ST[m[1].toLowerCase()]) { cur = ST[m[1].toLowerCase()]; st[cur] = { open: num(after(c, i)[0]) || 0 }; return; }
+      if (cur && /^costs\/expenses & income/i.test(t)) { const v = after(c, i); st[cur].dr = num(v[0]) || 0; st[cur].cr = num(v[1]) || 0; return; }
+      if (cur && /^total:$/i.test(t)) { st[cur].close = num(after(c, i)[0]) || 0; cur = null; return; }
+      if (/^total as per recon & gl:?$/i.test(t)) { mv.stTot = num(after(c, i)[0]); return; }
+      const q = MV.find(x => x[0].test(t)); if (q && p === 1 && mv[q[1]] == null) { const v = after(c, i); if (v.length) mv[q[1]] = num(v.join(' ')); return; }
+      if (/^\[20\d\d - \d\d\]$/.test(t) && !per) per = t.match(/\d+/g).map(Number);
+      const a = t.match(/^(2203|2202)-0(CAR|EVA|STE|WEL)$/); if (a) { acc = a; return; }
+      if (acc && /^ending balance/i.test(t)) { const v = num(after(c, i).join(' ')); if (v != null) gl[acc[1] === '2203' ? 'mrs' : 'sfr'][acc[2]] = v; acc = null; }
+    });
+  }
+  if (!Object.keys(st).length || mv.close == null) return null;
+  let key = null; if (per) { const mo = (per[1] + 5) % 12 + 1; key = `${mo >= 7 ? per[0] - 1 : per[0]}-${String(mo).padStart(2, '0')}`; }
+  if (!key) { const d = String(name || '').match(/(\d{1,2})[-.](\d{1,2})[-.](20\d\d)/); if (d) key = `${d[3]}-${d[2].padStart(2, '0')}`; }
+  if (!key) return null;
+  const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], fy = +key.slice(5) >= 7 ? +key.slice(0, 4) + 1 : +key.slice(0, 4);
+  return { key, month: MN[+key.slice(5) - 1] + ' ' + key.slice(0, 4), fy: 'F' + fy, st, mv, gl };
+}
+// LSA tab blocks from the latest LSA recon on or before the review month
+function rvLsaEntry() { const D = EXT && EXT.lsa && EXT.lsa.data; if (!D || !REV) return null; const k = Object.keys(D).filter(k => k <= REV.key).sort().pop(); return k ? D[k] : null; }
+function rvLsaBlocks(E) {
+  const ord = ['Central', 'CAR', 'EVA', 'STE', 'WEL'].filter(s => E.st[s] && (E.st[s].open || E.st[s].dr || E.st[s].cr || E.st[s].close)), nm = { Central: 'Central (H/O)', CAR: 'Carletonville', EVA: 'Evander', STE: 'Steelpoort', WEL: 'Welkom' };
+  const led = s => E.gl.mrs[s] != null || E.gl.sfr[s] != null ? (E.gl.mrs[s] || 0) - (E.gl.sfr[s] || 0) : null;
+  const sm = f => ord.reduce((a, s) => a + (f(s) || 0), 0), cents = v => v == null ? null : `R ${v < 0 ? '−' : ''}${Math.abs(v).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`;
+  const stale = E.key !== REV.key ? ` ⚠ This is the LSA recon for ${E.month}; drop the ${REV.dash.month} LSA recon PDF on Data Input to update this tab.` : '';
+  const rows = ord.map(s => { const x = E.st[s], l = led(s); return { v: [nm[s], x.open, x.dr, x.cr, x.close, l, l == null ? null : cents(x.close - l)], k: ['raw', 'r', 'r', 'r', 'r', 'r', 'raw'] }; });
+  const tl = ord.every(s => led(s) != null) ? sm(led) : null, tc = sm(s => E.st[s].close);
+  rows.push({ v: ['Total as per Recon & GL', sm(s => E.st[s].open), sm(s => E.st[s].dr), sm(s => E.st[s].cr), tc, tl, tl == null ? null : cents(tc - tl)], k: ['raw', 'r', 'r', 'r', 'r', 'r', 'raw'], b: true });
+  const M = E.mv, fees = ['proto', 'sfr', 'hproto', 'hsfr'].reduce((a, k) => a + (M[k] || 0), 0), exp = Math.abs(M.exp || 0);
+  const mvRows = [['GL Opening Balance brought forward', M.open], ['Proto Fees Recovered YTD', M.proto], ['SFR Fees Recovered YTD', M.sfr], ['Proto Host Mine Fees Recovered', M.hproto], ['SFR Host Mine Fees Recovered', M.hsfr], ['Total Fees Recovered YTD', fees, 1], ['Less: Expenses YTD (Ledger)', -exp], ['Surplus / (Deficit) YTD', fees - exp, 1], ['Closing Balance as per Recon & GL: LSA Balance Available', M.close, 1]]
+    .map(([l, v, b]) => ({ v: [l, v == null ? null : v], k: ['raw', 'r'], b: !!b }));
+  const rc = [['MRS 2203 TB (Cr): CAR / EVA / STE / WEL', M.tbMrs], ['Less: MRSFR 2202 TB (Dr)', M.tbSfr], ['Net per ledgers', M.net, 1], ['Per LSA recon: Total as per Recon & GL', M.recon], ['Difference (rounding)', M.diff != null ? M.diff : M.net != null && M.recon != null ? M.net - M.recon : null, 1]]
+    .filter(r => r[1] != null).map(([l, v, b]) => ({ v: [l, cents(v)], k: ['raw', 'raw'], b: !!b }));
+  const B = [
+    { t: 'table', title: `LSA Recon: All Stations – Proto & SFR (${E.fy} YTD to ${E.month})`, head: ['Station', 'Ledger Opening Balance', `Costs / Expenses ${E.fy} (Dr)`, `Income ${E.fy} (Cr)`, 'Closing Balance', 'Per Ledgers (MRS 2203 less MRSFR 2202)', 'Difference'], rows, stale: !!stale,
+      note: `From ${E.src || 'the signed LSA recon PDF'}. Closing balance = opening balance less costs plus income. Per ledgers: the station's MRS 2203 Long Service Awards balance less its MRSFR 2202 balance, from the G/L listings in the same PDF.${stale}` },
+    { t: 'chart', title: `LSA Balance per Station: ${E.fy} YTD to ${E.month}`, cats: ord, fmt: '', note: '', series: [
+      { name: 'Opening balance', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].open), fmt: '' }, { name: 'Costs / expenses', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].dr), fmt: '' },
+      { name: 'Income (fees recovered)', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].cr), fmt: '' }, { name: 'Closing balance', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].close), fmt: '' }] },
+    { t: 'table', title: `LSA Funding: Movement ${E.fy} YTD to ${E.month}`, head: ['Balance Sheet Reconciliation of Actual Funding', E.month], rows: mvRows, note: 'Fees recovered and expenses from the LSA recon; surplus / (deficit) is total fees recovered less expenses.' },
+    { t: 'table', title: 'Recon: MRS + MRSFR Ledgers vs LSA Recon', head: ['Reconciliation', 'Amount'], rows: rc, note: Math.abs(M.diff || 0) <= 1 ? 'The ledgers agree to the LSA recon (rounding only).' : '⚠ The ledgers do not agree to the LSA recon.' }];
+  if (E.img) B.push({ t: 'img', src: E.img, title: `Signed LSA Recon ${E.month} (page 1 of the PDF, incl. the LSA Fees Budget)`, note: `From ${E.src || 'the LSA recon PDF'}.` });
+  return B;
+}
+function rvLsaHl(E) {
+  const M = E.mv, fees = ['proto', 'sfr', 'hproto', 'hsfr'].reduce((a, k) => a + (M[k] || 0), 0), exp = Math.abs(M.exp || 0), sur = fees - exp;
+  return { h: `${E.month}: LSA balance available ${rvM(M.close)}`, sub: 'Long Service Awards recon for all stations (Proto & SFR), from the signed LSA recon PDF loaded on Data Input.',
+    t: [{ l: 'LSA Balance Available', v: rvM(M.close), s: [`Opening ${rvM(M.open)}; as per recon & GL`], c: null }, { l: 'Fees Recovered YTD', v: rvM(fees), s: ['Proto, SFR and host mine fees'], c: null },
+      { l: 'Expenses YTD', v: rvM(exp), s: ['Per the ledger'], c: null }, { l: 'Surplus / (Deficit) YTD', v: rvM(sur), s: ['Fees recovered less expenses'], c: sur < 0 ? ['Deficit', 'dn'] : null },
+      { l: 'Ledgers vs Recon', v: M.diff == null ? '–' : `R ${Math.abs(M.diff).toFixed(2).replace('.', ',')}`, s: ['MRS 2203 less MRSFR 2202 vs recon (rounding)'], c: null }] };
 }
 function extPo(sheets) {
   const sh = sheets.find(s => /^data$/i.test(extTxt(s.name))); if (!sh) return null;
@@ -4934,6 +5008,7 @@ window.__extTake = async files => {
   const used = [], msgs = [], WS = window.__AFS_API && window.__AFS_API.workbookSheets; if (!WS) return used;
   for (const f of files) {
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /review/i.test(f.name) && window.REVPARSE) { try { const r = await revFromFile(f); const k = Object.keys(r.data)[0]; await extSave('rev', r); msgs.push(`Monthly Review: ${r.data[k].month} from ${f.name}`); used.push(f); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } continue; }
+    if (/\.pdf$/i.test(f.name)) { if (/\blsa\b|long service/i.test(f.name)) { try { const r = await extLsaPdf(f); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('lsa', { data: { [r.key]: r } }); msgs.push(`LSA Fees: recon to ${r.month} from ${f.name}`); used.push(f); } else msgs.push(`${f.name}: not read as an LSA recon`); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } } continue; }
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /\brdu\b|\bcis\b|drill unit/i.test(f.name)) { try { const W0 = await WS(f), r = extRdu(W0.sheets); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('rdu', { data: { [r.key]: r } }); msgs.push(`RDU & CIS Budget vs Actual: YTD ${r.month} from ${f.name}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
     if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital|purchase|order.?history|trust/i.test(f.name)) continue;
     let W; try { W = await WS(f); } catch (e) { continue; }
@@ -6286,7 +6361,7 @@ window.__afsBundle = async function () {
   window.__afsPublish = () => publishTeam();
   window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
-    const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
+    const ex = window.__extTake ? await window.__extTake([...files].filter(f => (/\.(xlsx|xlsm)$/i.test(f.name) || (/\.pdf$/i.test(f.name) && /\blsa\b|long service/i.test(f.name))) && !/^~\$|^\./.test(f.name))) : [];
     const all = [...files].filter(f => !ex.includes(f));
     if (!all.length) { try { window.__app.render(); } catch (e) { } return; }
     const cand = all.filter(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name) && !/^~\$|^\./.test(f.name));
