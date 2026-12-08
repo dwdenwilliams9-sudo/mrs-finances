@@ -597,7 +597,7 @@ async function buildWorkbook(ExcelJS, tx, status, inv, ret, risk, liab, bs, bsOp
       cf.expense.forEach(ref => W.addConditionalFormatting({ ref, rules: [{ type: 'cellIs', operator: 'greaterThan', formulae: [0], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: red } } } }] }));
     }
     W.eachRow(row => row.eachCell(c => { if (!c.font || !c.font.name) c.font = { ...font, ...(c.font || {}) }; }));
-    W.pageSetup = { orientation: 'landscape', scale: mode === 'pct' ? 75 : 66, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printTitlesRow: '4:4' };
+    W.pageSetup = { paperSize: 9, orientation: 'landscape', scale: mode === 'pct' ? 75 : 66, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printTitlesRow: '4:4' };
     W.headerFooter = footer;
   };
   makeSheet(SHEETS.sum, 'amt');
@@ -645,7 +645,7 @@ async function buildWorkbook(ExcelJS, tx, status, inv, ret, risk, liab, bs, bsOp
   if (NP > topN) { pieCats.push('All other'); pieVals.push(order.slice(topN).reduce((a, x) => a + x[0], 0)); }
   G.eachRow(row => row.eachCell(c => { if (!c.font || !c.font.name) c.font = { ...font, ...(c.font || {}) }; }));
   const h2 = Math.max(20, Math.ceil(cats.length * 1.52)), lastRow = PR + 2 + h2;
-  G.pageSetup = { orientation: 'landscape', scale: 40, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printArea: `A1:S${lastRow}` }; G.headerFooter = footer;
+  G.pageSetup = { paperSize: 9, orientation: 'landscape', scale: 40, fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printArea: `A1:S${lastRow}` }; G.headerFooter = footer;
   wb._charts = { n, months: mlabs, rows: { inc: SR['Total income'], exp: SR['Total expenses'], net: SR['Net (income − expenses)'] },
     vals: { inc: S.totIncome, exp: S.totExpense, net: S.net }, lastMonthCol: col(n + 1), expCats: cats, expTotals: totals,
     g: { chart1End: PR - 3, titleCell: `$R$${HT}`, title: `Expenses by category: ${mlabs[0]} to ${mlabs[n - 1]}`, r1: H1, r2: H1 + cats.length - 1, anchorRow: PR + 1, h2, pie: { titleCell: `$U$${HT}`, title: `Share of expenses: ${mlabs[0]} to ${mlabs[n - 1]}`, r1: H1, r2: H1 + NP - 1, cats: pieCats, vals: pieVals } } };
@@ -658,7 +658,7 @@ async function buildWorkbook(ExcelJS, tx, status, inv, ret, risk, liab, bs, bsOp
   T.autoFilter = { from: 'A1', to: 'G1' };
   T.eachRow((row, i) => { if (i > 1) row.eachCell({ includeEmpty: true }, c => { c.font = font; }); });
   if (tx.length) T.addConditionalFormatting({ ref: `A2:G${last}`, rules: [{ type: 'expression', formulae: ['MOD(SUBTOTAL(3,$A$2:$A2),2)=0'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: band } } } }] });
-  T.pageSetup = { orientation: 'portrait', scale: 59, margins: margins(0.7087), printTitlesRow: '1:1' }; T.headerFooter = footer;
+  T.pageSetup = { paperSize: 9, orientation: 'portrait', scale: 59, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: margins(0.7087), printTitlesRow: '1:1' }; T.headerFooter = footer;
   // Investments sheet
   if (inv && inv.rows && inv.rows.length) {
     const I = wb.addWorksheet(SHEETS.inv, { views: [{ state: 'frozen', ySplit: 7, zoomScale: 90 }] });
@@ -732,7 +732,7 @@ async function buildWorkbook(ExcelJS, tx, status, inv, ret, risk, liab, bs, bsOp
     (inv.byInst || []).forEach(g => { const row = I.getRow(r); row.getCell(1).value = g.k; row.getCell(4).value = g.n; row.getCell(8).value = g.capital; row.getCell(9).value = Math.round(g.accrued * 100) / 100; row.getCell(11).value = g.value; [8, 9, 11].forEach(k => row.getCell(k).numFmt = RF); row.getCell(12).value = { formula: `K${r}/SUM(K$${b0}:K$${b0 + inv.byInst.length - 1})` }; row.getCell(12).numFmt = '0%'; r++; });
     r++;
     I.eachRow(row => row.eachCell(c => { if (!c.font || !c.font.name) c.font = { ...font, ...(c.font || {}) }; }));
-    I.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printTitlesRow: '7:7', printArea: `A1:M${r}` }; I.headerFooter = footer;
+    I.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printTitlesRow: '7:7', printArea: `A1:M${r}` }; I.headerFooter = footer;
   }
   // Retirement sheet
   if (ret && ret.rows && ret.rows.length) {
@@ -799,7 +799,7 @@ async function buildWorkbook(ExcelJS, tx, status, inv, ret, risk, liab, bs, bsOp
       lines.forEach(([l, v, f], i) => { X.getCell(`A${r}`).value = l; X.mergeCells(`A${r}:B${r}`); const c = X.getCell(`C${r}`); c.value = v; if (f) c.numFmt = f; c.font = { ...font, bold: true }; X.mergeCells(`C${r}:E${r}`); c.alignment = { horizontal: typeof v === 'string' ? 'left' : 'right' }; if (i % 2) for (let k = 1; k <= 5; k++) X.getCell(r, k).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: band } }; r++; });
     }
     X.eachRow(row => row.eachCell(c => { if (!c.font || !c.font.name) c.font = { ...font, ...(c.font || {}) }; }));
-    X.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printTitlesRow: '7:7', printArea: `A1:L${r}` }; X.headerFooter = footer;
+    X.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, margins: margins(0.5118), printTitlesRow: '7:7', printArea: `A1:L${r}` }; X.headerFooter = footer;
   }
   // Risk Death&Disability sheet
   if (risk) {
@@ -5598,7 +5598,43 @@ window.__afsBundle = async function () {
   }
 
   // write new values into sheets and cached formula results; returns a new .xlsx ArrayBuffer/Buffer
+  // Pictures (company badges) in the AFS sheets: the template stores each badge as an offset from column A that is wider
+  // than column A, which Excel clamps (so Excel showed the badges at the left). Re-anchor every picture to the column it
+  // really falls in; on AFS sheets the cover badge (first page) is centred over the print area and the page badges sit
+  // flush with the top right of the print area. The app's PDF uses the same positions.
+  async function fixPics(wbData) {
+    if (wbData.__picsFixed) return; wbData.__picsFixed = true;
+    const zip = wbData.zip, EMU = 9525, MDW = 7, colPx = w => Math.trunc(((256 * w + Math.trunc(128 / MDW)) / 256) * MDW);
+    const norm = (from, t) => t.startsWith('/') ? t.slice(1) : (from.replace(/[^/]+$/, '') + t).split('/').reduce((a, p) => (p === '..' ? a.pop() : p !== '.' && a.push(p), a), []).join('/');
+    for (const sh of wbData.sheets) {
+      const base = sh.path.split('/').pop(), relp = sh.path.replace(base, '_rels/' + base + '.rels'); if (!zip.file(relp)) continue;
+      const rels = await zip.file(relp).async('string');
+      const cw = c => { const d = sh.cols.find(k => c >= k.min && c <= k.max); return d ? (d.hidden ? 0 : colPx(d.width)) : colPx(8.43); };
+      const cs = c => { let s = 0; for (let i = 1; i < c; i++) s += cw(i); return s; };   // left edge (px) of 1-based column c
+      const rh = r => { const ri = sh.rowsInfo[r]; return ri && ri.hidden ? 0 : Math.round(((ri && ri.ht) || sh.defaultRowHeight || 15) * 96 / 72); };
+      const pa = /!\$?([A-Z]+)\$?\d+:\$?([A-Z]+)\$?\d+/.exec(sh.printArea || ''), lastCol = pa ? colNum(pa[2]) : 8, total = cs(lastCol + 1);
+      const afs = /^AFS /i.test(sh.name);
+      for (const m of rels.matchAll(/<Relationship\b[^>]*\/drawing"[^>]*>/g)) {
+        const dp = norm(sh.path, attr(m[0], 'Target')); if (!zip.file(dp)) continue;
+        let dx = await zip.file(dp).async('string'); const anchors = [...dx.matchAll(/<((?:xdr:)?)oneCellAnchor\b[\s\S]*?<\/\1oneCellAnchor>/g)]; if (!anchors.length) continue;
+        const g = (blk, p, tag) => +((new RegExp('<' + p + tag + '>(-?\\d+)<').exec(blk) || [, 0])[1]);
+        const info = anchors.map(a => { const p = a[1], fr = (new RegExp('<' + p + 'from>([\\s\\S]*?)</' + p + 'from>').exec(a[0]) || [, ''])[1], ext = /<(?:xdr:)?ext\b[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(a[0]);
+          return { a: a[0], p, col: g(fr, p, 'col'), colOff: g(fr, p, 'colOff') / EMU, row: g(fr, p, 'row'), rowOff: g(fr, p, 'rowOff') / EMU, w: ext ? +ext[1] / EMU : 0 }; });
+        const firstRow = Math.min(...info.map(q => q.row));
+        for (const q of info) {
+          let x = cs(q.col + 1) + q.colOff;
+          if (afs && q.w && total) { if (q.row === firstRow && q.w > 120) x = Math.max(0, (total - q.w) / 2); else if (x + q.w / 2 > total / 2) x = Math.max(0, total - q.w - 2); }
+          let c = 1; while (c < lastCol + 30 && cs(c + 1) <= x) c++;
+          let r = q.row + 1, ry = q.rowOff; while (ry >= rh(r) && rh(r) > 0 && r < q.row + 200) { ry -= rh(r); r++; }
+          const p = q.p, from = `<${p}from><${p}col>${c - 1}</${p}col><${p}colOff>${Math.round((x - cs(c)) * EMU)}</${p}colOff><${p}row>${r - 1}</${p}row><${p}rowOff>${Math.round(ry * EMU)}</${p}rowOff></${p}from>`;
+          dx = dx.replace(q.a, q.a.replace(new RegExp('<' + p + 'from>[\\s\\S]*?</' + p + 'from>'), from));
+        }
+        zip.file(dp, dx);
+      }
+    }
+  }
   async function write(wbData, edits, JSZipLib, outType) {
+    await fixPics(wbData);
     const zip = wbData.zip;
     for (const sh of wbData.sheets) {
       const e = edits[sh.name]; if (!e) continue;
@@ -5651,6 +5687,7 @@ window.__afsBundle = async function () {
   }
   // pictures on a sheet: [{col,row,colOff,rowOff (px), w,h (px), type, data(Uint8Array)}]
   async function drawings(wbData, sheet) {
+    await fixPics(wbData);
     const zip = wbData.zip, base = sheet.path.split('/').pop(), relp = sheet.path.replace(base, '_rels/' + base + '.rels');
     if (!zip.file(relp)) return [];
     const rels = await zip.file(relp).async('string'); const out = [];
@@ -6301,6 +6338,7 @@ window.__afsBundle = async function () {
       S.busy = 'Preparing the Excel file…'; refresh();
       let buf = S.bundle.xlsx;
       if (!buf && S.result) buf = await excelFrom(S.result);
+      if (buf && !S.bundle.__picsOk) { try { buf = await XLSXIO.write(await XLSXIO.read(buf.slice ? buf.slice(0) : buf, JSZip), {}, JSZip, 'arraybuffer'); S.bundle.__picsOk = true; } catch (e) { } }   // badges re-anchored (cover centred, pages top right)
       S.bundle.xlsx = buf; S.busy = ''; refresh();
       await save(`MRS_Group_AFS_F${S.bundle.meta.year || ''}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     } catch (e) { S.busy = ''; S.err = 'Excel: ' + (e.message || e); refresh(); }
@@ -6424,4 +6462,4 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261208-173002';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261208-175351';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
