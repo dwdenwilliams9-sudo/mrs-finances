@@ -4305,6 +4305,15 @@ function rvRduBvA(rc) {
     rows, note: `Line items, budgets and the C2026 comparative from ${E.src || 'the CIS & RDU workbook'} (SUMMARY sheet). Opening balance, total income, total expenses, surplus, month-end balance and the cash-flow adjustments are from the ${REV.dash.month} Finance Review (Reconciliation of RDU & CIS Fees). ${agree} YTD Variance: income is actual less budget, expenses are budget less actual, so green is favourable and red unfavourable. Remaining funds: full-year budget less YTD actual.${stale}` };
 }
 // ===== Signed LSA recon PDF (F2027 - 2202 & 2203 LSA RECONS - dd-mm-yyyy.pdf) dropped on Data Input: the LSA tab
+// LSA recon PDF: by file name (LSA anywhere, also with underscores) or, failing that, by the heading on page 1
+const LSA_NAME = /(^|[^a-z])lsa([^a-z]|$)|long.?service/i;
+async function lsaPeek(f) {
+  if (!window.pdfjsLib || f.size > 30e6) return false;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), verbosity: 0 }).promise;
+  const tc = await (await pdf.getPage(1)).getTextContent(), t = tc.items.map(i => i.str).join(' ');
+  try { pdf.destroy(); } catch (e) { }
+  return /long service awards recon/i.test(t);
+}
 async function extLsaPdf(f) {
   for (let i = 0; i < 40 && !window.pdfjsLib; i++) await new Promise(r => setTimeout(r, 250));
   if (!window.pdfjsLib) throw new Error('the PDF reader did not load (check the internet connection and try again)');
@@ -5017,8 +5026,8 @@ window.__extTake = async files => {
   const used = [], msgs = [], WS = window.__AFS_API && window.__AFS_API.workbookSheets; if (!WS) return used;
   for (const f of files) {
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /review/i.test(f.name) && window.REVPARSE) { try { const r = await revFromFile(f); const k = Object.keys(r.data)[0]; await extSave('rev', r); msgs.push(`Monthly Review: ${r.data[k].month} from ${f.name}`); used.push(f); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } continue; }
-    if (/\.pdf$/i.test(f.name)) { if (/\blsa\b|long service/i.test(f.name)) { try { const r = await extLsaPdf(f); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('lsa', { data: { [r.key]: r } }); msgs.push(`LSA Fees: recon to ${r.month} from ${f.name}`); used.push(f); } else msgs.push(`${f.name}: not read as an LSA recon`); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } } continue; }
-    if (/\.(xlsx|xlsm)$/i.test(f.name) && /\brdu\b|\bcis\b|drill unit/i.test(f.name)) { try { const W0 = await WS(f), r = extRdu(W0.sheets); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('rdu', { data: { [r.key]: r } }); msgs.push(`RDU & CIS Budget vs Actual: YTD ${r.month} from ${f.name}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
+    if (/\.pdf$/i.test(f.name)) { let isL = LSA_NAME.test(f.name); if (!isL) { try { isL = await lsaPeek(f); } catch (e) { } } if (isL) { try { const r = await extLsaPdf(f); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('lsa', { data: { [r.key]: r } }); msgs.push(`LSA Fees: recon to ${r.month} from ${f.name}`); used.push(f); } else msgs.push(`${f.name}: not read as an LSA recon`); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } } continue; }
+    if (/\.(xlsx|xlsm)$/i.test(f.name) && /(^|[^a-z])(rdu|cis)([^a-z]|$)|drill unit/i.test(f.name)) { try { const W0 = await WS(f), r = extRdu(W0.sheets); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('rdu', { data: { [r.key]: r } }); msgs.push(`RDU & CIS Budget vs Actual: YTD ${r.month} from ${f.name}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
     if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital|purchase|order.?history|trust/i.test(f.name)) continue;
     let W; try { W = await WS(f); } catch (e) { continue; }
     const names = W.sheets.map(s => s.name.trim()), when = new Date().toISOString(); let took = false;
@@ -6385,11 +6394,11 @@ window.__afsBundle = async function () {
   { const tp = document.getElementById('toppub'); if (tp && GH() && CAN_EDIT) { tp.hidden = false; tp.onclick = () => window.__topPublish(); } }
   window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
-    const ex = window.__extTake ? await window.__extTake([...files].filter(f => (/\.(xlsx|xlsm)$/i.test(f.name) || (/\.pdf$/i.test(f.name) && /\blsa\b|long service/i.test(f.name))) && !/^~\$|^\./.test(f.name))) : [];
+    const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm|pdf)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
     const all = [...files].filter(f => !ex.includes(f));
     if (!all.length) { try { window.__app.render(); } catch (e) { } return; }
     const cand = all.filter(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name) && !/^~\$|^\./.test(f.name));
-    if (!cand.length) return origAdd(files, folder);
+    if (!cand.length) return origAdd(all, folder);
     const toast = (t, ms) => { try { window.__app.toast(t, ms); } catch (e) { } };
     toast('Checking for AFS files…', 0);
     const r = await takeFiles(cand);
@@ -6415,4 +6424,4 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261208-171241';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261208-173002';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
