@@ -3246,8 +3246,9 @@ async function buildPpt() {
   const master = bd => { const b = bd || BADGE.mrs, k = b === BADGE.fr ? 'MRS_SFR' : 'MRS_MAIN'; if (MAST[k]) return k;
     const objs = [{ rect: { x: 12.35, y: 0, w: 0.99, h: H, fill: { color: BAND }, line: { color: BAND } } }, { text: { text: 'Confidential', options: { x: 10.89, y: 4.43, w: 3.92, h: 0.4, rotate: 270, fontSize: 12, color: 'FFFFFF', align: 'center' } } }];
     if (b && b.url) { const bh = 1.09, bw = Math.min(0.97, bh * b.w / b.h); objs.push({ image: { data: b.url, x: 12.35 + (0.99 - bw) / 2, y: 0.03, w: bw, h: bw * b.h / b.w } }); }
-    P.defineSlideMaster({ title: k, background: { color: 'FFFFFF' }, objects: objs }); MAST[k] = 1; return k; };
-  const slide = (title, bd) => { const s = P.addSlide({ masterName: master(bd) });
+    P.defineSlideMaster({ title: k, background: { color: 'FFFFFF' }, objects: objs, slideNumber: { x: 12.4, y: 6.95, w: 0.89, h: 0.4, color: 'FFFFFF', fontSize: 12, fontFace: 'Calibri', align: 'center' } }); MAST[k] = 1; return k; };
+  const clean = t => String(t || '').replace(/^\s*MINES RESCUE SERVICES\s*(\(PTY\)\s*LTD\.?\s*)?(SOUTH AFRICA)?\s*[-:·]?\s*/i, '').trim();
+  const slide = (title, bd) => { title = clean(title); const s = P.addSlide({ masterName: master(bd) });
     const fs = title.length > 70 ? 20 : title.length > 50 ? 24 : title.length > 36 ? 28 : 32;
     s.addText(title, { x: 0.04, y: 0.02, w: 12.2, h: 0.8, fontFace: 'Calibri', fontSize: fs, bold: true, underline: { style: 'sng' }, color: '000000', valign: 'middle', fit: 'shrink' });
     return s; };
@@ -3257,27 +3258,66 @@ async function buildPpt() {
   const legend = (s, p, x, y, w) => { let xx = x; (p.it || []).forEach(it => { const tw = Math.min(w, 0.35 + String(it.s).length * 0.075); if (xx + tw > x + w) { xx = x; y += 0.25; } s.addShape(P.ShapeType.rect, { x: xx, y: y + (it.ln ? 0.09 : 0.05), w: 0.18, h: it.ln ? 0.04 : 0.13, fill: { color: hx(it.c) }, line: { color: hx(it.c) } }); s.addText(String(it.s), { x: xx + 0.2, y, w: tw - 0.2, h: 0.22, fontSize: 9, color: '444444', valign: 'middle' }); xx += tw + 0.1; }); return y + 0.27; };
   // tables: header repeated, rows split over as many slides as needed
   const cellTxt = c => c == null ? '' : typeof c === 'object' ? String(c.content == null ? '' : c.content) : String(c);
-  const table = (title, head, body, opt) => {
+  const SUBH = 14;   // sub-heading above each table on a combined page (bold, dark navy)
+  const tbl = (head, body, opt) => {
     opt = opt || {}; const nc = Math.max(...(head || []).map(r => r.reduce((a, c) => a + ((c && c.colSpan) || 1), 0)), ...body.map(r => r.reduce((a, c) => a + ((c && c.colSpan) || 1), 0)), 1);
-    const fs = nc > 14 ? 7 : nc > 9 ? 8 : nc > 5 ? 9.5 : 11, rh = fs / 72 * 1.75;
+    let fs = opt.fs || (nc > 14 ? 7 : nc > 9 ? 8 : nc > 5 ? 9.5 : 11), k = opt.fitH ? 1.45 : 1.75;
+    if (opt.fitH) { const rows = body.length * 1.12 + (head || []).length * 1.25; fs = Math.max(5.5, Math.min(fs, Math.floor(opt.fitH / (rows * k / 72) * 2) / 2)); }
+    const rh = fs / 72 * k;
     // column widths from the longest text in each column (headings count less, as they wrap)
     const L = Array(nc).fill(3); const lastH = (head || []).length ? head[head.length - 1] : [];
     const meas = (r, wt) => { let c = 0; r.forEach(x => { const sp = (x && x.colSpan) || 1; if (sp === 1 && c < nc) L[c] = Math.max(L[c], Math.min(c ? 18 : 46, cellTxt(x).length * wt)); c += sp; }); };
     meas(lastH, 0.55); body.forEach(r => meas(r, 1)); const sumL = L.reduce((a, v) => a + v, 0), cw = L.map(v => CW * v / sumL);
     const HR = (head || []).map(r => r.map((c, i) => ({ text: cellTxt(c), options: { colspan: (c && c.colSpan) || 1, bold: true, color: 'FFFFFF', fill: { color: NAVY }, align: i || (c && c.colSpan > 1) ? 'center' : 'left', valign: 'middle' } })));
     const BR = body.map((r, ri) => r.map((c, i) => { const t = cellTxt(c), neg = /^\(|^-\s*R|^−/.test(t.trim()); const num = /^[\s(−+\-]*R?\s*[\d\s.,]+%?\)?$|^[–\-−]$|^$/.test(t.trim()); return { text: t, options: { colspan: (c && c.colSpan) || 1, bold: !!(opt.tot && opt.tot[ri]) || !!(c && c.colSpan > 1), align: i && num ? 'right' : 'left', color: neg ? 'C0392B' : '1E1E1E', fill: { color: c && c.colSpan > 1 ? 'E8EEF4' : (opt.hlc || []).includes(i) ? 'DDEBF7' : ri % 2 ? 'F6F8FA' : 'FFFFFF' } } }; }));
-    const top = Y0 + (opt.sub ? 0.4 : 0), per = Math.max(4, Math.floor((YB - top - 0.45 - HR.length * rh * 1.3) / (rh * 1.18)));
-    for (let i = 0, n = 0; i < BR.length || (!BR.length && !n); i += per, n++) {
+    const hH = HR.length * rh * 1.3, bH = n => n * rh * 1.18;
+    const put = (s, y, rows) => s.addTable(HR.concat(rows), { x: X0, y, w: CW, colW: cw, fontSize: fs, fontFace: 'Calibri', border: { type: 'solid', pt: 0.5, color: 'D2DAE2' }, margin: opt.fitH ? 0.02 : 0.03, rowH: rh, autoPage: false });
+    return { HR, BR, rh, hH, bH, put, fs, height: hH + bH(BR.length) };
+  };
+  const table = (title, head, body, opt) => {
+    opt = opt || {}; const T = tbl(head, body, opt), top = Y0 + (opt.sub ? 0.4 : 0), per = Math.max(4, Math.floor((YB - top - 0.45 - T.hH) / (T.rh * 1.18)));
+    for (let i = 0, n = 0; i < T.BR.length || (!T.BR.length && !n); i += per, n++) {
       const s = slide(title + (n ? ' (continued)' : ''), opt.bd); if (opt.sub && !n) note(s, opt.sub, Y0 - 0.12);
-      s.addTable(HR.concat(BR.slice(i, i + per)), { x: X0, y: top, w: CW, colW: cw, fontSize: fs, fontFace: 'Calibri', border: { type: 'solid', pt: 0.5, color: 'D2DAE2' }, margin: 0.03, rowH: rh, autoPage: false });
-      if (i + per >= BR.length && opt.note) note(s, opt.note, YB - 0.42);
-      if (!BR.length) break;
+      T.put(s, top, T.BR.slice(i, i + per));
+      if (i + per >= T.BR.length && opt.note) note(s, opt.note, YB - 0.42);
+      if (!T.BR.length) break;
     }
   };
+  // several tables on one page: one heading, each table under its own sub-heading
+  const tableGroup = (heading, items, bd) => {
+    let s = null, y = 0, n = 0;
+    { // keep the group on one page: shrink the type a little when that is enough
+      const need = arr => arr.reduce((a, it, k) => a + 0.34 + tbl(it.head, it.body, Object.assign({}, it, { fs: arr.fs ? arr.fs[k] : undefined })).height + (it.note ? 0.42 : 0) + 0.16, 0);
+      const base = items.map(it => tbl(it.head, it.body, it).fs), tot = need(items), avail = YB - Y0;
+      if (tot > avail) { for (let f = 0.95; f >= 0.62; f -= 0.05) { const arr = items.slice(); arr.fs = base.map(b => Math.max(6.5, Math.round(b * f * 2) / 2)); if (need(arr) <= avail) { items = items.map((it, k) => Object.assign({}, it, { fs: arr.fs[k] })); break; } } } }
+    for (const it of items) {
+      const T = tbl(it.head, it.body, it), need = 0.34 + T.height + (it.note ? 0.42 : 0) + 0.12;
+      if (need > YB - Y0) { s = null; table(it.sub, it.head, it.body, Object.assign({}, it, { bd })); continue; }   // too long for a shared page
+      if (!s || y + need > YB) { s = slide(heading + (n++ ? ' (continued)' : ''), bd); y = Y0; }
+      s.addText(clean(it.sub), { x: X0, y, w: CW, h: 0.31, fontSize: SUBH, bold: true, color: NAVY, valign: 'middle', fit: 'shrink' });
+      T.put(s, y + 0.33, T.BR); y += 0.33 + T.height + 0.1;
+      if (it.note) { note(s, it.note, y); y += 0.42; }
+      y += 0.06;
+    }
+  };
+  // related tables that share one page (heading on the page; each table title becomes a sub-heading)
+  const GROUPS = [[/^Prior Years Comparison/i, 'Prior Years Comparison'], [/^(PROTO|SFR) Subscription\/Membership Fees Invoiced/i, 'Subscription/Membership Fees Invoiced'], [/^(PROTO|SFR) Subscription\/Membership Fees Paid/i, 'Subscription/Membership Fees Paid (YTD)'],
+    [/^Stock Sales: Gross Profit by Category|^Stores Consumed/i, 'Stock & Inventory'], [/^Usage Levy:/i, 'Usage Levy'], [/^Training:/i, 'Training'], [/^Other Services:/i, 'Other Services'], [/^Non-Stock Equipment:/i, 'Non-Stock Equipment'], [/^Gas Analysis:/i, 'Gas Analysis'],
+    [/^Member Mine Orders Balances|^Outstanding Mine Orders/i, 'Sales Orders'], [/^Debtors Age Analysis$|^Balance Over 90 Days/i, 'Debtors Age Analysis'], [/^Bad Debts|^Mines Under Business Rescue/i, 'Bad Debts & Business Rescue'], [/^Debtors Balances by Station$|^Debtors Groups/i, 'Debtors Balances by Station & Group']];
+  // pictures: trim blank margins so they fill the space
+  const trimImg = p => new Promise(res => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, W0 = c.width, H0 = c.height;
+      const blank = (x, y) => { const i = (y * W0 + x) * 4; return d[i + 3] < 10 || (d[i] > 242 && d[i + 1] > 242 && d[i + 2] > 242); };
+      const rowB = y => { for (let x = 0; x < W0; x += 2) if (!blank(x, y)) return false; return true; }, colB = x => { for (let y = 0; y < H0; y += 2) if (!blank(x, y)) return false; return true; };
+      let t = 0, b = H0 - 1, l = 0, r = W0 - 1; while (t < b && rowB(t)) t++; while (b > t && rowB(b)) b--; while (l < r && colB(l)) l++; while (r > l && colB(r)) r--;
+      const pad = Math.round(Math.min(W0, H0) * 0.01); t = Math.max(0, t - pad); l = Math.max(0, l - pad); b = Math.min(H0 - 1, b + pad); r = Math.min(W0 - 1, r + pad);
+      if ((b - t + 1) * (r - l + 1) > W0 * H0 * 0.93) return res(p);
+      const o = document.createElement('canvas'); o.width = r - l + 1; o.height = b - t + 1; const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, o.width, o.height); og.drawImage(c, -l, -t);
+      res(Object.assign({}, p, { url: o.toDataURL('image/jpeg', 0.9), w: p.w * o.width / W0, h: p.h * o.height / H0 })); } catch (e) { res(p); } }; im.onerror = () => res(p); im.src = p.url; });
   // ---- the monthly review sections and the dashboard (prepared exactly as for the print pack, all + / − rows collapsed)
   const rvIds = REV ? ['sum'].concat(REV_TABS.map(x => 'rv-' + x[0])) : [];
-  window.__rvAllColl = true; let rev = null;
-  try { rev = rvIds.length ? await revPrep(rvIds) : null; } finally { window.__rvAllColl = false; }
+  window.__rvAllColl = true; window.__rvHiRes = 3.4; let rev = null;
+  try { rev = rvIds.length ? await revPrep(rvIds) : null; } finally { window.__rvAllColl = false; window.__rvHiRes = 0; }
+  for (const sec of rev || []) for (const c of sec.cards || []) for (let i = 0; i < c.parts.length; i++) if (c.parts[i].t === 'img' && c.parts[i].url) c.parts[i] = await trimImg(c.parts[i]);
   const doSec = (sec, bd) => {
     // highlights
     if (sec.kpis && sec.kpis.length) for (let i = 0; i < sec.kpis.length; i += 8) {
@@ -3289,20 +3329,55 @@ async function buildPpt() {
         s.addText(String(k.v), { x: x + 0.12, y: y + 0.4, w: kw - 0.24, h: 0.55, fontSize: 24, bold: true, color: k.dn ? 'C0392B' : NAVY, fit: 'shrink' });
         s.addText(String(k.s || ''), { x: x + 0.12, y: y + 0.95, w: kw - 0.24, h: 0.45, fontSize: 9.5, color: '5A6470', valign: 'top', fit: 'shrink' }); });
     }
-    // graphs (two half-width graphs per slide) and tables
-    let pend = null;
-    const flush = () => { if (!pend) return; const s = slide(sec.title, bd), bw = (CW - 0.3) / 2; pend.forEach((c, i) => chartIn(s, c, X0 + i * (bw + 0.3), Y0, bw, YB - Y0)); pend = null; };
-    const chartIn = (s, c, x, y, w, h) => { s.addText(String(c.title || ''), { x, y, w, h: 0.35, fontSize: 14, bold: true, color: NAVY, fit: 'shrink' }); let yy = y + 0.4;
-      const leg = c.parts.find(p => p.t === 'leg'); if (leg) yy = legend(s, leg, x, yy, w);
-      const nt = c.parts.find(p => p.t === 'note' || p.t === 'sub'); const img = c.parts.filter(p => p.t === 'svg' || p.t === 'img');
-      img.forEach(p => { const [iw, ih] = fit(p.w, p.h, w, (y + h - (nt ? 0.5 : 0.05) - yy) / img.length); s.addImage({ data: p.url, x: x + (w - iw) / 2, y: yy, w: iw, h: ih }); yy += ih + 0.05; });
-      if (nt) note(s, nt.s, Math.min(yy + 0.05, y + h - 0.45), w, x); };
-    for (const c of sec.cards || []) {
-      const hasImg = c.parts.some(p => p.t === 'svg' || p.t === 'img'), tabs = c.parts.filter(p => p.t === 'tab'), gs = c.parts.find(p => p.t === 'gauges');
-      if (hasImg && !tabs.length) { if (c.kind === 'half') { (pend = pend || []).push(c); if (pend.length === 2) flush(); } else { flush(); chartIn(slide(sec.title, bd), c, X0, Y0, CW, YB - Y0); } continue; }
+    // graphs: two half-width graphs per slide; a graph on its own spans the full width; four related graphs (same title before " - ") share a page
+    let pend = null; const gkey = c => (String(c.title || '').split(' - ')[0] || '').trim();
+    const flush = () => { if (!pend) return; const n = pend.length, s = slide(sec.title, bd);
+      if (n === 1) chartIn(s, pend[0], X0, Y0, CW, YB - Y0);
+      else if (n === 2) { const bw = (CW - 0.3) / 2; pend.forEach((c, i) => chartIn(s, c, X0 + i * (bw + 0.3), Y0, bw, YB - Y0)); }
+      else { const bw = (CW - 0.3) / 2, bh = (YB - Y0 - 0.15) / 2; pend.forEach((c, i) => chartIn(s, c, X0 + (i % 2) * (bw + 0.3), Y0 + Math.floor(i / 2) * (bh + 0.15), bw, bh, true)); }
+      pend = null; };
+    const chartIn = (s, c, x, y, w, h, small) => { s.addText(String(c.title || ''), { x, y, w, h: 0.35, fontSize: small ? 12 : 14, bold: true, color: NAVY, fit: 'shrink' }); let yy = y + 0.4;
+      const leg = c.parts.find(p => p.t === 'leg'); if (leg && !small) yy = legend(s, leg, x, yy, w);
+      const nt = c.parts.find(p => p.t === 'note' || p.t === 'sub'); const img = c.parts.filter(p => p.t === 'svg' || p.t === 'img'), nh = nt && !small ? 0.5 : 0.05;
+      img.forEach(p => { const [iw, ih] = fit(p.w, p.h, w, (y + h - nh - yy) / img.length - 0.05); s.addImage({ data: p.url, x: x + (w - iw) / 2, y: yy, w: iw, h: ih }); yy += ih + 0.05; });
+      if (nt && !small) note(s, nt.s, Math.min(yy + 0.05, y + h - 0.45), w, x); };
+    const imgOnly = c => c && c.parts.some(p => p.t === 'svg' || p.t === 'img') && !c.parts.some(p => p.t === 'tab' || p.t === 'gauges');
+    const tabOnly = c => c && c.parts.some(p => p.t === 'tab') && !c.parts.some(p => p.t === 'svg' || p.t === 'img' || p.t === 'gauges');
+    const cards = sec.cards || [];
+    // KPI tab: the full matrix (all KPIs under their areas, TOTAL and the check row) on one page, the rating legend and note below it
+    const kM = cards.find(c => /Key Performance Area Matrix/i.test(c.title || '')), kL = cards.find(c => /^Rating Scale/i.test(c.title || ''));
+    if (kM) { const p = kM.parts.find(q => q.t === 'tab'), nt = kM.parts.find(q => q.t === 'note');
+      if (p) { const head = p.head.map((r, ri) => ri === 0 && r[0] && r[0].colSpan ? [Object.assign({}, r[0], { colSpan: r[0].colSpan - 1 })].concat(r.slice(1)) : r.slice(1)), body = p.body.map(r => r.slice(1));
+        const s = slide(sec.title, bd); s.addText(clean(kM.title), { x: X0, y: Y0 - 0.14, w: CW, h: 0.31, fontSize: SUBH, bold: true, color: NAVY, valign: 'middle' });
+        const T = tbl(head, body, { tot: p.tot, hlc: (p.hlc || []).map(i => i - 1), fitH: 4.6 }); T.put(s, Y0 + 0.19, T.BR);
+        if (nt) note(s, nt.s, 5.92);
+        const lp = kL && kL.parts.find(q => q.t === 'tab'); if (lp) { s.addText(clean(kL.title), { x: X0, y: 6.4, w: CW, h: 0.24, fontSize: 11, bold: true, color: NAVY }); const LT = tbl(lp.head.slice(-1), lp.body, { fs: 8 }); LT.put(s, 6.65, LT.BR); } }
+    }
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i]; if (c === kM || c === kL) continue;
+      const tabs = c.parts.filter(p => p.t === 'tab'), gs = c.parts.find(p => p.t === 'gauges'), hasImg = c.parts.some(p => p.t === 'svg' || p.t === 'img');
+      if (imgOnly(c)) {
+        if (c.kind !== 'half') { flush(); pend = [c]; flush(); continue; }
+        if (pend && pend.length && (pend.length >= 4 || (pend.length >= 2 && gkey(pend[0]) !== gkey(c)))) flush();
+        (pend = pend || []).push(c);
+        const same = pend.every(q => gkey(q) === gkey(pend[0])) && gkey(pend[0]);
+        const nx = cards[i + 1], cont = same && pend.length < 4 && imgOnly(nx) && nx.kind === 'half' && gkey(nx) === gkey(pend[0]);
+        if (pend.length >= 2 && !cont) flush();
+        continue;
+      }
       flush();
-      if (hasImg) chartIn(slide(sec.title, bd), Object.assign({}, c, { parts: c.parts.filter(p => p.t !== 'tab') }), X0, Y0, CW, YB - Y0);
-      if (gs) { const s = slide(c.title || sec.title, bd), gw = CW / Math.max(3, gs.gs.length); gs.gs.forEach((g, i) => { const x = X0 + i * gw; s.addText(String(g.title), { x, y: Y0 + 0.2, w: gw - 0.1, h: 0.5, fontSize: 11, bold: true, align: 'center', fit: 'shrink' }); const [iw, ih] = fit(g.w, g.h, gw - 0.3, 2.2); s.addImage({ data: g.url, x: x + (gw - iw) / 2, y: Y0 + 0.8, w: iw, h: ih }); s.addText([g.v, g.z, g.s].filter(Boolean).join('\n'), { x, y: Y0 + 0.9 + ih, w: gw - 0.1, h: 1.0, fontSize: 11, align: 'center', valign: 'top', fit: 'shrink' }); }); }
+      if (gs) { // gauges: this year on top, last year below; Income, Expenses and Recovery in the same columns
+        const s = slide(c.title || sec.title, bd), fy = (dash.fy || ''), kind = g => /recover/i.test(g.title) ? 2 : /expens/i.test(g.title) ? 1 : 0, rowOf = g => new RegExp(fy).test(g.title) ? 0 : 1;
+        const gw = CW / 3, gh = 2.85;
+        gs.gs.forEach(g => { const col = kind(g), row = rowOf(g), x = X0 + col * gw, y = Y0 + row * (gh + 0.3);
+          s.addText(String(g.title), { x, y, w: gw - 0.1, h: 0.42, fontSize: 13, bold: true, align: 'center', valign: 'middle', fit: 'shrink' });
+          const [iw, ih] = fit(g.w, g.h, gw - 0.6, 1.55); s.addImage({ data: g.url, x: x + (gw - 0.1 - iw) / 2, y: y + 0.45, w: iw, h: ih });
+          s.addText([g.v, g.z, g.s].filter(Boolean).join('\n'), { x, y: y + 0.5 + ih, w: gw - 0.1, h: 0.85, fontSize: 11, align: 'center', valign: 'top', fit: 'shrink' }); });
+        continue; }
+      if (hasImg) { pend = [Object.assign({}, c, { parts: c.parts.filter(p => p.t !== 'tab') })]; flush(); }
+      if (tabOnly(c)) { const g = GROUPS.find(r => r[0].test(c.title || ''));
+        if (g) { const items = []; let j = i; while (j < cards.length && tabOnly(cards[j]) && g[0].test(cards[j].title || '')) { const q = cards[j], nt = q.parts.find(x => x.t === 'note'); q.parts.filter(x => x.t === 'tab').forEach(p => items.push({ sub: q.title, head: p.head, body: p.body, tot: p.tot, hlc: p.hlc, note: nt && nt.s })); j++; }
+          if (items.length > 1) { tableGroup(g[1], items, bd); i = j - 1; continue; } } }
       tabs.forEach(p => { const nt = c.parts.find(q => q.t === 'note'); table(c.title || sec.title, p.head, p.body, { tot: p.tot, hlc: p.hlc, note: nt && nt.s, bd }); });
       const tx = c.parts.filter(p => p.t === 'txt'); if (tx.length && !tabs.length && !hasImg) { const s = slide(c.title || sec.title, bd); s.addText(tx.map(p => p.s).join('\n'), { x: X0, y: Y0, w: CW, h: 2, fontSize: 14 }); }
     }
@@ -3310,12 +3385,21 @@ async function buildPpt() {
   };
   const secs = rev || [];
   if (secs[0] && rvIds[0] === 'sum') doSec(secs[0]);
-  // ---- Income Statement and Balance Sheet (main lines and totals; detail rows collapsed)
+  // ---- Income Statement (revenue line by line, expenses as one "Total Expenses" line) and Balance Sheet (as in the app), each on one page
   if (FIN) for (const kind of ['is', 'bs']) {
-    const cols = finCols(kind), rows = finTree(kind).filter(r => r.cls !== 'ch' && !(r.anc || []).length), bd = BADGE[finBadgeKey()] || BADGE.mrs, e = finEnt();
+    const cols = finCols(kind), bd = BADGE[finBadgeKey()] || BADGE.mrs, e = finEnt(); let inExp = false;
+    const rows = finTree(kind).filter(r => { if (r.cls === 'ch') return false; if (kind !== 'is') return true;
+      if (r.cls === 'tot' && /^EXPENSES$/i.test(r.l.l)) { inExp = true; return true; } if (r.cls === 'net' || (r.cls === 'tot' && !(r.anc || []).length)) { inExp = false; return true; } return !inExp; });
     const body = [], tot = [];
-    rows.forEach(({ l, cls }) => { if (cls === 'hd') { body.push([{ content: l.l, colSpan: cols.length + 1 }]); tot.push(true); return; } body.push([l.l].concat(cols.map(c => { const v = c.g(l); return c.p ? fmtP(v) : fmtR(v); }))); tot.push(/tot|subt|net|cap/.test(cls || '')); });
-    table(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`, [['Line item'].concat(cols.map(c => c.h + (c.s ? ' ' + c.s : '')))], body, { tot, bd, sub: `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}. Main lines and totals; detail lines are collapsed.` });
+    rows.forEach(({ l, cls }) => { if (cls === 'hd') { body.push([{ content: l.l, colSpan: cols.length + 1 }]); tot.push(true); return; }
+      const lab = kind === 'is' && cls === 'tot' && /^EXPENSES$/i.test(l.l) ? 'TOTAL EXPENSES' : kind === 'is' && cls === 'tot' && /^REVENUE$/i.test(l.l) ? 'TOTAL REVENUE' : l.l;
+      body.push([lab].concat(cols.map(c => { const v = c.g(l); return c.p ? fmtP(v) : fmtR(v); }))); tot.push(/tot|subt|net|hd/.test(cls || '')); });
+    // the REVENUE total goes after its lines
+    if (kind === 'is') { const ri = body.findIndex(r => r[0] === 'TOTAL REVENUE'), ei = body.findIndex(r => r[0] === 'TOTAL EXPENSES'); if (ri >= 0 && ei > ri) { const [rr] = body.splice(ri, 1), [rt] = tot.splice(ri, 1); body.splice(ei - 1, 0, rr); tot.splice(ei - 1, 0, rt); body.splice(ri, 0, [{ content: 'REVENUE', colSpan: cols.length + 1 }]); tot.splice(ri, 0, true); } }
+    const T = tbl([['Line item'].concat(cols.map(c => c.h + (c.s ? ' ' + c.s : '')))], body, { tot, fitH: YB - Y0 - 0.55 });
+    const s = slide(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`, bd);
+    note(s, `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.${kind === 'is' ? ' Revenue line by line; expenses shown as one total.' : ''}`, Y0 - 0.12);
+    T.put(s, Y0 + 0.33, T.BR);
   }
   // ---- Graphs – Income Statement / Balance Sheet: the print-pack pages, one per slide
   if (FIN) for (const w of ['isg', 'bsg']) { try {
@@ -4106,7 +4190,7 @@ function rvTable(blk, opt) {
   const vtone = (r, i, v) => { if (!vcol.has(i) || typeof v !== 'number' || Math.abs(v) < 1e-9) return ''; const d = blk.vpos ? 1 : /expens|cost|salar|purchase/i.test(String(r.v[0] || '')) ? -vdir : vdir; return v * d > 0 ? ' fv' : ' uf'; };
   const grp = blk.group ? `<tr class="grp">${(() => { let c = 0; return blk.group.map(([t, n]) => { const on = [...Array(n)].some((_, j) => hl.has(c + j)); c += n; return `<th colspan="${n}" class="${on ? 'hlc' : ''}">${esc(t)}</th>`; }).join(''); })()}</tr>` : '';
   const head = blk.head ? `<thead>${grp}<tr>${blk.head.map((h, i) => `<th class="${i ? 'num' : ''}${hl.has(i) ? ' hlc' : ''}">${esc(rvTitle(h || ''))}</th>`).join('')}</tr></thead>` : '';
-  const isC = k => rvColl.has(k) || (!!window.__rvAllColl && !/:all$/.test(k));   // PowerPoint: detail rows folded, totals kept
+  const isC = k => window.__rvAllColl ? !/:all$|^kpi:/.test(k) : rvColl.has(k);   // PowerPoint: detail rows folded, totals kept, KPI matrix in full
   const body = blk.rows.filter(r => !(r.mem && [].concat(r.mem).some(isC))).map(r => {
     const f = String(r.v[0] == null ? '' : r.v[0]), rest = r.v.slice(1), sec = rest.every(x => x == null || x === '' || typeof x === 'string') && rest.some(x => x) && !blk.head;
     const tot = r.b || /^(total|grand total|net|gross profit|balance)/i.test(f.trim()), neg = v => typeof v === 'number' && v < 0;
@@ -4272,6 +4356,7 @@ function rvSecs() {
       Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => { if (b.t !== 'table') return b; const q = prev[base(b.title)]; if (!q || q.title === b.title || JSON.stringify(q.rows) !== JSON.stringify(b.rows)) return b;
         return Object.assign({}, b, { note: `⚠ These figures are identical to last month's review (${q.title}). This sheet in the ${REV.dash.month} review workbook may not have been refreshed.` + (b.note ? ' ' + b.note : ''), stale: true }); }); }); } }
   Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
+  if (S.capex) S.capex.blocks = S.capex.blocks.filter(b => !/^MRS Capital Budget vs Actual Expenditure/i.test(String(b.title || '')));   // removed at Den's request
   S.kpi = { id: 'kpi', title: 'KPI: Key Performance Areas', blocks: (() => { try { return kpiBlocks(); } catch (e) { return []; } })() };
   if (S.lsa) { try { const LE = rvLsaEntry(); if (LE) S.lsa.blocks = rvLsaBlocks(LE); } catch (e) { } }
   if (S.rdu) { try { S.rdu.blocks.unshift(rvRduBvA(S.rdu.blocks.find(b => b.t === 'table' && /reconciliation of rdu/i.test(T(b))))); } catch (e) { } }
@@ -5721,7 +5806,7 @@ async function revPrep(which) {
           if (el.tagName === 'FIGCAPTION') continue;
           if (el.classList.contains('rsub')) card.parts.push({ t: 'sub', s: el.textContent });
           else if (el.classList.contains('rleg')) card.parts.push({ t: 'leg', it: [...el.children].map(s => ({ s: s.textContent, c: rvRgb(getComputedStyle(s.querySelector('i')).backgroundColor), ln: s.querySelector('i').classList.contains('ln') })) });
-          else if (el.tagName === 'svg') card.parts.push(Object.assign({ t: 'svg' }, await rvSvgPng(el, 2.4)));
+          else if (el.tagName === 'svg') card.parts.push(Object.assign({ t: 'svg' }, await rvSvgPng(el, window.__rvHiRes || 2.4)));
           else if (el.classList.contains('tscroll')) { const tb = el.querySelector('table'); tb.querySelectorAll('.tog,.togsp').forEach(b => b.remove()); card.parts.push({ t: 'tab', head: tb.tHead ? [...tb.tHead.rows].map(r => [...r.cells].map(c => c.colSpan > 1 ? { content: c.textContent, colSpan: c.colSpan, styles: { halign: 'center' } } : c.querySelector('small') ? c.childNodes[0].textContent + '\n' + c.querySelector('small').textContent : c.textContent)) : null, hlc: tb.tBodies[0].rows[0] ? [...tb.tBodies[0].rows[0].cells].map((c, i) => c.classList.contains('hlc') ? i : -1).filter(i => i >= 0) : [], tone: [...tb.tBodies[0].rows].map(r => [...r.cells].map(c => c.classList.contains('fv') ? 1 : c.classList.contains('uf') ? -1 : 0)), body: [...tb.tBodies[0].rows].map(r => [...r.cells].map(c => c.textContent)), tot: [...tb.tBodies[0].rows].map(r => r.classList.contains('tot')) }); }
           else if (el.classList.contains('fbig')) card.parts.push({ t: 'txt', s: [...el.children].map(d => d.querySelector('span').textContent + ': ' + d.querySelector('b').textContent).join('     ') });
           else if (el.classList.contains('gauges')) { const gs = []; for (const g of el.querySelectorAll('.gauge')) gs.push(Object.assign({ title: g.querySelector('b').textContent, v: g.querySelector('.gv').textContent, z: g.querySelector('.gz').textContent, s: (g.querySelector('small') || {}).textContent || '' }, await rvSvgPng(g.querySelector('svg'), 2.4))); card.parts.push({ t: 'gauges', gs }); }
@@ -6813,4 +6898,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261209-114309';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261209-124720';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
