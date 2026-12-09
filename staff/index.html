@@ -292,12 +292,16 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{body{background:#fff}#view{border:0;box-shadow:none;padding:0}}
 .atag{display:inline-block;font:700 12px/1 "Hanken Grotesk",system-ui,sans-serif;letter-spacing:.08em;padding:5px 10px;border-radius:999px;vertical-align:middle;white-space:nowrap}.atag.priv{background:#ff5c8a;color:#fff}.atag.team{background:#7ee2a0;color:#0a2540}
+
+.kpictl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 8px;font-size:.9em}.kpictl select{margin-left:6px;padding:4px 6px;border-radius:8px;width:auto;max-width:340px;display:inline-block}
+table.rt.kpi td:nth-child(1),table.rt.kpi td:nth-child(3),table.rt.kpi thead tr:last-child th:nth-child(1),table.rt.kpi thead tr:last-child th:nth-child(3){text-align:left;white-space:normal}table.rt.kpi td:nth-child(3){min-width:260px;max-width:420px}table.rt.kpi td:nth-child(2){text-align:center}
+table.rt.kpileg td,table.rt.kpileg th{text-align:center;white-space:normal;min-width:90px}table.rt.kpileg td:first-child,table.rt.kpileg th:first-child{text-align:left}
 </style></head><body>
 <section class="band plate"><div class="wrap">
   <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><span class="atag team" title="Team version">TEAM</span><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns">
     <div class="addm" hidden><button class="btn" id="addb" aria-haspopup="menu" aria-expanded="false">+ Data Input ▾</button><div class="addmenu" id="addmenu" role="menu" hidden><label role="menuitem" for="file">Choose files…<span>PDF, CSV or workbook</span></label><label role="menuitem" for="dir">Choose a folder…<span>Reads every file in the folder and its subfolders</span></label></div></div><input id="file" type="file" accept="application/pdf,.pdf,.xlsx,.xlsm,.csv,text/csv" multiple hidden><input id="dir" type="file" webkitdirectory directory multiple hidden>
-    <button class="btn ghost" id="xl" hidden title="Every tab in one Excel file (the AFS tab has its own Excel download)">Download Excel (all tabs)</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
-    <div class="pbtns" id="pbtns"><button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button></div></div></div>
+    <button class="btn ghost" id="xl" hidden title="Every tab in one Excel file (the AFS tab has its own Excel download)">Download Excel</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
+    <div class="pbtns" id="pbtns"><button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button><button class="btn ghost" id="ppt" type="button" title="Every tab (except the AFS) as a PowerPoint presentation in the MRS Financial Review layout: highlights, graphs and tables, with tables collapsed to their totals">PPT presentation</button></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Monthly income and expenses"></svg></div>
   <div class="legend"><span><i style="background:var(--sky)"></i>Income</span><span><i style="background:var(--pink)"></i>Expenses</span><span><i style="background:#fff;border-radius:50%"></i>Net</span><span>Savings and transfers between your own accounts are kept out of both.</span></div>
@@ -306,7 +310,7 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
 <section class="band"><div class="wrap">
   <div class="bar"><div class="tabs" role="tablist" id="tabs">
     <button role="tab" data-t="sum">Dashboard</button><button role="tab" data-t="is" aria-selected="true">Income Statement</button><button role="tab" data-t="rv-stn">Station Income Statements</button><button role="tab" data-t="bs">Balance Sheet</button><button role="tab" data-t="isg">Graphs – Income Statement</button><button role="tab" data-t="bsg">Graphs – Balance Sheet</button></div>
-  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-sup">Suppliers</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button></div>
+  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-sup">Suppliers</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button><button role="tab" data-t="rv-kpi">KPI</button></div>
     <label class="chk" hidden><input type="checkbox" id="partial"></label><button class="chip2" id="lockb" type="button" title="Lock the app and forget the code on this device">🔒 Lock</button></div>
   <div id="view"></div>
 </div></section>
@@ -2969,7 +2973,7 @@ async function initDesktop() {
 function renderView() {
   { const fr = finSel.ent === 'fr', b = $('#badge'), src = fr ? 'mrsfr-badge.png' : 'mrs-badge.png'; if (b && !b.src.endsWith(src)) { b.src = src; b.alt = fr ? 'Mines Rescue Surface Fire Responder badge' : 'Mines Rescue Services badge'; } }
   document.querySelectorAll('#tabs button,#rtabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.t === tab)); 
-  const anyData = !!(SUM.months.length || (INV && INV.rows.length) || FIN || REV); $('#pbtns').hidden = false; $('#prall').disabled = !anyData; $('#prall').title = anyData ? 'All tabs with data in one PDF' : 'Add data first: nothing to print yet'; const okTab = ((tab === 'sum' || tab.startsWith('rv-')) && !!REV) || (['is', 'bs', 'isg', 'bsg'].includes(tab) && !!FIN); $('#pr1').disabled = !okTab; $('#pr1').title = okTab ? 'Save this tab as a print-ready PDF' : 'Open Income Statement, Balance Sheet, a Graphs tab or Dashboard to print it';
+  const anyData = !!(SUM.months.length || (INV && INV.rows.length) || FIN || REV); $('#pbtns').hidden = false; $('#prall').disabled = !anyData; if ($('#ppt')) $('#ppt').disabled = !(FIN || REV); $('#prall').title = anyData ? 'All tabs with data in one PDF' : 'Add data first: nothing to print yet'; const okTab = ((tab === 'sum' || tab.startsWith('rv-')) && !!REV) || (['is', 'bs', 'isg', 'bsg'].includes(tab) && !!FIN); $('#pr1').disabled = !okTab; $('#pr1').title = okTab ? 'Save this tab as a print-ready PDF' : 'Open Income Statement, Balance Sheet, a Graphs tab or Dashboard to print it';
   $('#view').innerHTML = tab === 'sum' ? revDash() : tab.startsWith('rv-') ? revSection(tab.slice(3)) : tab === 'is' ? stmtView('is') : tab === 'isg' ? graphsView('is') : tab === 'bsg' ? graphsView('bs') : tab === 'pct' ? tableView(true) : tab === 'gr' ? graphView() : tab === 'inv' ? invView(INV, { esc, R0, RC, owner: invOwner, inst: invInst }) : tab === 'ret' ? retView(RET, { esc, R0, RC, cat: retCat }) : tab === 'risk' ? riskView(RISK, { esc, R0, RC, life: riskLife, sec: riskSec }) : tab === 'liab' ? liabView(LIAB, { esc, R0, RC, cat: liabCat }) : tab === 'bs' ? stmtView('bs') : tab === 'tx' ? (SUM.months.length ? txView() : '<p class="muted">Nothing yet.</p>') : stView();
   enhanceSections();
   topForTab();
@@ -3036,7 +3040,7 @@ $('#view').addEventListener('change', e => {
   else if (e.target.dataset.k && e.target.value === '__new') { const k = e.target.dataset.k; renderView(); openNew([k]); }
   else if (e.target.dataset.k) { overrides[e.target.dataset.k] = e.target.value; saveOverrides(); refresh(); toast('Category saved for this payee.', 2500); }
 });
-const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-sup': 'Suppliers', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
+const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-sup': 'Suppliers', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', 'rv-kpi': 'KPI', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
 let pvBuf = null, pvName = '', deskWin = null;
 async function printPdf(which) {
   if (!which.length || (!SUM.months.length && !REV && !which.some(w => ['inv', 'is', 'bs', 'isg', 'bsg'].includes(w)))) return;
@@ -3065,6 +3069,133 @@ $('#pv').addEventListener('keydown', e => { if (e.key === 'Escape') closePv(); }
 $('#pvsave').addEventListener('click', async () => { if (!downloads || !pvBuf) return; try { await downloads.save({ filename: pvName, data: pvBuf.slice(0) }); toast('PDF saved. Open it and print (A4 landscape).', 4000); } catch (e) { if (e && e.code !== 'declined') toast('Could not save the PDF: ' + (e.message || e.code || e), 5000); } });
 $('#pvprint').addEventListener('click', async () => { if (!deskWin) return; try { await deskWin.window.print(); } catch (e) { toast('Could not open the print dialog: ' + (e.message || e), 5000); } });
 $('#pr1').addEventListener('click', () => printPdf([tab]));
+// ===== PPT presentation: every tab except the AFS, in the MRS Financial Review template layout (title slide + content slides with
+// the dark band, badge and "Confidential" on the right). Tables are collapsed to their totals where the app has + / − rows.
+const PPT_LIB = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+function pptLib() { return window.PptxGenJS ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = PPT_LIB; s.onload = () => res(); s.onerror = () => rej(new Error('the PowerPoint library did not load (check the internet connection)')); document.head.appendChild(s); }); }
+async function pptAsset(fn) { try { const b = await (await fetch(fn)).blob(); return await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); } catch (e) { return null; } }
+async function buildPpt() {
+  await pptLib();
+  const BADGE = window.__BADGE || {}, NAVY = '0A2540', BAND = '343437', W = 13.333, H = 7.5, X0 = 0.3, CW = 11.85, Y0 = 1.0, YB = 7.25;
+  const P = new PptxGenJS(); P.layout = 'LAYOUT_WIDE'; P.author = 'Mines Rescue Services'; P.company = 'Mines Rescue Services (Pty) Ltd';
+  const dash = (REV && REV.dash) || {}, mon = dash.month || (SUM.months.length ? SUM.months[SUM.months.length - 1] : ''), fy = dash.fy || ('F' + finSel.y);
+  P.title = `MRS Financial Review ${fy} – ${mon}`;
+  const [mark, motto, tbadge] = await Promise.all(['ppt-title-mark.jpg', 'ppt-title-motto.png', 'ppt-title-badge.jpg'].map(pptAsset));
+  // ---- title slide
+  { const s = P.addSlide(); s.background = { color: '000000' };
+    if (mark) s.addImage({ data: mark, x: 0.49, y: 0, w: 5.56, h: 7.5 });
+    if (motto) s.addImage({ data: motto, x: 0.34, y: -0.09, w: 11.0, h: 7.79 * 0.887 });
+    s.addText([{ text: 'MINES', options: { breakLine: true } }, { text: 'RESCUE', options: { color: 'FF0000', breakLine: true } }, { text: 'SERVICES', options: { breakLine: true } }, { text: 'South Africa', options: { fontFace: 'Great Vibes', bold: false } }],
+      { x: 1.05, y: 0.75, w: 6.2, h: 4.4, fontFace: 'Arial Black', fontSize: 50, color: 'FFFFFF', valign: 'top', paraSpaceAfter: 0, lineSpacingMultiple: 0.9 });
+    const k = (REV && REV.key) || '', nm = k ? ((+k.slice(5) + 5) % 12) + 1 : 0, words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+    const short = k ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+k.slice(5) - 1] + ' ' + k.slice(0, 4) : mon;
+    s.addShape(P.ShapeType.line, { x: 0.67, y: 5.22, w: 0, h: 1.92, line: { color: 'FFFFFF', width: 1.5 } });
+    s.addText([{ text: `YTD ${fy} Financial Performance`, options: { breakLine: true } }, { text: nm ? `For the ${words[nm]} month${nm > 1 ? 's' : ''} ${short} ended` : mon }], { x: 1.0, y: 5.35, w: 7.4, h: 1.5, fontFace: 'Calibri', fontSize: 24, color: 'FFFFFF', valign: 'top' });
+    if (tbadge) s.addImage({ data: tbadge, x: 8.45, y: 0.8, w: 4.36, h: 5.89 });
+    s.addText('Confidential', { x: 11.4, y: 6.55, w: 1.8, h: 0.3, fontSize: 9, color: 'BFBFBF', align: 'right' });
+    s.addText('Date Printed: ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), { x: 10.6, y: 6.88, w: 2.6, h: 0.25, fontSize: 8, color: 'BFBFBF', align: 'right' }); }
+  // ---- content slide in the template layout
+  // content masters in the template layout: dark band, badge and "Confidential" on the right (stored once per master)
+  const MAST = {};
+  const master = bd => { const b = bd || BADGE.mrs, k = b === BADGE.fr ? 'MRS_SFR' : 'MRS_MAIN'; if (MAST[k]) return k;
+    const objs = [{ rect: { x: 12.35, y: 0, w: 0.99, h: H, fill: { color: BAND }, line: { color: BAND } } }, { text: { text: 'Confidential', options: { x: 10.89, y: 4.43, w: 3.92, h: 0.4, rotate: 270, fontSize: 12, color: 'FFFFFF', align: 'center' } } }];
+    if (b && b.url) { const bh = 1.09, bw = Math.min(0.97, bh * b.w / b.h); objs.push({ image: { data: b.url, x: 12.35 + (0.99 - bw) / 2, y: 0.03, w: bw, h: bw * b.h / b.w } }); }
+    P.defineSlideMaster({ title: k, background: { color: 'FFFFFF' }, objects: objs }); MAST[k] = 1; return k; };
+  const slide = (title, bd) => { const s = P.addSlide({ masterName: master(bd) });
+    const fs = title.length > 70 ? 20 : title.length > 50 ? 24 : title.length > 36 ? 28 : 32;
+    s.addText(title, { x: 0.04, y: 0.02, w: 12.2, h: 0.8, fontFace: 'Calibri', fontSize: fs, bold: true, underline: { style: 'sng' }, color: '000000', valign: 'middle', fit: 'shrink' });
+    return s; };
+  const note = (s, t, y, w, x) => { if (t) s.addText(t, { x: x == null ? X0 : x, y, w: w || CW, h: 0.45, fontSize: 9, italic: true, color: '666666', valign: 'top', fit: 'shrink' }); };
+  const fit = (w, h, mw, mh) => { const r = Math.min(mw / w, mh / h); return [w * r, h * r]; };
+  const hx = c => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(c)); return m ? [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : Array.isArray(c) ? c.map(v => (+v).toString(16).padStart(2, '0')).join('') : '1B64BE'; };
+  const legend = (s, p, x, y, w) => { let xx = x; (p.it || []).forEach(it => { const tw = Math.min(w, 0.35 + String(it.s).length * 0.075); if (xx + tw > x + w) { xx = x; y += 0.25; } s.addShape(P.ShapeType.rect, { x: xx, y: y + (it.ln ? 0.09 : 0.05), w: 0.18, h: it.ln ? 0.04 : 0.13, fill: { color: hx(it.c) }, line: { color: hx(it.c) } }); s.addText(String(it.s), { x: xx + 0.2, y, w: tw - 0.2, h: 0.22, fontSize: 9, color: '444444', valign: 'middle' }); xx += tw + 0.1; }); return y + 0.27; };
+  // tables: header repeated, rows split over as many slides as needed
+  const cellTxt = c => c == null ? '' : typeof c === 'object' ? String(c.content == null ? '' : c.content) : String(c);
+  const table = (title, head, body, opt) => {
+    opt = opt || {}; const nc = Math.max(...(head || []).map(r => r.reduce((a, c) => a + ((c && c.colSpan) || 1), 0)), ...body.map(r => r.reduce((a, c) => a + ((c && c.colSpan) || 1), 0)), 1);
+    const fs = nc > 14 ? 7 : nc > 9 ? 8 : nc > 5 ? 9.5 : 11, rh = fs / 72 * 1.75;
+    // column widths from the longest text in each column (headings count less, as they wrap)
+    const L = Array(nc).fill(3); const lastH = (head || []).length ? head[head.length - 1] : [];
+    const meas = (r, wt) => { let c = 0; r.forEach(x => { const sp = (x && x.colSpan) || 1; if (sp === 1 && c < nc) L[c] = Math.max(L[c], Math.min(c ? 18 : 46, cellTxt(x).length * wt)); c += sp; }); };
+    meas(lastH, 0.55); body.forEach(r => meas(r, 1)); const sumL = L.reduce((a, v) => a + v, 0), cw = L.map(v => CW * v / sumL);
+    const HR = (head || []).map(r => r.map((c, i) => ({ text: cellTxt(c), options: { colspan: (c && c.colSpan) || 1, bold: true, color: 'FFFFFF', fill: { color: NAVY }, align: i || (c && c.colSpan > 1) ? 'center' : 'left', valign: 'middle' } })));
+    const BR = body.map((r, ri) => r.map((c, i) => { const t = cellTxt(c), neg = /^\(|^-\s*R|^−/.test(t.trim()); const num = /^[\s(−+\-]*R?\s*[\d\s.,]+%?\)?$|^[–\-−]$|^$/.test(t.trim()); return { text: t, options: { colspan: (c && c.colSpan) || 1, bold: !!(opt.tot && opt.tot[ri]) || !!(c && c.colSpan > 1), align: i && num ? 'right' : 'left', color: neg ? 'C0392B' : '1E1E1E', fill: { color: c && c.colSpan > 1 ? 'E8EEF4' : (opt.hlc || []).includes(i) ? 'DDEBF7' : ri % 2 ? 'F6F8FA' : 'FFFFFF' } } }; }));
+    const top = Y0 + (opt.sub ? 0.4 : 0), per = Math.max(4, Math.floor((YB - top - 0.45 - HR.length * rh * 1.3) / (rh * 1.18)));
+    for (let i = 0, n = 0; i < BR.length || (!BR.length && !n); i += per, n++) {
+      const s = slide(title + (n ? ' (continued)' : ''), opt.bd); if (opt.sub && !n) note(s, opt.sub, Y0 - 0.12);
+      s.addTable(HR.concat(BR.slice(i, i + per)), { x: X0, y: top, w: CW, colW: cw, fontSize: fs, fontFace: 'Calibri', border: { type: 'solid', pt: 0.5, color: 'D2DAE2' }, margin: 0.03, rowH: rh, autoPage: false });
+      if (i + per >= BR.length && opt.note) note(s, opt.note, YB - 0.42);
+      if (!BR.length) break;
+    }
+  };
+  // ---- the monthly review sections and the dashboard (prepared exactly as for the print pack, all + / − rows collapsed)
+  const rvIds = REV ? ['sum'].concat(REV_TABS.map(x => 'rv-' + x[0])) : [];
+  window.__rvAllColl = true; let rev = null;
+  try { rev = rvIds.length ? await revPrep(rvIds) : null; } finally { window.__rvAllColl = false; }
+  const doSec = (sec, bd) => {
+    // highlights
+    if (sec.kpis && sec.kpis.length) for (let i = 0; i < sec.kpis.length; i += 8) {
+      const s = slide(sec.title + (i ? ' (continued)' : ''), bd); note(s, sec.sub, Y0 - 0.12);
+      const ks = sec.kpis.slice(i, i + 8), cols = Math.min(4, ks.length), kw = (CW - (cols - 1) * 0.2) / cols, kh = 1.45;
+      ks.forEach((k, j) => { const x = X0 + (j % cols) * (kw + 0.2), y = Y0 + 0.45 + Math.floor(j / cols) * (kh + 0.25);
+        s.addShape(P.ShapeType.roundRect, { x, y, w: kw, h: kh, rectRadius: 0.08, fill: { color: 'EEF3F6' }, line: { color: 'C8D2DC', width: 0.75 } });
+        s.addText(String(k.l), { x: x + 0.12, y: y + 0.08, w: kw - 0.24, h: 0.32, fontSize: 12, color: '5A6470', bold: true, fit: 'shrink' });
+        s.addText(String(k.v), { x: x + 0.12, y: y + 0.4, w: kw - 0.24, h: 0.55, fontSize: 24, bold: true, color: k.dn ? 'C0392B' : NAVY, fit: 'shrink' });
+        s.addText(String(k.s || ''), { x: x + 0.12, y: y + 0.95, w: kw - 0.24, h: 0.45, fontSize: 9.5, color: '5A6470', valign: 'top', fit: 'shrink' }); });
+    }
+    // graphs (two half-width graphs per slide) and tables
+    let pend = null;
+    const flush = () => { if (!pend) return; const s = slide(sec.title, bd), bw = (CW - 0.3) / 2; pend.forEach((c, i) => chartIn(s, c, X0 + i * (bw + 0.3), Y0, bw, YB - Y0)); pend = null; };
+    const chartIn = (s, c, x, y, w, h) => { s.addText(String(c.title || ''), { x, y, w, h: 0.35, fontSize: 14, bold: true, color: NAVY, fit: 'shrink' }); let yy = y + 0.4;
+      const leg = c.parts.find(p => p.t === 'leg'); if (leg) yy = legend(s, leg, x, yy, w);
+      const nt = c.parts.find(p => p.t === 'note' || p.t === 'sub'); const img = c.parts.filter(p => p.t === 'svg' || p.t === 'img');
+      img.forEach(p => { const [iw, ih] = fit(p.w, p.h, w, (y + h - (nt ? 0.5 : 0.05) - yy) / img.length); s.addImage({ data: p.url, x: x + (w - iw) / 2, y: yy, w: iw, h: ih }); yy += ih + 0.05; });
+      if (nt) note(s, nt.s, Math.min(yy + 0.05, y + h - 0.45), w, x); };
+    for (const c of sec.cards || []) {
+      const hasImg = c.parts.some(p => p.t === 'svg' || p.t === 'img'), tabs = c.parts.filter(p => p.t === 'tab'), gs = c.parts.find(p => p.t === 'gauges');
+      if (hasImg && !tabs.length) { if (c.kind === 'half') { (pend = pend || []).push(c); if (pend.length === 2) flush(); } else { flush(); chartIn(slide(sec.title, bd), c, X0, Y0, CW, YB - Y0); } continue; }
+      flush();
+      if (hasImg) chartIn(slide(sec.title, bd), Object.assign({}, c, { parts: c.parts.filter(p => p.t !== 'tab') }), X0, Y0, CW, YB - Y0);
+      if (gs) { const s = slide(c.title || sec.title, bd), gw = CW / Math.max(3, gs.gs.length); gs.gs.forEach((g, i) => { const x = X0 + i * gw; s.addText(String(g.title), { x, y: Y0 + 0.2, w: gw - 0.1, h: 0.5, fontSize: 11, bold: true, align: 'center', fit: 'shrink' }); const [iw, ih] = fit(g.w, g.h, gw - 0.3, 2.2); s.addImage({ data: g.url, x: x + (gw - iw) / 2, y: Y0 + 0.8, w: iw, h: ih }); s.addText([g.v, g.z, g.s].filter(Boolean).join('\n'), { x, y: Y0 + 0.9 + ih, w: gw - 0.1, h: 1.0, fontSize: 11, align: 'center', valign: 'top', fit: 'shrink' }); }); }
+      tabs.forEach(p => { const nt = c.parts.find(q => q.t === 'note'); table(c.title || sec.title, p.head, p.body, { tot: p.tot, hlc: p.hlc, note: nt && nt.s, bd }); });
+      const tx = c.parts.filter(p => p.t === 'txt'); if (tx.length && !tabs.length && !hasImg) { const s = slide(c.title || sec.title, bd); s.addText(tx.map(p => p.s).join('\n'), { x: X0, y: Y0, w: CW, h: 2, fontSize: 14 }); }
+    }
+    flush();
+  };
+  const secs = rev || [];
+  if (secs[0] && rvIds[0] === 'sum') doSec(secs[0]);
+  // ---- Income Statement and Balance Sheet (main lines and totals; detail rows collapsed)
+  if (FIN) for (const kind of ['is', 'bs']) {
+    const cols = finCols(kind), rows = finTree(kind).filter(r => r.cls !== 'ch' && !(r.anc || []).length), bd = BADGE[finBadgeKey()] || BADGE.mrs, e = finEnt();
+    const body = [], tot = [];
+    rows.forEach(({ l, cls }) => { if (cls === 'hd') { body.push([{ content: l.l, colSpan: cols.length + 1 }]); tot.push(true); return; } body.push([l.l].concat(cols.map(c => { const v = c.g(l); return c.p ? fmtP(v) : fmtR(v); }))); tot.push(/tot|subt|net|cap/.test(cls || '')); });
+    table(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`, [['Line item'].concat(cols.map(c => c.h + (c.s ? ' ' + c.s : '')))], body, { tot, bd, sub: `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}. Main lines and totals; detail lines are collapsed.` });
+  }
+  // ---- Graphs – Income Statement / Balance Sheet: the print-pack pages, one per slide
+  if (FIN) for (const w of ['isg', 'bsg']) { try {
+    const M = SUM.months; let f = M.indexOf(gFrom), t = M.indexOf(gTo); if (f < 0) f = 0; if (t < 0) t = M.length - 1;
+    const doc = buildPrintPdf(window.jspdf.jsPDF, [w], SUM, STATUS, { rev: null, from: f, to: t, inv: INV, ret: null, risk: null, liab: null, isYe, bs: null, stmt: stmtPdf });
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(doc.output('arraybuffer')), verbosity: 0 }).promise;
+    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1.6 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: g, viewport: vp }).promise;
+      const top = Math.round(cv.height * 0.11), cc = document.createElement('canvas'); cc.width = cv.width; cc.height = cv.height - top - Math.round(cv.height * 0.05); cc.getContext('2d').drawImage(cv, 0, -top);   // drop the PDF page heading and footer
+      const s = slide(`${PLAB[w] || w} · ${entLabel()} · F${finSel.y}`, BADGE[finBadgeKey()] || BADGE.mrs), [iw, ih] = fit(cc.width, cc.height, CW, YB - Y0 + 0.1); s.addImage({ data: cc.toDataURL('image/jpeg', 0.85), x: X0 + (CW - iw) / 2, y: Y0 - 0.05, w: iw, h: ih }); }
+  } catch (e) { } }
+  secs.slice(rvIds[0] === 'sum' ? 1 : 0).forEach(sec => doSec(sec));
+  const name = `MRS-Financial-Review-${fy}-${String(mon).replace(/[^A-Za-z0-9]+/g, '-')}.pptx`;
+  let buf = await P.write({ outputType: 'arraybuffer' });
+  try { buf = await (await JSZip.loadAsync(buf)).generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } }); } catch (e) { }   // smaller file
+  return { buf, name };
+}
+async function pptRun() {
+  const b = $('#ppt'); if (b.disabled) return; const t0 = b.textContent; b.disabled = true; b.textContent = 'Building PPT…';
+  try { toast('Building the PowerPoint presentation… this takes a little while.', 6000); const r = await buildPpt();
+    if (downloads) { await downloads.save({ filename: r.name, data: r.buf }); toast('PowerPoint presentation saved: ' + r.name, 6000); }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.buf], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })); a.download = r.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast('PowerPoint presentation downloaded: ' + r.name, 6000); }
+  } catch (e) { if (!(e && e.code === 'declined')) toast('Could not build the PowerPoint: ' + (e.message || e.code || e), 7000); }
+  finally { b.disabled = false; b.textContent = t0; }
+}
+$('#ppt').addEventListener('click', pptRun);
+
 $('#prall').addEventListener('click', () => printPdf([].concat(REV ? ['sum'] : [], FIN ? ['is', 'bs', 'isg', 'bsg'] : [], REV ? REV_TABS.map(x => 'rv-' + x[0]) : [])));
 $('#xl').addEventListener('click', async () => {
   if (!downloads || (!TX.length && !FIN && !REV)) return;
@@ -3696,7 +3827,7 @@ function revSetAll(all) {
   REV = REVALL.data[k] || REVALL.data[REVALL.cur];
 }
 function revPick(k) { if (!REVALL || !REVALL.data[k]) return; REV = REVALL.data[k]; try { localStorage.setItem('mrs-rev-month', k); } catch (e) { } }
-const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['sup', 'Suppliers'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex']];
+const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['sup', 'Suppliers'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex'], ['kpi', 'KPI']];
 /* review data is loaded with the encrypted statements */
 const rvTitle = s => { s = String(s == null ? '' : s).trim(); if (s.length > 3 && s === s.toUpperCase() && /[A-Z]{3}/.test(s)) s = s.toLowerCase().replace(/(^|[\s(\/&:-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Ytd|Mrs|Sfr|Rdu|Cis|Ppe|Vat|Psa|Ho|Cen|Car|Eva|Ste|Wel|Lsa|Proto)\b/g, w => w.toUpperCase()); return s; };
 const rvR = v => { if (v == null || isNaN(v)) return '–'; const r = Math.round(v); if (r === 0) return '–'; const s = 'R ' + Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return r < 0 ? `(${s})` : s; };
@@ -3838,6 +3969,9 @@ function rvCell(v, k) {
   return Math.abs(v) >= 1000 ? rvR(v) : rvN(v);
 }
 const rvColl = new Set((() => { try { return JSON.parse(localStorage.getItem('mrs-rv-coll') || '[]'); } catch (e) { return []; } })());
+document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-rvfilt="kpi"]'); if (!s) return; const E = kpiEntry(); if (!E) return; const G = E.rows.filter(r => r.kind === 'grp').map(r => 'kpi:' + r.b), v = s.value;
+  rvColl.delete('kpi:all'); G.forEach(g => rvColl.delete(g)); if (v === 'tot') rvColl.add('kpi:all'); else if (v === 'grp') G.forEach(g => rvColl.add(g)); else if (v !== 'all') G.forEach(g => { if (g !== 'kpi:' + v) rvColl.add(g); });
+  window.__kpiFilt = v; try { localStorage.setItem('mrs-rv-coll', JSON.stringify([...rvColl])); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); const n = document.querySelector('[data-rvfilt="kpi"]'); if (n) n.value = v; });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rvtog]'); if (!b) return; e.stopPropagation(); const k = b.dataset.rvtog; rvColl.has(k) ? rvColl.delete(k) : rvColl.add(k); try { localStorage.setItem('mrs-rv-coll', JSON.stringify([...rvColl])); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); }, true);
 function rvTable(blk, opt) {
   opt = opt || {}; if (!blk.rows.length) return '';
@@ -3850,12 +3984,13 @@ function rvTable(blk, opt) {
   const vtone = (r, i, v) => { if (!vcol.has(i) || typeof v !== 'number' || Math.abs(v) < 1e-9) return ''; const d = blk.vpos ? 1 : /expens|cost|salar|purchase/i.test(String(r.v[0] || '')) ? -vdir : vdir; return v * d > 0 ? ' fv' : ' uf'; };
   const grp = blk.group ? `<tr class="grp">${(() => { let c = 0; return blk.group.map(([t, n]) => { const on = [...Array(n)].some((_, j) => hl.has(c + j)); c += n; return `<th colspan="${n}" class="${on ? 'hlc' : ''}">${esc(t)}</th>`; }).join(''); })()}</tr>` : '';
   const head = blk.head ? `<thead>${grp}<tr>${blk.head.map((h, i) => `<th class="${i ? 'num' : ''}${hl.has(i) ? ' hlc' : ''}">${esc(rvTitle(h || ''))}</th>`).join('')}</tr></thead>` : '';
-  const body = blk.rows.filter(r => !(r.mem && rvColl.has(r.mem))).map(r => {
+  const isC = k => rvColl.has(k) || (!!window.__rvAllColl && !/:all$/.test(k));   // PowerPoint: detail rows folded, totals kept
+  const body = blk.rows.filter(r => !(r.mem && [].concat(r.mem).some(isC))).map(r => {
     const f = String(r.v[0] == null ? '' : r.v[0]), rest = r.v.slice(1), sec = rest.every(x => x == null || x === '' || typeof x === 'string') && rest.some(x => x) && !blk.head;
     const tot = r.b || /^(total|grand total|net|gross profit|balance)/i.test(f.trim()), neg = v => typeof v === 'number' && v < 0;
-    return `<tr class="${tot ? 'tot' : ''}${r.v.slice(1).every(x => x == null || x === '') ? ' rsec' : ''}">${Array.from({ length: nc }, (_, i) => { const v = r.v[i]; const vt = vtone(r, i, v); return `<td class="${i ? 'num' : ''}${typeof v === 'string' ? ' s' : ''}${vt || (neg(v) && !blk.noneg ? ' neg' : '')}${hl.has(i) ? ' hlc' : ''}">${!i && r.tg ? `<button class="tog" data-rvtog="${esc(r.tg)}" aria-expanded="${!rvColl.has(r.tg)}" aria-label="${rvColl.has(r.tg) ? 'Expand' : 'Collapse'} ${esc(f)}">${rvColl.has(r.tg) ? '+' : '−'}</button>` : !i && r.mem ? '<span class="togsp"></span>' : ''}${rvCell(v, r.k[i])}</td>`; }).join('')}</tr>`;
+    return `<tr class="${tot ? 'tot' : ''}${r.v.slice(1).every(x => x == null || x === '') ? ' rsec' : ''}">${Array.from({ length: nc }, (_, i) => { const v = r.v[i]; const vt = vtone(r, i, v); return `<td class="${i ? 'num' : ''}${typeof v === 'string' ? ' s' : ''}${vt || (neg(v) && !blk.noneg ? ' neg' : '')}${hl.has(i) ? ' hlc' : ''}">${!i && r.tg ? `<button class="tog" data-rvtog="${esc(r.tg)}" aria-expanded="${!isC(r.tg)}" aria-label="${isC(r.tg) ? 'Expand' : 'Collapse'} ${esc(f)}">${isC(r.tg) ? '+' : '−'}</button>` : !i && r.mem ? '<span class="togsp"></span>' : ''}${rvCell(v, r.k[i])}</td>`; }).join('')}</tr>`;
   }).join('');
-  return `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption><div class="tscroll"><table class="rt">${head}<tbody>${body}</tbody></table></div>${blk.note ? `<p class="rnote"${blk.stale ? ' style="color:var(--bad);font-weight:600"' : ''}>${esc(blk.note)}</p>` : ''}</figure>`;
+  return `<figure class="rcard rtab wide"><figcaption>${esc(rvTitle(blk.title))}</figcaption>${blk.ctl || ''}<div class="tscroll"><table class="rt ${blk.cls || ''}">${head}<tbody>${body}</tbody></table></div>${blk.note ? `<p class="rnote"${blk.stale ? ' style="color:var(--bad);font-weight:600"' : ''}>${esc(blk.note)}</p>` : ''}</figure>`;
 }
 function rvImg(blk) { return `<figure class="rcard wide rimg"><figcaption>${esc(blk.title)}</figcaption><a href="${esc(blk.src)}" target="_blank" rel="noopener"><img src="${esc(blk.src)}" alt="${esc(blk.title)}"></a><p class="rnote">${esc(blk.note)} Tap to open full size.</p></figure>`; }
 // ----- Forecast: chosen columns, prior-year and budget variances, and a graph of the chosen columns
@@ -4015,6 +4150,7 @@ function rvSecs() {
       Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => { if (b.t !== 'table') return b; const q = prev[base(b.title)]; if (!q || q.title === b.title || JSON.stringify(q.rows) !== JSON.stringify(b.rows)) return b;
         return Object.assign({}, b, { note: `⚠ These figures are identical to last month's review (${q.title}). This sheet in the ${REV.dash.month} review workbook may not have been refreshed.` + (b.note ? ' ' + b.note : ''), stale: true }); }); }); } }
   Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
+  S.kpi = { id: 'kpi', title: 'KPI: Key Performance Areas', blocks: (() => { try { return kpiBlocks(); } catch (e) { return []; } })() };
   if (S.lsa) { try { const LE = rvLsaEntry(); if (LE) S.lsa.blocks = rvLsaBlocks(LE); } catch (e) { } }
   if (S.rdu) { try { S.rdu.blocks.unshift(rvRduBvA(S.rdu.blocks.find(b => b.t === 'table' && /reconciliation of rdu/i.test(T(b))))); } catch (e) { } }
   return REV.__secs = S;
@@ -4059,6 +4195,7 @@ function rvHl(id) {
     return { h: `Purchases F${P.cy} to ${P.last.split('-').reverse().join('/')}: ${rvM(ytd)}${ch == null ? '' : `, ${ch >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(ch * 100))}% on the same months of F${P.py}`}`, sub: `Receipts less returns, from the SAGE Purchase Order History Report (transactions to ${P.last.split('-').reverse().join('/')}).`,
       t: [{ l: `Purchases F${P.cy} YTD`, v: rvM(ytd), s: [`Same months F${P.py}: ${rvM(P.same)}`], c: ch == null ? null : [(ch >= 0 ? '+' : '−') + Math.abs(ch * 100).toFixed(1) + '%', ch <= 0 ? 'up' : 'dn'] }, { l: 'Suppliers used', v: String(P.cnt[P.cy].sup), s: [`F${P.py} same months: ${P.cnt[P.py].sup}`], c: null }, { l: 'Purchase orders', v: String(P.cnt[P.cy].po), s: [`F${P.py} same months: ${P.cnt[P.py].po}`], c: null }, { l: 'Largest supplier', v: top ? rvTitle(top.n).replace(/\s*\(pty\)\s*ltd\.?|\s+ltd\.?$/ig, '').trim() : '–', s: [ts == null ? '' : `${Math.round(ts * 100)}% of F${P.cy} purchases`], c: null }] }; }
   if (id === 'lsa' && rvLsaEntry()) return rvLsaHl(rvLsaEntry());
+  if (id === 'kpi') return kpiHl();
   if (id === 'lsa') return { h: `${REV.dash.month}: LSA fees budget`, sub: 'LSA fees budget, from the monthly review workbook.', t: [] };
   if (id === 'stn') {
     const E = EXT && EXT.soe; let L = [];
@@ -4123,7 +4260,7 @@ async function extLoad() {
   // newer layout first (capex with Actual and Committed), then the latest date
   const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : 1;
   const out = {}, add = x => { if (!x) return; if (x.rev && x.rev.data) { const R = out.rev = out.rev || { data: {}, img: {} }; for (const [k, e] of Object.entries(x.rev.data)) { const o = R.data[k]; if (!o || (e.date || '') > (o.date || '')) { R.data[k] = e; Object.assign(R.img, x.rev.img || {}); } } }
-    for (const pk of ['rdu', 'lsa']) if (x[pk] && x[pk].data) { const D = out[pk] = out[pk] || { data: {} }; for (const [k, e] of Object.entries(x[pk].data)) { const o = D.data[k]; if (!o || (e.date || '') > (o.date || '')) D.data[k] = e; } }
+    for (const pk of ['rdu', 'lsa', 'kpi']) if (x[pk] && x[pk].data) { const D = out[pk] = out[pk] || { data: {} }; for (const [k, e] of Object.entries(x[pk].data)) { const o = D.data[k]; if (!o || (e.date || '') > (o.date || '')) D.data[k] = e; } }
     for (const k of ['soe', 'cap', 'po', 'fin']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
   try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
@@ -4135,18 +4272,18 @@ async function extLoad() {
   return out;
 }
 function extEnsure() {
-  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if ((EXT.rdu || EXT.lsa) && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-rdu', 'rv-lsa', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
+  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if ((EXT.rdu || EXT.lsa || EXT.kpi) && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-rdu', 'rv-lsa', 'rv-kpi', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
   return EXT_P;
 }
 async function extSave(part, obj) {
   let cur = {}; try { cur = JSON.parse(localStorage.getItem('mrs-extras') || '{}') || {}; } catch (e) { }
   if (part === 'rev') { const R = cur.rev && cur.rev.data ? cur.rev : { data: {}, img: {} }; Object.assign(R.data, obj.data); Object.assign(R.img, obj.img || {}); obj = R; }
-  if (part === 'rdu' || part === 'lsa') { const R = cur[part] && cur[part].data ? cur[part] : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
+  if (part === 'rdu' || part === 'lsa' || part === 'kpi') { const R = cur[part] && cur[part].data ? cur[part] : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
   cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { try { const c2 = Object.assign({}, cur); if (c2.rev) c2.rev = { data: c2.rev.data, img: {} }; if (c2.lsa && c2.lsa.data) c2.lsa = { data: Object.fromEntries(Object.entries(c2.lsa.data).map(([k, v]) => [k, Object.assign({}, v, { img: null })])) }; localStorage.setItem('mrs-extras', JSON.stringify(c2)); } catch (e2) { } }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
-  await extEnsure(); if ((part === 'rdu' || part === 'lsa') && EXT && EXT[part]) { Object.assign(EXT[part].data, obj.data); obj = EXT[part]; } if ((part === 'rdu' || part === 'lsa') && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
+  await extEnsure(); if ((part === 'rdu' || part === 'lsa' || part === 'kpi') && EXT && EXT[part]) { Object.assign(EXT[part].data, obj.data); obj = EXT[part]; } if ((part === 'rdu' || part === 'lsa' || part === 'kpi') && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
 }
-window.__extGet = async () => { await extEnsure(); return { rdu: (EXT && EXT.rdu) || null, lsa: (EXT && EXT.lsa) || null, soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
+window.__extGet = async () => { await extEnsure(); return { rdu: (EXT && EXT.rdu) || null, lsa: (EXT && EXT.lsa) || null, kpi: (EXT && EXT.kpi) || null, soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
 // ===== Monthly Financial Review workbook dropped on Data Input: becomes that month's review (Dashboard and review tabs)
 async function revImgData(u8, path) {
   try { const bm = await createImageBitmap(new Blob([u8], { type: /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' })); const sc = Math.min(1, 1400 / bm.width), cv = document.createElement('canvas'); cv.width = Math.round(bm.width * sc); cv.height = Math.round(bm.height * sc); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); }
@@ -4393,6 +4530,58 @@ function rvLsaHl(E) {
     t: [{ l: 'LSA Balance Available', v: rvM(M.close), s: [`Opening ${rvM(M.open)}; as per recon & GL`], c: null }, { l: 'Fees Recovered YTD', v: rvM(fees), s: ['Proto, SFR and host mine fees'], c: null },
       { l: 'Expenses YTD', v: rvM(exp), s: ['Per the ledger'], c: null }, { l: 'Surplus / (Deficit) YTD', v: rvM(sur), s: ['Fees recovered less expenses'], c: sur < 0 ? ['Deficit', 'dn'] : null },
       { l: 'Ledgers vs Recon', v: M.diff == null ? '–' : `R ${Math.abs(M.diff).toFixed(2).replace('.', ',')}`, s: ['MRS 2203 less MRSFR 2202 vs recon (rounding)'], c: null }] };
+}
+// ===== KPI: "MRS - KPI New Performance Assessment Template Cyyyy" workbook dropped on Data Input (sheet "KPA Structure")
+const KPI_NAME = /(^|[^a-z])kpi([^a-z]|$)|performance assessment/i;
+function extKpi(sheets, name) {
+  const sh = sheets.find(s => /^kpa structure$/i.test(extTxt(s.name))); if (!sh) return null;
+  const R = sh.rows, N = x => typeof x === 'number' && isFinite(x) ? x : (x != null && x !== '' && isFinite(+x) ? +x : null), T = x => extTxt(x);
+  let cy = (String(name || '').match(/\bC(20\d\d)\b/i) || [])[1]; if (!cy) { const ys = sheets.map(s => +((T(s.name).match(/\bC(20\d\d)\b/) || [])[1] || 0)).filter(Boolean); cy = ys.length ? String(Math.max(...ys) + 1) : String(new Date().getFullYear()); }
+  // rating scale legend: D4:H5 (numbers on row 4, % of target on row 5)
+  const leg = [3, 4, 5, 6, 7].map(c => ({ n: T((R[3] || [])[c]), s: T((R[4] || [])[c]).replace(/\s+/g, ' ').trim() })).filter(x => x.n || x.s);
+  const heads = Array.from({ length: 10 }, (_, i) => T((R[2] || [])[13 + i]) || ['CAR', 'EVA', 'STE', 'WEL', 'MRS'][i % 5]);
+  const rows = []; let chk = null;
+  for (let i = 5; i < R.length; i++) {
+    const r = R[i] || [], a = T(r[0]), b = T(r[1]), c = T(r[2]), j = N(r[9]), v = Array.from({ length: 10 }, (_, k) => N(r[13 + k]));
+    if (/check/i.test(c)) { chk = { row: i + 1, l: c, v }; break; }
+    if (!c && !b && v.every(x => x == null)) continue;
+    if (/^open$/i.test(c) && v.every(x => !x) && !j) continue;
+    const kind = /^total$/i.test(c) ? 'tot' : /^[A-Z]$/.test(b) ? 'grp' : 'item';
+    rows.push({ row: i + 1, a, b, c, j, v, kind });
+  }
+  if (!rows.length) return null;
+  return { key: 'C' + cy, cy: 'C' + cy, leg, heads, rows, chk };
+}
+function kpiEntry() { const D = EXT && EXT.kpi && EXT.kpi.data; if (!D) return null; const k = Object.keys(D).sort().pop(); return k ? D[k] : null; }
+function kpiChk(E) { const c = E && E.chk; if (!c) return { ok: null, txt: 'The check row (CHECK – MUST BE ZERO) was not found on the KPA Structure sheet.' }; const bad = c.v.map((x, i) => [x, i]).filter(([x]) => x != null && Math.abs(x) > 1e-6);
+  if (!bad.length) return { ok: true, txt: `✓ In balance: every check on row ${c.row} (CHECK – MUST BE ZERO) is zero, so the KPA Structure agrees to the MRS Assessment Template.` };
+  const H = E.heads, lab = i => (i < 5 ? 'YTD rating ' : 'Weighted rating ') + H[i]; return { ok: false, txt: `⚠ NOT IN BALANCE: the checks on row ${c.row} must be zero but are not: ${bad.map(([x, i]) => `${lab(i)} ${(+x.toFixed(3))}`).join('; ')}. Check the KPA Structure against the MRS Assessment Template.` }; }
+function kpiBlocks() {
+  const E = kpiEntry(), ttl = 'KPI: Key Performance Area Matrix';
+  if (!E) return [{ t: 'table', title: ttl, rows: [{ v: ['Not loaded yet: drop the "MRS - KPI New Performance Assessment Template Cyyyy" workbook on Data Input (PRIVATE app) to show the KPI matrix.'], k: ['raw'] }] }];
+  const f0 = x => x == null ? null : String(Math.round(x * 100) / 100 === Math.round(x) ? Math.round(x) : x.toFixed(0)), f2 = x => x == null ? null : x.toFixed(2), pc = x => x == null ? null : (Math.round(x * 1000) / 10) + '%';
+  const leg = { t: 'table', title: 'Rating Scale (YTD % of Target)', cls: 'kpileg', group: [['', 1], ['Rating', E.leg.length]], head: ['Rating'].concat(E.leg.map(x => x.n)), rows: [{ v: ['% of Target'].concat(E.leg.map(x => x.s)), k: Array(E.leg.length + 1).fill('raw') }] };
+  let g = null; const rows = [];
+  for (const r of E.rows) {
+    const v = [r.kind === 'grp' ? r.a || r.c : '', r.b || '', r.kind === 'grp' ? r.c : r.kind === 'tot' ? 'TOTAL' : r.c, pc(r.j)].concat(r.v.slice(0, 5).map(f0), r.v.slice(5).map(f2));
+    const k = Array(v.length).fill('raw');
+    if (r.kind === 'grp') { g = 'kpi:' + r.b; rows.push({ v, k, b: true, tg: g, mem: ['kpi:all'] }); }
+    else if (r.kind === 'tot') { g = null; rows.push({ v, k, b: true, tg: 'kpi:all' }); }
+    else rows.push({ v, k, mem: g ? [g, 'kpi:all'] : ['kpi:all'] });
+  }
+  const C = kpiChk(E);
+  if (E.chk) rows.push({ v: ['', '', 'Check – must be zero', ''].concat(E.chk.v.slice(0, 5).map(x => x == null ? null : String(+x.toFixed(3))), E.chk.v.slice(5).map(x => x == null ? null : String(+x.toFixed(3)))), k: Array(14).fill('raw'), b: true });
+  const grpIds = E.rows.filter(r => r.kind === 'grp');
+  const ctl = `<div class="kpictl"><label>Show <select data-rvfilt="kpi"><option value="all">All KPAs, expanded</option>${grpIds.map(r => `<option value="${esc(r.b)}">${esc(r.b)}: ${esc(r.c)}</option>`).join('')}<option value="grp">KPA totals only</option><option value="tot">Grand total only</option></select></label><span class="muted">or use + / − on the totals</span></div>`;
+  const H = E.heads;
+  return [leg, { t: 'table', title: `Key Performance Area Matrix · ${E.cy} YTD`, cls: 'kpi', ctl, group: [['', 4], ['YTD Rating', 5], ['YTD Rating after Applying Weighting', 5]],
+    head: ['KPA', 'No', 'Key Performance Area (KPA)', 'KPA Weighting'].concat(H.slice(0, 5), H.slice(5)), hlc: [8, 13], rows, stale: C.ok === false,
+    note: `${C.txt} From ${E.src || 'the KPI assessment workbook'} (sheet "KPA Structure", columns A–C, J and N–W). Ratings are 1 to 5 per the rating scale; the weighted rating is the KPA weighting × the rating.` }];
+}
+function kpiHl() {
+  const E = kpiEntry(); if (!E) return null; const T = E.rows.find(r => r.kind === 'tot'); if (!T) return null; const H = E.heads, C = kpiChk(E);
+  return { h: `${E.cy} YTD KPI: MRS weighted rating ${T.v[9] != null ? T.v[9].toFixed(2) : '–'} out of 5`, sub: 'Key Performance Area Matrix (Operational, Financial Management and Reporting, Governance) from the KPI assessment workbook loaded on Data Input.',
+    t: [5, 6, 7, 8, 9].map(i => ({ l: `${H[i]} Weighted Rating`, v: T.v[i] != null ? T.v[i].toFixed(2) : '–', s: [`Rating total ${T.v[i - 5] != null ? Math.round(T.v[i - 5]) : '–'}`], c: null })).concat([{ l: 'Checks (row ' + ((E.chk || {}).row || 38) + ')', v: C.ok ? 'In balance' : C.ok === false ? 'Not in balance' : '–', s: [C.ok ? 'All checks are zero' : 'Must be zero'], c: C.ok === false ? ['Check', 'dn'] : null }]) };
 }
 function extPo(sheets) {
   const sh = sheets.find(s => /^data$/i.test(extTxt(s.name))); if (!sh) return null;
@@ -5035,6 +5224,7 @@ window.__extTake = async files => {
   for (const f of files) {
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /review/i.test(f.name) && window.REVPARSE) { try { const r = await revFromFile(f); const k = Object.keys(r.data)[0]; await extSave('rev', r); msgs.push(`Monthly Review: ${r.data[k].month} from ${f.name}`); used.push(f); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } continue; }
     if (/\.pdf$/i.test(f.name)) { let isL = LSA_NAME.test(f.name); if (!isL) { try { isL = await lsaPeek(f); } catch (e) { } } if (isL) { try { const r = await extLsaPdf(f); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('lsa', { data: { [r.key]: r } }); msgs.push(`LSA Fees: recon to ${r.month} from ${f.name}`); used.push(f); } else msgs.push(`${f.name}: not read as an LSA recon`); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } } continue; }
+    if (/\.(xlsx|xlsm)$/i.test(f.name) && KPI_NAME.test(f.name)) { try { const W0 = await WS(f), r = extKpi(W0.sheets, f.name); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('kpi', { data: { [r.key]: r } }); const C = kpiChk(r); msgs.push(`KPI: ${r.cy} YTD from ${f.name}${C.ok === false ? ' – ⚠ checks on row ' + r.chk.row + ' not zero' : ''}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /(^|[^a-z])(rdu|cis)([^a-z]|$)|drill unit/i.test(f.name)) { try { const W0 = await WS(f), r = extRdu(W0.sheets); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('rdu', { data: { [r.key]: r } }); msgs.push(`RDU & CIS Budget vs Actual: YTD ${r.month} from ${f.name}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
     if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital|purchase|order.?history|trust/i.test(f.name)) continue;
     let W; try { W = await WS(f); } catch (e) { continue; }
@@ -5179,6 +5369,7 @@ function srcFilesPanel() {
   R.push(['Capex: Alternative Budget Summary', E.cap ? esc(E.cap.src || '') : '<span class="muted">not loaded yet</span>', E.cap ? d(E.cap.date) : '–', 'Capital F20xx onwards (sheet “Alternative Budget Summary”)']);
   const lt = P => P && P.data ? Object.values(P.data).sort((a, b) => a.key < b.key ? -1 : 1).pop() : null, ru = lt(E.rdu), ls = lt(E.lsa);
   R.push(['RDU & CIS: Budget vs Actual (RDU & CIS tab)', ru ? `${esc(ru.src || '')} <span class="muted">(YTD ${esc(ru.month || ru.key)})</span>` : '<span class="muted">not loaded yet</span>', ru ? d(ru.date) : '–', 'CIS & RDU - F20xx BUDGET vs F20xx ACTUAL workbook (sheet “SUMMARY”)']);
+  { const kp = lt(E.kpi); R.push(['KPI (KPI tab)', kp ? `${esc(kp.src || '')} <span class="muted">(${esc(kp.cy)} YTD)</span>` : '<span class="muted">not loaded yet</span>', kp ? d(kp.date) : '–', 'MRS - KPI New Performance Assessment Template Cyyyy workbook (sheet “KPA Structure”)']); }
   R.push(['LSA Fees (LSA tab)', ls ? `${esc(ls.src || '')} <span class="muted">(recon to ${esc(ls.month || ls.key)})</span>` : '<span class="muted">not loaded yet</span>', ls ? d(ls.date) : '–', 'F20xx - 2202 & 2203 LSA RECONS - dd-mm-yyyy.pdf (signed LSA recon with the G/L listings)']);
   const S = SRC || { afs: [] };
   if (S.afs.length) S.afs.forEach(f => R.push([`AFS: ${f.ent === 'MRSFR' ? 'MRSFR' : f.ent === 'TRUST' ? 'Trust' : 'MRS'} trial balance`, esc(f.name || ''), d(f.date), f.ent === 'TRUST' ? 'Trust trial balance' : 'STATEMENT OF EARNINGS F20xx - ' + (f.ent === 'MRSFR' ? 'MRSFR' : 'MRS') + ' Company Stand-alone (TB sheet)']));
@@ -5205,7 +5396,7 @@ function revSection(id) {
   const s = rvSec(id); if (!s) return '<p class="muted">Section not found.</p>';
   const pre = id === 'stn' ? stnTable() : id === 'fc' ? rvPlChart(true) : id === 'subs' ? rvSubsRec() : id === 'sup' ? supView() : '';
   const post = id === 'capex' ? capAlt() : '';
-  return `${rvHead(s.title, `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Amounts in Rand; hover any bar for its figures.`)}<div class="rgrid">${pre}${s.blocks.map(rvBlock).join('')}${post}</div>`;
+  return `${rvHead(s.title, id === 'kpi' ? `MRS performance assessment · ${(kpiEntry() || {}).cy || ''} YTD. Ratings 1 to 5 against target; weighted ratings = KPA weighting × rating.` : `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Amounts in Rand; hover any bar for its figures.`)}<div class="rgrid">${pre}${s.blocks.map(rvBlock).join('')}${post}</div>`;
 }
 // semicircle gauge with the review workbook's coloured bands
 const GCOL = { Red: 'var(--st-crit)', Orange: 'var(--st-ser)', Yellow: 'var(--st-warn)', Green: 'var(--st-good)' };
@@ -6490,4 +6681,4 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261208-184105';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261209-102028';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
