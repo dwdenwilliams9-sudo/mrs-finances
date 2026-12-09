@@ -3775,7 +3775,7 @@ function allTabsSheets(wb) {
       if (D.pl && D.pl.series) nc = Math.max(nc, chart(X, Object.assign({ title: D.pl.title || 'Profit/(Loss) excl interco and tax by month' }, D.pl)));
       if (D.debt && D.debt.months) { ttl(X, 'Debtors balances and receipts'); hdr(X, ['Month'].concat(D.debt.months)); Object.keys(D.debt).filter(k => Array.isArray(D.debt[k]) && k !== 'months').forEach(k => put(X, [({ bal: 'Debtors balance', rec: 'Receipts' })[k] || k].concat(D.debt[k]), [''].concat(D.debt[k].map(v => Math.abs(v) <= 1.5 && v !== 0 ? 'p' : 'r')))); nc = Math.max(nc, D.debt.months.length + 1); }
       if (D.fcst && D.fcst.hist) { ttl(X, 'Profit/(Loss) forecast (excl interco and tax)', 'R million; growth on the prior year.'); hdr(X, ['Year', 'Profit (R mil)', 'Growth']); D.fcst.hist.forEach(h => put(X, h, ['', 'n', 'p'])); }
-      [D.pyIE, D.pyRec].forEach(b => { if (b) nc = Math.max(nc, table(X, b)); });
+      rvPyAdd(D).forEach(b => { if (b) nc = Math.max(nc, table(X, b)); });
     }
     widen(X, nc); X.getColumn(3).width = Math.max(X.getColumn(3).width || 0, 18);
   }
@@ -4087,6 +4087,14 @@ document.addEventListener('change', e => { const s = e.target.closest && e.targe
   rvColl.delete('kpi:all'); G.forEach(g => rvColl.delete(g)); if (v === 'tot') rvColl.add('kpi:all'); else if (v === 'grp') G.forEach(g => rvColl.add(g)); else if (v !== 'all') G.forEach(g => { if (g !== 'kpi:' + v) rvColl.add(g); });
   window.__kpiFilt = v; try { localStorage.setItem('mrs-rv-coll', JSON.stringify([...rvColl])); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); const n = document.querySelector('[data-rvfilt="kpi"]'); if (n) n.value = v; });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rvtog]'); if (!b) return; e.stopPropagation(); const k = b.dataset.rvtog; rvColl.has(k) ? rvColl.delete(k) : rvColl.add(k); try { localStorage.setItem('mrs-rv-coll', JSON.stringify([...rvColl])); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); }, true);
+// Prior years comparison tables: add the current year's YTD figures (from the dashboard gauges) as the last column
+function rvPyAdd(D) {
+  const g = (D && D.gauges) || [], fy = (D && D.fy) || '', hd = `${fy} YTD`;
+  const cur = k => g.find(x => x.kind === k && x.act != null) || g.find(x => x.kind === k && new RegExp(fy).test(x.title || ''));
+  const add = (b, vals) => { if (!b || !b.head || b.head.includes(hd) || vals.every(v => v == null)) return b; return Object.assign({}, b, { head: b.head.concat([hd]), hlc: [b.head.length], rows: b.rows.map((r, i) => ({ v: r.v.concat([vals[i] == null ? null : vals[i]]), k: r.k.concat([r.k[r.k.length - 1]]) })) }); };
+  const inc = cur('inc'), exp = cur('exp'), rec = cur('rec'), pc = p => Math.round(Math.abs(p) * 100) + '%';
+  return [add(D.pyIE, [inc ? `${pc(inc.pct)} ${inc.pct >= 0 ? 'Surplus' : 'Shortfall'}` : null, exp ? `${pc(exp.pct)} ${exp.pct > 0 ? 'Overspent' : 'Underspent'}` : null]), add(D.pyRec, [rec ? rec.pct : null])];
+}
 function rvTable(blk, opt) {
   opt = opt || {}; if (!blk.rows.length) return '';
   if (!blk.group) { let last = 0; blk.rows.forEach(r => r.v.forEach((v, i) => { if (v != null && v !== '' && v !== 0) last = Math.max(last, i); })); if (blk.head && last < blk.head.length - 1) blk = Object.assign({}, blk, { head: blk.head.slice(0, last + 1), rows: blk.rows.map(r => ({ v: r.v.slice(0, last + 1), k: r.k.slice(0, last + 1) })) }); }
@@ -5648,7 +5656,7 @@ function revDash() {
   const aveRec = Object.values(rvSecs()).flatMap(s => s.blocks || []).find(b => b.t === 'chart' && /YTD\s*AVE.*RECOVERY/i.test(b.title || ''));
   const links = `<div class="rlinks">${REV_TABS.map(([id, l]) => `<button class="chip2" data-t="rv-${id}">${esc(l)} →</button>`).join('')}</div>`;
   return `${rvHead('Dashboard · Monthly Financial Review', `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}.`)}
-  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(D.pyIE, { wide: true })}${rvTable(D.pyRec, { wide: true })}${fcard}${rvPlChart(false, true)}${rvPlChart(false).replace('class="rcard', 'class="rcard nw-only')}${aveRec ? rvChart(aveRec, { h: 430 }) : ''}${rvChart(dch, { wide: true }).replace('class="rcard wide"', 'class="rcard span2 w-only"')}${rvChart(dch).replace('class="rcard', 'class="rcard nw-only')}</div>
+  <div class="rgrid">${dashProfitChart()}${gauges}${rvTable(rvPyAdd(D)[0], { wide: true })}${rvTable(rvPyAdd(D)[1], { wide: true })}${fcard}${rvPlChart(false, true)}${rvPlChart(false).replace('class="rcard', 'class="rcard nw-only')}${aveRec ? rvChart(aveRec, { h: 430 }) : ''}${rvChart(dch, { wide: true }).replace('class="rcard wide"', 'class="rcard span2 w-only"')}${rvChart(dch).replace('class="rcard', 'class="rcard nw-only')}</div>
   <h3 class="rh">Review sections</h3>${links}`;
 }
 // header tiles for the dashboard and review tabs
@@ -6805,4 +6813,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261209-102028';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261209-114309';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
