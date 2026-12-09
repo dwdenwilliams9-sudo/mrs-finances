@@ -4243,6 +4243,7 @@ function rvSecs() {
         return Object.assign({}, b, { note: `⚠ These figures are identical to last month's review (${q.title}). This sheet in the ${REV.dash.month} review workbook may not have been refreshed.` + (b.note ? ' ' + b.note : ''), stale: true }); }); }); } }
   Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
   if (S.capex) S.capex.blocks = S.capex.blocks.filter(b => !/^MRS Capital Budget vs Actual Expenditure/i.test(String(b.title || '')));   // removed at Den's request
+  if (S.capex) { try { S.capex.blocks = S.capex.blocks.concat(capRunBlocks()); } catch (e) { } }
   S.kpi = { id: 'kpi', title: 'KPI: Key Performance Areas', blocks: (() => { try { return kpiBlocks(); } catch (e) { return []; } })() };
   if (S.lsa) { try { const LE = rvLsaEntry(); if (LE) S.lsa.blocks = rvLsaBlocks(LE); } catch (e) { } }
   if (S.rdu) { try { S.rdu.blocks.unshift(rvRduBvA(S.rdu.blocks.find(b => b.t === 'table' && /reconciliation of rdu/i.test(T(b))))); } catch (e) { } }
@@ -4472,7 +4473,7 @@ function extCap(sheets) {
     }
     i++;
   }
-  return { years, st, rows };
+  return { years, st, rows, run: extCapRun(sheets) };
 }
 
 // Purchase Order History Report (SAGE): supplier and item summaries for the Suppliers tab
@@ -4675,6 +4676,39 @@ function kpiHl() {
   const E = kpiEntry(); if (!E) return null; const T = E.rows.find(r => r.kind === 'tot'); if (!T) return null; const H = E.heads, C = kpiChk(E);
   return { h: `${E.cy} YTD KPI: MRS weighted rating ${T.v[9] != null ? T.v[9].toFixed(2) : '–'} out of 5`, sub: 'Key Performance Area Matrix (Operational, Financial Management and Reporting, Governance) from the KPI assessment workbook loaded on Data Input.',
     t: [5, 6, 7, 8, 9].map(i => ({ l: `${H[i]} Weighted Rating`, v: T.v[i] != null ? T.v[i].toFixed(2) : '–', s: [`Rating total ${T.v[i - 5] != null ? Math.round(T.v[i - 5]) : '–'}`], c: null })).concat([{ l: 'Checks (row ' + ((E.chk || {}).row || 38) + ')', v: C.ok ? 'In balance' : C.ok === false ? 'Not in balance' : '–', s: [C.ok ? 'All checks are zero' : 'Must be zero'], c: C.ok === false ? ['Check', 'dn'] : null }]) };
+}
+// Capital workbook, sheet "Capital Running Graph": the budget vs actual tracking table (rows from FINANCIAL YEAR) and the self-funded graph data
+function extCapRun(sheets) {
+  const sh = sheets.find(s => /^capital running graph$/i.test(extTxt(s.name))); if (!sh) return null;
+  const R = sh.rows, N = x => typeof x === 'number' && isFinite(x) ? x : null, T = x => extTxt(x).replace(/\s+/g, ' ').trim();
+  // graph: year header row, then the four series by label in column A
+  const hi = R.findIndex(r => (r || []).filter(c => /^F20\d\d\b/.test(T(c))).length >= 4); if (hi < 0) return null;
+  const hr = R[hi], lab = re => R.find(r => re.test(T((r || [])[0]))) || [];
+  const net = lab(/^net capex fees budget invoiced/i), act = lab(/^actual capex spent/i), yr = lab(/effectively self-funded for the year/i), acc = lab(/^accumulated capex effectively/i);
+  const cols = []; for (let c = 1; c < hr.length; c++) { const y = (T(hr[c]).match(/^F(20\d\d)$/) || [])[1]; if (y && N(act[c]) != null && N(act[c]) !== 0) cols.push([c, 'F' + y]); }
+  const graph = { years: cols.map(x => x[1]), net: cols.map(([c]) => N(net[c])), act: cols.map(([c]) => N(act[c])), yr: cols.map(([c]) => N(yr[c])), acc: cols.map(([c]) => N(acc[c])) };
+  // table: header row "FINANCIAL YEAR", rows from the first graph year to the YTD row
+  const ti = R.findIndex(r => /^financial year$/i.test(T((r || [])[0]))); const rows = []; let head = null;
+  if (ti >= 0) { head = [0, 1, 2, 3, 4, 5].map(c => T(R[ti][c])); const first = graph.years[0] ? +graph.years[0].slice(1) : 0;
+    for (let i = ti + 1; i < R.length; i++) { const r = R[i] || [], l = T(r[0]), y = +((l.match(/^F(20\d\d)/) || [])[1] || 0); if (!y) { if (rows.length) break; continue; }
+      if (y < first) continue; if (N(r[3]) == null) break; rows.push({ l, v: [1, 2, 3, 4, 5].map(c => N(r[c])) }); if (/ytd/i.test(l)) break; } }
+  return { graph, head, rows, title: T((R[ti - 1] || [])[0]) || 'MRS Capex - Budget vs Actual Expenditure Tracking' };
+}
+function capRunBlocks() {
+  const C = EXT && EXT.cap, X = C && C.run; if (!X) return [];
+  const B = [];
+  if (X.rows && X.rows.length) { const sum = j => X.rows.reduce((a, r) => a + (r.v[j] || 0), 0), last = X.rows[X.rows.length - 1];
+    const rows = X.rows.map(r => ({ v: [r.l].concat(r.v), k: ['raw', 'r', 'r', 'r', 'r', 'r'], b: /ytd/i.test(r.l) }));
+    rows.push({ v: ['TOTALS', sum(0), sum(1), sum(2), sum(3), last.v[4]], k: ['raw', 'r', 'r', 'r', 'r', 'r'], b: true });
+    B.push({ t: 'table', title: 'MRS Capex: Budget vs Actual Expenditure Tracking', vpos: true,
+      head: ['Financial Year', 'Net Capex Budgeted Fees Recovered from Mines', 'Gross Capex per Board Budget (excl. Deferred Capex)', 'Actual', '(Over)/Under Spent for the Year', 'Accumulative Variance (Over)/Under Spent to Date'], rows,
+      note: `From ${C.src || 'the Capital workbook'} (sheet "Capital Running Graph"). Negative = overspent. TOTALS: the accumulative variance is the balance to date.` }); }
+  const G = X.graph; if (G && G.years.length) {
+    B.push({ t: 'chart', title: 'Capex Effectively Self-funded', wide: true, cats: G.years, fmt: '', note: 'Net capex fees invoiced to mines and actual capex spent per year (bars); actual capex effectively self-funded for the year and accumulated (lines). Rand.', series: [
+      { name: 'Net Capex Fees Invoiced to Mines', type: 'bar', vals: G.net, col: '#c00000', y2: false, stack: false, fmt: '' }, { name: 'Actual Capex Spent', type: 'bar', vals: G.act, col: '#70ad47', y2: false, stack: false, fmt: '' },
+      { name: 'Actual Capex Effectively Self-Funded for the Year', type: 'line', vals: G.yr, col: '#00b050', y2: false, stack: false, fmt: '' }, { name: 'Accumulated Capex Effectively Self-Funded', type: 'line', vals: G.acc, col: '#9c4a0f', y2: false, stack: false, fmt: '' }] });
+    B.push({ t: 'table', title: 'Capex Effectively Self-funded: Figures', head: ['Series'].concat(G.years), rows: [['Net Capex Fees Invoiced to Mines', G.net], ['Actual Capex Spent', G.act], ['Actual Capex Effectively Self-Funded for the Year', G.yr], ['Accumulated Capex Effectively Self-Funded', G.acc]].map(([l, v]) => ({ v: [l].concat(v), k: ['raw'].concat(v.map(() => 'r')) })) }); }
+  return B;
 }
 function extPo(sheets) {
   const sh = sheets.find(s => /^data$/i.test(extTxt(s.name))); if (!sh) return null;
@@ -6774,4 +6808,4 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261209-124720';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261209-131051';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
