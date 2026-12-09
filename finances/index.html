@@ -1208,12 +1208,56 @@ async function addCharts(JSZip, buf, info) {
 if (typeof module !== 'undefined') module.exports = { addCharts };
 
 // Print-ready PDF of Summary, Movement % and Graph pages (jsPDF + autoTable)
+// PDF tables: amount columns get the width of their widest figure (never wrapped or cut off), text columns share what is left;
+// the font steps down until everything fits the page width.
+function pdfFitCols(doc, o, W, M) {
+  if (o.fit === false) { delete o.fit; return; } delete o.fit;
+  const txt = c => c == null ? '' : typeof c === 'object' ? String(c.content == null ? '' : c.content) : String(c);
+  const span = c => (c && typeof c === 'object' && c.colSpan) || 1;
+  const head = (o.head || []).filter(Array.isArray), body = (o.body || []).filter(Array.isArray);
+  const nc = Math.max(0, ...head.concat(body).map(r => r.reduce((t, c) => t + span(c), 0))); if (nc < 2 || !body.length) return;
+  const cols = Array.from({ length: nc }, () => ({ b: [], h: [] }));
+  const put = (rows, k) => rows.forEach(r => { let j = 0; r.forEach(c => { if (span(c) === 1 && j < nc) cols[j][k].push(txt(c)); j += span(c); }); });
+  put(head, 'h'); put(body, 'b');
+  const NUM = /^[(+\-−–]?\s*R?\s*[\d][\d\s,.]*%?\)?\s*(\(est\.\)|\((up|down)\))?$/;
+  cols.forEach((c, j) => { const v = c.b.map(s => s.trim()).filter(s => s && !/^[-–−]$/.test(s)); const n = v.filter(s => NUM.test(s)).length; c.num = j > 0 && v.length > 0 && n >= v.length * 0.6; });
+  const ml = o.margin.left != null ? o.margin.left : M, mr = o.margin.right != null ? o.margin.right : M, avail = W - ml - mr;
+  const T = typeof o.tableWidth === 'number' ? Math.min(o.tableWidth, avail) : avail;
+  const st = Object.assign({}, o.styles), hs = Object.assign({}, o.headStyles), cp = st.cellPadding;
+  const padX = cp == null ? 3.5 : typeof cp === 'number' ? 2 * cp : (cp.left || 0) + (cp.right || 0);
+  const fs0 = st.fontSize || 10, hfs0 = hs.fontSize || fs0, f0 = doc.getFontSize(), sty = doc.getFont().fontStyle;
+  const wid = (s, fs, bold) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(fs); return 1.08 * Math.max(0, ...String(s).split('\n').map(l => doc.getTextWidth(l))); };   // 5% spare: PDF viewers that swap Helvetica for a look-alike draw slightly wider
+  const word = (s, fs) => Math.max(0, ...String(s).split(/[\s\n]+/).map(w => wid(w, fs, true)));
+  let fs = fs0, w = null;
+  for (; ; fs = Math.round((fs - 0.2) * 10) / 10) {
+    const hfs = hfs0 * fs / fs0, ex = padX + 0.8;
+    const need = cols.map(c => c.num ? Math.max(0, ...c.b.map(s => wid(s, fs, true))) + ex : 0);
+    const hw = cols.map(c => Math.max(0, ...c.h.map(s => word(s, hfs))) + ex);
+    const full = cols.map((c, j) => c.num ? Math.max(need[j], hw[j]) : Math.max(hw[j], ...c.b.map(s => wid(s, fs, true) + ex)));
+    const min = cols.map((c, j) => c.num ? full[j] : Math.max(hw[j], Math.max(0, ...c.b.map(s => word(s, fs) + ex)), Math.min(full[j], 26)));
+    const sMin = min.reduce((a, b) => a + b, 0);
+    if (sMin <= T || fs <= 4.8) {
+      const sFull = full.reduce((a, b) => a + b, 0), txt = cols.map((c, j) => !c.num);
+      if (sFull <= T) { w = full.slice(); const extra = T - sFull, tj = txt.map((t, j) => t ? j : -1).filter(j => j >= 0);
+        const nj = cols.map((c, j) => c.num ? j : -1).filter(j => j >= 0);   // spare width goes to the amount columns, so headings need fewer lines
+        if (o.tableWidth === 'wrap') { } else if (nj.length) { const tx = Math.min(extra * 0.25, tj.length * 20); tj.forEach(j => w[j] += tx / tj.length); nj.forEach(j => w[j] += (extra - (tj.length ? tx : 0)) / nj.length); } else w = w.map(x => x + extra / nc); }
+      else { const room = T - cols.reduce((t, c, j) => t + (c.num ? full[j] : 0), 0), tMin = cols.reduce((t, c, j) => t + (c.num ? 0 : min[j]), 0), tGap = cols.reduce((t, c, j) => t + (c.num ? 0 : full[j] - min[j]), 0);
+        w = cols.map((c, j) => c.num ? full[j] : min[j] + (tGap > 0 ? Math.max(0, room - tMin) * (full[j] - min[j]) / tGap : 0)); }
+      break;
+    }
+  }
+  doc.setFont('helvetica', sty || 'normal'); doc.setFontSize(f0);
+  o.styles = Object.assign(st, { fontSize: fs }); if (hs.fontSize) hs.fontSize = hfs0 * fs / fs0; o.headStyles = hs;
+  const cs = Object.assign({}, o.columnStyles); w.forEach((x, j) => { cs[j] = Object.assign({}, cs[j], { cellWidth: x }, cols[j].num ? { overflow: 'visible' } : { overflow: (t, sp) => [].concat(t).flatMap(l => doc.splitTextToSize(String(l), sp / 1.12, { fontSize: fs })) }); }); o.columnStyles = cs;
+  o.tableWidth = w.reduce((a, b) => a + b, 0);
+  if (o.bodyStyles && o.bodyStyles.fontSize) o.bodyStyles = Object.assign({}, o.bodyStyles, { fontSize: o.bodyStyles.fontSize * fs / fs0 });
+}
 function buildPrintPdf(jsPDF, which, S, STATUS, opts) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const W = 297, H = 210, M = 12, n = S.months.length;
   { const BADGE = window.__BADGE || {}, bset = new Set([BADGE.mrs && BADGE.mrs.url, BADGE.fr && BADGE.fr.url].filter(Boolean)), ai = doc.addImage.bind(doc); doc.__badged = {};
-    doc.addImage = function (u, ...r) { if (typeof u === 'string' && bset.has(u)) doc.__badged[doc.getCurrentPageInfo().pageNumber] = u; return ai(u, ...r); };
-    if (doc.autoTable) { const at = doc.autoTable.bind(doc); doc.autoTable = o => { o = Object.assign({}, o); const m = o.margin; o.margin = typeof m === 'number' ? { top: m, left: m, right: m, bottom: m } : Object.assign({}, m || {}); if (o.margin.top == null || o.margin.top < M + 13) o.margin.top = M + 13; return at(o); }; }   // continued tables start below the badge
+    doc.addImage = function (u, ...r) { if (typeof u === 'string' && bset.has(u)) doc.__badged[doc.getCurrentPageInfo().pageNumber] = u; if (r.length === 5 && typeof u === 'string' && /^data:image\/png/.test(u) && !bset.has(u)) r.push(undefined, 'FAST'); return ai(u, ...r); };
+    if (doc.autoTable) { const at = doc.autoTable.bind(doc); doc.autoTable = o => { o = Object.assign({}, o); const m = o.margin; o.margin = typeof m === 'number' ? { top: m, left: m, right: m, bottom: m } : Object.assign({}, m || {}); if (o.margin.top == null || o.margin.top < M + 13) o.margin.top = M + 13; try { pdfFitCols(doc, o, W, M); } catch (e) { } return at(o); }; }   // continued tables start below the badge; columns sized so amounts stay on one line
     doc.__stampBadges = () => { let last = BADGE.mrs && BADGE.mrs.url; const np = doc.getNumberOfPages(); for (let p = 1; p <= np; p++) { if (doc.__badged[p]) { last = doc.__badged[p]; continue; } const bd = [BADGE.mrs, BADGE.fr].find(b => b && b.url === last); if (!bd) continue; doc.setPage(p); const h = 13, wd = h * bd.w / bd.h; try { ai(bd.url, 'PNG', W - M - wd, M - 4, wd, h); } catch (e) { } } doc.setPage(np); }; }
   const NAVY = [10, 37, 64], BAND = [221, 235, 247], SEC = [189, 215, 238], GREEN = [198, 239, 206], RED = [255, 199, 206], NEG = [192, 0, 0];
   const lab = m => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m.slice(5) - 1] + ' ' + m.slice(2, 4) + (STATUS[m] && STATUS[m].length ? '*' : '');
@@ -5862,7 +5906,7 @@ async function revPrep(which) {
     }
   } finally { box.remove(); }
   // the PDF fonts only cover basic Latin: swap symbols for plain text
-  return JSON.parse(JSON.stringify(out).replace(/−|–/g, '-').replace(/▼/g, '(down)').replace(/▲/g, '(up)').replace(/…/g, '...').replace(/ →/g, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '\\"').replace(/·/g, '-'));
+  return JSON.parse(JSON.stringify(out).replace(/−|–/g, '-').replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/▼/g, '(down)').replace(/▲/g, '(up)').replace(/…/g, '...').replace(/ →/g, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '\\"').replace(/·/g, '-'));
 }
 function revPdf(doc, secs, X) {
   const { M, W, H, NAVY } = X, bd = BADGE.mrs, CW = W - 2 * M, HW = (CW - 6) / 2, TOP = M + 15, BOT = H - 13;
@@ -5872,7 +5916,8 @@ function revPdf(doc, secs, X) {
     if (sec.kpis) { const kw = (CW - 9) / 4, kh = 15; sec.kpis.forEach((k, i) => { const x = M + (i % 4) * (kw + 3), yy = y + Math.floor(i / 4) * (kh + 3); doc.setDrawColor(200, 210, 220); doc.setFillColor(238, 243, 246); doc.roundedRect(x, yy, kw, kh, 1.5, 1.5, 'FD'); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(90); doc.text(k.l, x + 3, yy + 4.2); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(...NAVY); doc.text(k.v, x + 3, yy + 9.6); doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(k.dn ? 192 : 70, k.dn ? 0 : 70, k.dn ? 0 : 70); doc.text(k.s, x + 3, yy + 13.2, { maxWidth: kw - 5 }); doc.setTextColor(0); }); y += Math.ceil(sec.kpis.length / 4) * (kh + 3) + 3; }
     const newRow = () => { if (col) { y += rowH + 5; col = 0; rowH = 0; } };
     const ensure = h => { if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; col = 0; rowH = 0; } };
-    const cap = (t, x, yy, w) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...NAVY); doc.text(doc.splitTextToSize(t, w)[0], x, yy); doc.setTextColor(0); };
+    const capL = (t, w) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); return doc.splitTextToSize(t, w).length; };
+    const cap = (t, x, yy, w) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...NAVY); const l = doc.splitTextToSize(t, w); doc.text(l, x, yy, { lineHeightFactor: 1.15 }); doc.setTextColor(0); return (l.length - 1) * 3.9; };
     const legH = (p, w) => 4.5, drawLeg = (p, x, yy, w) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(7); let xx = x; p.it.forEach(it => { const tw = doc.getTextWidth(it.s) + 8; if (xx + tw > x + w) { xx = x; yy += 3.8; } doc.setFillColor(...it.c); it.ln ? doc.rect(xx, yy - 1.6, 4, 0.9, 'F') : doc.rect(xx, yy - 2.4, 2.6, 2.6, 'F'); doc.setTextColor(60); doc.text(it.s, xx + (it.ln ? 5 : 3.6), yy); xx += tw; }); doc.setTextColor(0); return yy; };
     const tabNc = p => Math.max(p.head ? p.head[p.head.length - 1].length : 0, ...p.body.map(r => r.length));
     const tabH = p => (p.body.length + (p.head ? p.head.length : 0)) * (tabNc(p) > 9 ? 3.9 : 4.3) + 2;
@@ -5882,10 +5927,16 @@ function revPdf(doc, secs, X) {
       doc.autoTable({ head: p.head || undefined, body: p.body, startY: yy, margin: { left: x, right: W - x - w, top: TOP, bottom: 14 }, tableWidth: half ? w : nc <= 3 ? Math.min(w, 150) : 'auto', theme: 'grid', styles: { fontSize: fs, cellPadding: { top: 0.5, bottom: 0.5, left: 1.2, right: 1.2 }, lineColor: [210, 218, 226], lineWidth: 0.1, halign: 'right', overflow: 'linebreak' }, headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold', halign: 'right' }, columnStyles: { 0: { halign: 'left', cellWidth: nc > 9 ? 44 : 'auto' } },
         didParseCell: d => { if (d.column.index === 0) d.cell.styles.halign = 'left'; if (d.section === 'body' && p.tot[d.row.index]) d.cell.styles.fontStyle = 'bold'; if ((p.hlc || []).includes(d.column.index)) { if (d.section === 'body') { d.cell.styles.fillColor = [221, 235, 247]; d.cell.styles.fontStyle = 'bold'; } else if (d.row.index === (p.head || []).length - 1) d.cell.styles.fillColor = [27, 100, 190]; } if (d.section === 'body' && p.tone && p.tone[d.row.index]) { const t = p.tone[d.row.index][d.column.index]; if (t) d.cell.styles.textColor = t > 0 ? [10, 122, 31] : [192, 0, 0]; } if (d.section === 'body' && /^\(R|^\(\d|^−/.test(String(d.cell.raw))) d.cell.styles.textColor = [192, 0, 0]; } });
       return doc.lastAutoTable.finalY; };
-    for (const c of sec.cards) {
+    const GMAXH = 100;   // a full-width graph is at most this tall (mm)
+    const gW = (p, room, solo) => { let w = Math.min(solo ? HW * 1.3 : CW, GMAXH * p.w / p.h); if (room != null && w * p.h / p.w > room) { const w2 = room * p.w / p.h; if (w2 >= Math.min(w, HW) * 0.8) w = Math.max(w2, Math.min(w, HW) * 0.8); } return w; };
+    const cardsL = sec.cards;
+    for (let ci = 0; ci < cardsL.length; ci++) {
+      let c = cardsL[ci];
+      // a half-width card with no partner beside it is drawn across the page instead of leaving the right half empty
+      if (c.kind === 'half' && col === 0 && !(cardsL[ci + 1] && cardsL[ci + 1].kind === 'half')) c = Object.assign({}, c, { kind: 'full', solo: true });
       if (c.kind === 'half') {
         const h = cardH(c, HW); if (col === 0) ensure(h); else if (y + h > BOT) { newRow(); ensure(h); }
-        const x = M + col * (HW + 6); let yy = y + 3; cap(c.title, x, yy, HW); yy += 3;
+        const x = M + col * (HW + 6); let yy = y + 3; yy += cap(c.title, x, yy, HW); yy += 3;
         for (const p of c.parts) {
           if (p.t === 'sub') { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(90); yy += 3.4; doc.text(doc.splitTextToSize(p.s, HW)[0], x, yy); doc.setTextColor(0); }
           else if (p.t === 'leg') { yy = drawLeg(p, x, yy + 3.6, HW) + 0.6; }
@@ -5896,13 +5947,19 @@ function revPdf(doc, secs, X) {
         rowH = Math.max(rowH, yy - y); col++; if (col === 2) newRow();
         continue;
       }
-      newRow(); ensure(Math.min(cardH(Object.assign({}, c, { parts: c.parts.filter(p => p.t !== 'note') }), CW), BOT - TOP - 4)); cap(c.title, M, y + 3, CW); y += 5;
+      newRow();
+      { const fixed = c.parts.filter(p => p.t !== 'svg' && p.t !== 'note'), sv = c.parts.filter(p => p.t === 'svg'), fh = cardH(Object.assign({}, c, { parts: fixed }), CW) + (capL(c.title, CW) - 1) * 3.9;
+        const svH = sv.reduce((t, p) => t + gW(p, null, c.solo) * p.h / p.w + 2, 0), svMin = sv.reduce((t, p) => t + Math.min(gW(p, null, c.solo), HW) * 0.8 * p.h / p.w + 2, 0);
+        if (sv.length && y + fh + svMin <= BOT) { }   // the graph can shrink a little to stay on this page
+        else ensure(Math.min(fh + svH, BOT - TOP - 4)); }
+      y += cap(c.title, M, y + 3, CW) + 5;
       for (const p of c.parts) {
         if (p.t === 'tab') { y = drawTab(p, M, y, CW, false) + 2;
-        } else if (p.t === 'img') { let w = CW, h = w * p.h / p.w; const mh = BOT - TOP - 8; if (h > mh) { h = mh; w = h * p.w / p.h; } if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; cap(c.title, M, y + 3, CW); y += 5; } doc.addImage(p.url, 'PNG', M, y, w, h); y += h + 2; }
+        } else if (p.t === 'img') { let w = Math.min(CW, GMAXH * 1.2 * p.w / p.h), h = w * p.h / p.w; const mh = BOT - TOP - 8; if (h > mh) { h = mh; w = h * p.w / p.h; } if (y + h > BOT && BOT - y >= h * 0.8) { h = BOT - y; w = h * p.w / p.h; } if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; y += cap(c.title, M, y + 3, CW) + 5; } doc.addImage(p.url, 'PNG', M + (CW - w) / 2, y, w, h); y += h + 2; }
         else if (p.t === 'gauges') { const gw = CW / 6, gh = gw * p.gs[0].h / p.gs[0].w; ensure(gh + 16); p.gs.forEach((g, i) => { const x = M + i * gw; doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text(doc.splitTextToSize(g.title, gw - 2), x + gw / 2, y + 2, { align: 'center' }); doc.addImage(g.url, 'PNG', x + 2, y + 5, gw - 4, (gw - 4) * g.h / g.w); doc.setFontSize(8.5); doc.text(g.v, x + gw / 2, y + 8 + gh, { align: 'center' }); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(90); doc.text(g.z + (g.s ? ' · ' + g.s : ''), x + gw / 2, y + 11.5 + gh, { align: 'center', maxWidth: gw - 2 }); doc.setTextColor(0); }); y += gh + 16; }
         else if (p.t === 'txt') { doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(p.s, M, y + 3); y += 5; }
-        else if (p.t === 'svg') { const w = Math.min(CW, FSVG), h = w * p.h / p.w; if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; } doc.addImage(p.url, 'PNG', M, y, w, h); y += h + 2; }
+        else if (p.t === 'svg') { const after = c.parts.slice(c.parts.indexOf(p) + 1).filter(q => q.t === 'note').reduce((t, q) => t + (doc.setFont('helvetica', 'italic'), doc.setFontSize(7), doc.splitTextToSize(q.s, CW).length * 3 + 2), 0);
+          let w = gW(p, BOT - y - 1 - after, c.solo), h = w * p.h / p.w; if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; w = gW(p, BOT - y - 1 - after, c.solo); h = w * p.h / p.w; } doc.addImage(p.url, 'PNG', M + (CW - w) / 2, y, w, h); y += h + 2; }
         else if (p.t === 'leg') { y = drawLeg(p, M, y + 3, CW) + 2; }
         else if (p.t === 'note' || p.t === 'sub') { doc.setFont('helvetica', 'italic'); doc.setFontSize(7); const nl = doc.splitTextToSize(p.s, CW); ensure(nl.length * 3 + 2); doc.setTextColor(100); doc.text(nl, M, y + 2.5, { lineHeightFactor: 1.2 }); doc.setTextColor(0); y += nl.length * 3 + 1.5; }
       }
@@ -6938,4 +6995,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261209-132314';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261209-171020';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
