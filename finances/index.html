@@ -2878,12 +2878,12 @@ function finPlate() {
   const tile = (lab, a, bud, pyv, lowGood, fmt) => `<div class="kpi"><span>${esc(lab)}</span><b>${esc((fmt || M)(a))}</b>${line('Budget', a, bud, lowGood, fmt)}${line(pyl, a, pyv, lowGood, fmt)}</div>`;
   // MRS / MRSFR / Consolidated / stations: income and expenditure excl interco, profit before tax & interco (row 88), so income − expenditure = profit, as on the chart
   const vx = (get, k) => { const g = r => get(r) ?? null, z = r => +get(r) || 0; if (trust) return g(k === 'inc' ? rInc : k === 'exp' ? rExp : rPbt);
-    if (k === 'inc') { const v = g(6); return v == null ? null : v - z(22); } if (k === 'exp') { const v = g(33); return v == null ? null : v - z(39) - z(49); } return g(88); };
+    if (k === 'inc') { const v = g(6); return v == null ? null : v - z(22); } if (k === 'exp') { const v = g(33); return v == null ? null : v - z(39) - z(49) - z(81); } return g(88); };
   const vv = (k, w) => vx(r => val(r, w), k), xl = trust ? '' : ' (excl interco)', pl = trust ? 'Operating Profit Before Tax' : 'Operating Profit Before Tax & Interco';
   const m = w => { const i = vv('inc', w), p = vv('pbt', w); return i ? p / i : null; };
   const T = [
     tile('Operating Income' + xl + actLab, vv('inc', 'act'), vv('inc', 'bud'), vv('inc', 'py')),
-    tile('Operating Expenditure' + xl + actLab, vv('exp', 'act'), vv('exp', 'bud'), vv('exp', 'py'), true),
+    tile('Operating Expenditure' + (trust ? '' : ' (excl interco & tax)') + actLab, vv('exp', 'act'), vv('exp', 'bud'), vv('exp', 'py'), true),
     tile(pl + actLab, vv('pbt', 'act'), vv('pbt', 'bud'), vv('pbt', 'py'))];
   if (trust) T.push(tile('Profit After Tax' + actLab, A(f(rPat), y), null, A(f(rPat), py)));
   else T.push(tile('Profit Margin' + actLab, m('act'), m('bud'), m('py'), false, P));
@@ -2892,13 +2892,13 @@ function finPlate() {
     const fy = r => stn ? B(f(r), y) : f(r).fc ?? null, fb = r => stn ? null : B(f(r), y), fp = r => A(f(r), py), fl = stn ? 'F2027 Budget' : 'F2027 Forecast';
     const mg = g => { const i = vx(g, 'inc'), p = vx(g, 'pbt'); return i ? p / i : null; };
     const t2 = (lab, a, b, pv, lowGood, fmt) => `<div class="kpi"><span>${esc(lab)}</span><b>${esc((fmt || M)(a))}</b>${stn ? '<small>Full Year (stations have no forecast)</small>' : line('Budget', a, b, lowGood, fmt)}${line('PY F2026', a, pv, lowGood, fmt)}</div>`;
-    T.push(t2(fl + ' Operating Income' + xl, vx(fy, 'inc'), vx(fb, 'inc'), vx(fp, 'inc')), t2(fl + ' Operating Expenditure' + xl, vx(fy, 'exp'), vx(fb, 'exp'), vx(fp, 'exp'), true),
+    T.push(t2(fl + ' Operating Income' + xl, vx(fy, 'inc'), vx(fb, 'inc'), vx(fp, 'inc')), t2(fl + ' Operating Expenditure' + (trust ? '' : ' (excl interco & tax)'), vx(fy, 'exp'), vx(fb, 'exp'), vx(fp, 'exp'), true),
       t2(fl + ' ' + pl, vx(fy, 'pbt'), vx(fb, 'pbt'), vx(fp, 'pbt')), t2(fl + ' Profit Margin', mg(fy), stn ? null : mg(fb), mg(fp), false, P));
   }
   const ai = vv('inc', 'act'), bi = vv('inc', 'bud'), rv = bi > 0 ? (ai - bi) / bi : null;
   const when = ytd ? `to ${per}` : trust && cur ? 'F2027 to date' : `F${y}`;
   $('#headline').textContent = `${entLabel()} ${when}: operating income ${M(ai)}${rv == null ? '' : `, ${Math.abs(rv * 100).toFixed(0)}% ${rv >= 0 ? 'above' : 'below'} budget`}`;
-  $('#subline').textContent = `${e.title}${stn ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Income statement highlights for ${ytd ? ytdLabel(e.per, true) + ' of F2027' : trust && cur ? 'F2027 to date' : 'the F' + y + ' financial year'}; figures agree to the REVENUE, EXPENSES and PROFIT/(LOSS) BEFORE TAX lines below.`;
+  $('#subline').textContent = `${e.title}${stn ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Income statement highlights for ${ytd ? ytdLabel(e.per, true) + ' of F2027' : trust && cur ? 'F2027 to date' : 'the F' + y + ' financial year'}; figures agree to the ${trust ? 'REVENUE, EXPENSES and PROFIT/(LOSS) BEFORE TAX lines below' : 'REVENUE (EXCL INTERCO), EXPENSES (EXCL INTERCO AND TAX) and PROFIT/(LOSS) BEFORE TAX & INTERCO lines below; intercompany interest and rent and tax are left out'}.`;
   $('#kpis').innerHTML = T.join(''); $('#kpis').classList.toggle('k4', T.length % 4 === 0);
 }
 // top band follows the tab: balance sheet highlights on the Balance Sheet tabs, operating highlights on the Income Statement tabs
@@ -2919,7 +2919,7 @@ function bsPlate() {
   const ch = (a, b, lowGood) => { if (a == null || b == null) return ''; const p = b > 0 ? fmtP((a - b) / b) : (a - b >= 0 ? '+' : '−') + M(Math.abs(a - b)); return `<i class="${(lowGood ? a <= b : a >= b) ? 'up' : 'dn'}">${esc(p)}</i>`; };
   const k = (lab, a, b, extra, lowGood, tip) => `<div class="kpi"${tip ? ` title="${esc(tip)}"` : ''}><span>${esc(lab)}</span><b>${esc(M(a))}</b><small>${esc(pyl)} ${esc(M(b))}${ch(a, b, lowGood)}</small>${(extra || []).filter(Boolean).map(x => `<small>${esc(x)}</small>`).join('')}</div>`;
   // income statement figures for the same entity and period (YTD for F2027), used by the ratios
-  const IS = e.is, isl = r => IS.find(l => l.r === r), isA = (r, yy) => { const l = isl(r); if (!l) return null; return fv(l, 'a', yy, 'is'); };
+  const IS = finIco(e.is), isl = r => IS.find(l => l.r === r), isA = (r, yy) => { const l = isl(r); if (!l) return null; return fv(l, 'a', yy, 'is'); };
   const months = yy => yy === 2027 ? (trust ? null : e.per) : 12;
   const ann = (v, yy) => { const m = months(yy); return v == null ? null : m ? v * 12 / m : v; };
   const ta = L('TOTAL ASSETS'), te = L('TOTAL EQUITY'), tl = L('TOTAL LIABILITIES'), ca = L('CURRENT ASSETS'), cl = L('CURRENT LIABILITIES');
@@ -3448,13 +3448,13 @@ async function buildPpt() {
   if (FIN) for (const kind of ['is', 'bs']) {
     const cols = finCols(kind), bd = BADGE[finBadgeKey()] || BADGE.mrs, e = finEnt(); let inExp = false;
     const rows = finTree(kind).filter(r => { if (r.cls === 'ch') return false; if (kind !== 'is') return true;
-      if (r.cls === 'tot' && /^EXPENSES$/i.test(r.l.l)) { inExp = true; return true; } if (r.cls === 'net' || (r.cls === 'tot' && !(r.anc || []).length)) { inExp = false; return true; } return !inExp; });
+      if (r.cls === 'tot' && /^EXPENSES\b/i.test(r.l.l)) { inExp = true; return true; } if (r.cls === 'net' || (r.cls === 'tot' && !(r.anc || []).length)) { inExp = false; return true; } return !inExp; });
     const body = [], tot = [];
     rows.forEach(({ l, cls }) => { if (cls === 'hd') { body.push([{ content: l.l, colSpan: cols.length + 1 }]); tot.push(true); return; }
-      const lab = kind === 'is' && cls === 'tot' && /^EXPENSES$/i.test(l.l) ? 'TOTAL EXPENSES' : kind === 'is' && cls === 'tot' && /^REVENUE$/i.test(l.l) ? 'TOTAL REVENUE' : l.l;
+      const lab = kind === 'is' && cls === 'tot' && /^(EXPENSES|REVENUE)\b/i.test(l.l) ? 'TOTAL ' + l.l : l.l;
       body.push([lab].concat(cols.map(c => { const v = c.g(l); return c.p ? fmtP(v) : fmtR(v); }))); tot.push(/tot|subt|net|hd/.test(cls || '')); });
     // the REVENUE total goes after its lines
-    if (kind === 'is') { const ri = body.findIndex(r => r[0] === 'TOTAL REVENUE'), ei = body.findIndex(r => r[0] === 'TOTAL EXPENSES'); if (ri >= 0 && ei > ri) { const [rr] = body.splice(ri, 1), [rt] = tot.splice(ri, 1); body.splice(ei - 1, 0, rr); tot.splice(ei - 1, 0, rt); body.splice(ri, 0, [{ content: 'REVENUE', colSpan: cols.length + 1 }]); tot.splice(ri, 0, true); } }
+    if (kind === 'is') { const ri = body.findIndex(r => /^TOTAL REVENUE/.test(r[0])), ei = body.findIndex(r => /^TOTAL EXPENSES/.test(r[0])); if (ri >= 0 && ei > ri) { const [rr] = body.splice(ri, 1), [rt] = tot.splice(ri, 1); body.splice(ei - 1, 0, rr); tot.splice(ei - 1, 0, rt); body.splice(ri, 0, [{ content: 'REVENUE', colSpan: cols.length + 1 }]); tot.splice(ri, 0, true); } }
     const T = tbl([['Line item'].concat(cols.map(c => c.h + (c.s ? ' ' + c.s : '')))], body, { tot, fitH: YB - Y0 - 0.55 });
     const s = slide(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`, bd);
     note(s, `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.${kind === 'is' ? ' Revenue line by line; expenses shown as one total.' : ''}`, Y0 - 0.12);
@@ -3540,7 +3540,22 @@ const BADGE = {};
 window.__BADGE = BADGE;
 for (const [k, f] of [['mrs', 'mrs-badge.png'], ['fr', 'mrsfr-badge.png'], ['icon', 'icon-192.png']]) fetch(f).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).then(u => { const im = new Image(); im.onload = () => { BADGE[k] = { url: u, w: im.naturalWidth, h: im.naturalHeight }; }; im.src = u; }).catch(() => { });
 const finBadgeKey = () => finSel.ent === 'fr' ? 'fr' : 'mrs';
-function finLines(kind) { const e = finEnt(); if (kind === 'bs') return e.bs; const s = finStation(); return s && e.st ? e.st[s] : e.is; }
+function finLines(kind) { const e = finEnt(); if (kind === 'bs') return e.bs; const s = finStation(); return finIco(s && e.st ? e.st[s] : e.is); }
+// MRS, MRSFR and MRS consolidated (and their stations): intercompany interest and rent, and tax, are left out of the REVENUE and EXPENSES totals,
+// and the profit shown is the profit/(loss) before tax & interco. The Trust and the AFS are shown as they are.
+function finIco(L) {
+  if (!L || !L.length || finIsTrust()) return L;
+  const iRev = L.findIndex(l => l.k === 'tot' && /^REVENUE/i.test(l.l)), iExp = L.findIndex(l => l.k === 'tot' && /^EXPENSES/i.test(l.l)), pb = L.find(l => l.r === 88 || /BEFORE TAX & INTERCO/i.test(l.l));
+  if (iRev < 0 || iExp < iRev || !pb) return L;
+  let iEnd = L.findIndex((l, i) => i > iExp && (l.k === 'res' || l.k === 'tot')); if (iEnd < 0) iEnd = L.length;
+  const ico = l => /INTERCO/i.test(l.l) && l.k !== 'res' && l.k !== 'tot', tax = l => /^TAX AND DEF/i.test(l.l);
+  const outI = L.slice(iRev + 1, iExp).filter(ico), outE = L.slice(iExp + 1, iEnd).filter(l => ico(l) || tax(l));
+  const less = (t, xs, lab) => { const o = Object.assign({}, t, { l: lab, ico: true });
+    for (const k of ['a', 'b', 'yb', 'ya', 'fc', 'pya']) { const v = t[k]; if (Array.isArray(v)) o[k] = v.map((x, i) => x == null ? x : xs.reduce((s, l) => s - (Array.isArray(l[k]) ? +l[k][i] || 0 : 0), x)); else if (typeof v === 'number') o[k] = xs.reduce((s, l) => s - (typeof l[k] === 'number' ? l[k] : 0), v); }
+    return o; };
+  const rev = less(L[iRev], outI, 'REVENUE (EXCL INTERCO)'), exp = less(L[iExp], outE, 'EXPENSES (EXCL INTERCO AND TAX)'), drop = new Set(outI.concat(outE));
+  return L.filter(l => !drop.has(l) && (l.k !== 'res' || l === pb)).map(l => l === L[iRev] ? rev : l === L[iExp] ? exp : l);
+}
 function finY0(kind) { if (finIsTrust()) return 2021; return kind === 'bs' ? FIN.y0bs : FIN.y0is; }
 const fv = (l, key, y, kind) => { const arr = l[key]; if (!arr) return null; const i = y - (key === 'b' ? 2018 : finY0(kind)); const v = i >= 0 && i < arr.length ? arr[i] : null; return v == null ? null : v; };
 function finYears(kind) {
@@ -3901,7 +3916,7 @@ function allTabsSheets(wb) {
       const tmp = document.createElement('div'); tmp.innerHTML = revTiles().T.join('');
       ttl(X, 'Header tiles'); hdr(X, ['Measure', 'Value', 'Detail']);
       [...tmp.children].forEach(k => put(X, [k.querySelector('span').textContent, k.querySelector('b').textContent, [...k.querySelectorAll('small')].map(x => x.textContent).join(' ')]));
-      const G = REV.dash.gauges.filter(g => g && g.title);
+      const G = revIco(REV.dash).gauges.filter(g => g && g.title);
       if (G.length) { ttl(X, 'Gauges'); hdr(X, ['Measure', 'Actual', 'Budget', 'Variance to budget (debtors: recovery rate)']); G.forEach(g => put(X, [rvTitle(g.title), g.kind === 'rec' ? null : g.act, g.kind === 'rec' ? null : g.bud, g.pct], ['', 'r', 'r', 'p'])); }
     }
     // the year-on-year profit chart
@@ -4237,9 +4252,22 @@ document.addEventListener('change', e => { const s = e.target.closest && e.targe
   rvColl.delete('kpi:all'); G.forEach(g => rvColl.delete(g)); if (v === 'tot') rvColl.add('kpi:all'); else if (v === 'grp') G.forEach(g => rvColl.add(g)); else if (v !== 'all') G.forEach(g => { if (g !== 'kpi:' + v) rvColl.add(g); });
   window.__kpiFilt = v; try { localStorage.setItem('mrs-rv-coll', JSON.stringify([...rvColl])); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); const n = document.querySelector('[data-rvfilt="kpi"]'); if (n) n.value = v; });
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rvtog]'); if (!b) return; e.stopPropagation(); const k = b.dataset.rvtog; rvColl.has(k) ? rvColl.delete(k) : rvColl.add(k); try { localStorage.setItem('mrs-rv-coll', JSON.stringify([...rvColl])); } catch (x) { } const y = scrollY; renderView(); scrollTo(0, y); }, true);
+// Dashboard: the review workbook's YTD income and expenses include intercompany interest and rent (and tax);
+// they are taken out using the MRS consolidated statement of earnings for the same month, so income − expenses = profit before tax & interco
+function revIco(D) {
+  if (!D || D.__ico || !D.gauges || typeof FIN === 'undefined' || !FIN || !FIN.ents || !FIN.ents.cons) return D;
+  const E = FIN.ents.cons, key = REVALL && REVALL.data ? Object.keys(REVALL.data).find(k => REVALL.data[k] && REVALL.data[k].dash === D) : null;
+  if (!key || !E.per || rvFyMonths(key) !== E.per || (D.fy && finYearsCons() !== +String(D.fy).replace(/\D/g, ''))) return D;
+  const l = r => E.is.find(x => x.r === r) || {}, s = (rs, k) => rs.reduce((t, r) => t + (+l(r)[k] || 0), 0);
+  const inc = D.gauges[0], exp = D.gauges[2]; if (!inc || !exp || inc.act == null || exp.act == null) return D;
+  if (l(6).ya == null || Math.abs(inc.act - l(6).ya) > Math.max(1, Math.abs(inc.act) * 0.005)) { D.__ico = true; return D; }   // the workbook figures are already on another basis
+  const fix = (g, rs) => { g.act -= s(rs, 'ya'); if (g.bud != null) g.bud -= s(rs, 'yb'); if (g.bud) g.pct = (g.act - g.bud) / Math.abs(g.bud); g.ico = true; };
+  fix(inc, [22]); fix(exp, [39, 49, 81]); D.__ico = true; return D;
+}
+function finYearsCons() { try { const E = FIN.ents.cons, n = Math.max(...E.is.filter(l => l.a).map(l => l.a.length)); return FIN.y0is + n - 1; } catch (e) { return null; } }
 // Prior years comparison tables: add the current year's YTD figures (from the dashboard gauges) as the last column
 function rvPyAdd(D) {
-  const g = (D && D.gauges) || [], fy = (D && D.fy) || '', hd = `${fy} YTD`;
+  revIco(D); const g = (D && D.gauges) || [], fy = (D && D.fy) || '', hd = `${fy} YTD`;
   const cur = k => g.find(x => x.kind === k && x.act != null) || g.find(x => x.kind === k && new RegExp(fy).test(x.title || ''));
   const add = (b, vals) => { if (!b || !b.head || b.head.includes(hd) || vals.every(v => v == null)) return b; return Object.assign({}, b, { head: b.head.concat([hd]), hlc: [b.head.length], rows: b.rows.map((r, i) => ({ v: r.v.concat([vals[i] == null ? null : vals[i]]), k: r.k.concat([r.k[r.k.length - 1]]) })) }); };
   const inc = cur('inc'), exp = cur('exp'), rec = cur('rec'), pc = p => Math.round(Math.abs(p) * 100) + '%';
@@ -5824,7 +5852,7 @@ function isProfitChart() {
 }
 function revDash() {
   if (!REV) return REV_ERR ? `<p class="bad">Could not load the monthly review (${esc(REV_ERR)}).</p>` : '<p class="muted">Loading the monthly review…</p>';
-  const D = REV.dash, G = D.gauges, F = D.fcst;
+  const D = revIco(REV.dash), G = D.gauges, F = D.fcst;
   const pair = (i, j, t) => `<div class="gpair"><h3>${t}</h3><div>${rvGauge(G[i], D.bands[G[i].kind])}${rvGauge(G[j], D.bands[G[j].kind])}</div></div>`;
   const gauges = `<section class="rcard wide"><figcaption>YTD performance against budget and recovery</figcaption><div class="gauges">${pair(0, 1, 'Income vs budget')}${pair(2, 3, 'Expenses vs budget')}${pair(4, 5, 'Debtors recovery rate')}</div></section>`;
   // forecast profit by year (R million), with year-on-year change
@@ -5846,7 +5874,7 @@ function revDash() {
 }
 // header tiles for the dashboard and review tabs
 function revTiles() {
-  const D = REV.dash, G = D.gauges, K = D.kpis, inc = G[0], exp = G[2];
+  const D = revIco(REV.dash), G = D.gauges, K = D.kpis, inc = G[0], exp = G[2];
   // profit before tax & interco: monthly profit (excl interco and tax) from the review, summed to the month selected — same as the Dashboard chart
   const S = (D.pl && D.pl.series) || [], key = REVALL && REVALL.data ? Object.keys(REVALL.data).find(k => REVALL.data[k] === REV) : null, mo = key ? rvFyMonths(key) : 12;
   const sm = re => { const s = S.find(x => re.test(x.name)); return s ? s.vals.slice(0, mo).reduce((t, x) => t + (+x || 0), 0) : null; };
@@ -5854,9 +5882,9 @@ function revTiles() {
   const t = (lab, v, sub, cls, tip) => `<div class="kpi"><span>${esc(lab)}</span><b${tip ? ` class="tipl" data-tip="${esc(tip)}" tabindex="0"` : ''}>${esc(v)}</b>${sub.map(s => `<small>${s}</small>`).join('')}</div>`;
   const dv = (a, b, lowGood) => { if (b <= 0) { const d = a - b; return `<i class="${(lowGood ? d <= 0 : d >= 0) ? 'up' : 'dn'}">${d >= 0 ? '+' : '−'}${rvM(Math.abs(d)).replace('−', '')}</i>`; } const p = (a - b) / Math.abs(b); return `<i class="${(lowGood ? a <= b : a >= b) ? 'up' : 'dn'}">${p >= 0 ? '+' : '−'}${rvP(Math.abs(p), 0)}</i>`; };
   const T = [
-    t('YTD Income', rvM(inc.act), [`Budget ${esc(rvM(inc.bud))} ${dv(inc.act, inc.bud)}`]),
-    t('YTD Expenses', rvM(exp.act), [`Budget ${esc(rvM(exp.bud))} ${dv(exp.act, exp.bud, true)}`]),
-    t('YTD Operating Profit before Tax & Interco', rvM(prof), [`Budget ${esc(rvM(pbud))} ${dv(prof, pbud)}`], '', `Income less expenses ${rvM(inc.act - exp.act)}, plus net intercompany items ${rvM(net)} (interest and rent between MRS, MRSFR and the Trust) = ${rvM(prof)}`),
+    t(inc.ico ? 'YTD Income (excl interco)' : 'YTD Income', rvM(inc.act), [`Budget ${esc(rvM(inc.bud))} ${dv(inc.act, inc.bud)}`]),
+    t(exp.ico ? 'YTD Expenses (excl interco & tax)' : 'YTD Expenses', rvM(exp.act), [`Budget ${esc(rvM(exp.bud))} ${dv(exp.act, exp.bud, true)}`]),
+    t('YTD Operating Profit before Tax & Interco', rvM(prof), [`Budget ${esc(rvM(pbud))} ${dv(prof, pbud)}`], '', inc.ico && Math.abs(net) < 5e4 ? `Income less expenses (both excl intercompany interest and rent, and tax) = ${rvM(prof)}` : `Income less expenses ${rvM(inc.act - exp.act)}, plus net intercompany items ${rvM(net)} (interest and rent between MRS, MRSFR and the Trust) = ${rvM(prof)}`),
     t('YTD Debtors Recovery Rate', rvP(G[4].pct), [`PY ${esc(rvP(G[5].pct))} ${G[4].pct >= G[5].pct ? '<i class="up">▲</i>' : '<i class="dn">▼</i>'}`]),
     t('Bank & Cash', rvM(K.cash[0]), [`MRS bank accounts at ${esc(K.cash[1])}`]),
     t('Debtors Outstanding', rvM(K.debtors[0]), [`At ${esc(K.debtors[1])}`]),
@@ -7022,4 +7050,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261210-120508';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261210-124216';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
