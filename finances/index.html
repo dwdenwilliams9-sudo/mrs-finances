@@ -3236,10 +3236,10 @@ async function printPdf(which) {
   if (!which.length || (!SUM.months.length && !REV && !which.some(w => ['inv', 'is', 'bs', 'isg', 'bsg'].includes(w)))) return;
   try {
     const M = SUM.months; let f = M.indexOf(gFrom), t = M.indexOf(gTo); if (f < 0) f = 0; if (t < 0) t = M.length - 1; if (f > t) [f, t] = [t, f];
-    toast('Preparing the PDF…', 2500); const rev = await revPrep(which);
+    toast('Preparing the PDF…', 2500); if (which.some(w => /^rv-|^sum$/.test(w))) await revLatest(); const rev = await revPrep(which);
     const doc = buildPrintPdf(window.jspdf.jsPDF, which, SUM, STATUS, { rev, from: f, to: t, inv: INV, ret: null, risk: null, liab: null, isYe, bs: null, stmt: stmtPdf });
     const name = which.length > 1 ? 'Print-pack' : which[0].startsWith('rv-') ? 'Review-' + PLAB[which[0]].replace(/[^A-Za-z0-9]+/g, '-') : { sum: 'Dashboard', isg: 'Graphs-Income-Statement', bsg: 'Graphs-Balance-Sheet', is: 'Income-Statement', pct: 'Variances', gr: 'Graph', inv: 'Cash-and-Cash-Equivalents', liab: 'Liabilities-All', bs: 'Balance-Sheet' }[which[0]];
-    pvName = `${name}${['is', 'bs', 'isg', 'bsg'].includes(which[0]) && which.length === 1 ? '-' + entLabel().replace(/[^A-Za-z0-9+]+/g, '-') + '-F' + finSel.y : ''}-${M.length ? M[M.length - 1] : new Date().toISOString().slice(0, 10)}.pdf`; pvBuf = doc.output('arraybuffer');
+    pvName = `${name}${['is', 'bs', 'isg', 'bsg'].includes(which[0]) && which.length === 1 ? '-' + entLabel().replace(/[^A-Za-z0-9+]+/g, '-') + '-F' + finSel.y : ''}-${[M.length ? M[M.length - 1] : '', REV && REV.key && which.some(w => /^rv-|^sum$/.test(w)) ? REV.key : ''].sort().pop() || new Date().toISOString().slice(0, 10)}.pdf`; pvBuf = doc.output('arraybuffer');
     $('#pvt').textContent = which.length > 1 ? 'Print pack — ' + which.map(w => PLAB[w]).join(', ') : `Print preview — ${PLAB[which[0]]}`;
     $('#pvsave').hidden = !downloads; $('#pvprint').hidden = !deskWin;
     $('#pvnote').textContent = deskWin ? '' : (downloads ? 'To print: Save PDF, then open the file and print it (A4 landscape).' : '');
@@ -3468,7 +3468,7 @@ async function buildPpt() {
 }
 async function pptRun() {
   const b = $('#ppt'); if (b.disabled) return; const t0 = b.textContent; b.disabled = true; b.textContent = 'Building PPT…';
-  try { toast('Building the PowerPoint presentation… this takes a little while.', 6000); const r = await buildPpt();
+  try { toast('Building the PowerPoint presentation… this takes a little while.', 6000); await revLatest(); const r = await buildPpt();
     if (downloads) { await downloads.save({ filename: r.name, data: r.buf }); toast('PowerPoint presentation saved: ' + r.name, 6000); }
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([r.buf], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' })); a.download = r.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast('PowerPoint presentation downloaded: ' + r.name, 6000); }
   } catch (e) { if (!(e && e.code === 'declined')) toast('Could not build the PowerPoint: ' + (e.message || e.code || e), 7000); }
@@ -4069,8 +4069,15 @@ var REV = null, REV_ERR = '', REVALL = null;
 // every month's review is kept; the selected month drives the Dashboard and review tabs
 function revSetAll(all) {
   REVALL = all && all.data ? all : null; if (window.__revMerge) window.__revMerge(); if (!REVALL) { REV = null; return; }
-  let k = null; try { k = localStorage.getItem('mrs-rev-month'); } catch (e) { }
+  // always open on the latest review month (the newest Finance Review loaded)
+  const k = Object.keys(REVALL.data).sort().pop();
   REV = REVALL.data[k] || REVALL.data[REVALL.cur];
+}
+// Print pack, Print page and PPT always use the latest review month: wait for files published/dropped on Data Input, then switch to the newest month
+async function revLatest() {
+  try { if (typeof extEnsure === 'function') await extEnsure(); } catch (e) { }
+  if (!REVALL || !REVALL.data) return; const k = Object.keys(REVALL.data).sort().pop();
+  if (k && (!REV || REV.key !== k)) { revPick(k); if (REV) delete REV.__secs; try { const y = scrollY; renderView(); scrollTo(0, y); } catch (e) { } }
 }
 function revPick(k) { if (!REVALL || !REVALL.data[k]) return; REV = REVALL.data[k]; try { localStorage.setItem('mrs-rev-month', k); } catch (e) { } }
 const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['sup', 'Suppliers'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex'], ['kpi', 'KPI']];
@@ -6995,4 +7002,4 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261209-171020';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261210-081302';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
