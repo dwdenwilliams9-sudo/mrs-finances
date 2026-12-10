@@ -3086,11 +3086,20 @@ $('#view').addEventListener('change', e => {
 });
 const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-sup': 'Suppliers', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', 'rv-kpi': 'KPI', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
 let pvBuf = null, pvName = '', deskWin = null;
+// pictures in the print pack lose their white page margins, so they print larger
+const pdfTrimImg = p => new Promise(res => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, W0 = c.width, H0 = c.height;
+      const blank = (x, y) => { const i = (y * W0 + x) * 4; return d[i + 3] < 10 || (d[i] > 242 && d[i + 1] > 242 && d[i + 2] > 242); };
+      const rowB = y => { for (let x = 0; x < W0; x += 2) if (!blank(x, y)) return false; return true; }, colB = x => { for (let y = 0; y < H0; y += 2) if (!blank(x, y)) return false; return true; };
+      let t = 0, b = H0 - 1, l = 0, r = W0 - 1; while (t < b && rowB(t)) t++; while (b > t && rowB(b)) b--; while (l < r && colB(l)) l++; while (r > l && colB(r)) r--;
+      const pad = Math.round(Math.min(W0, H0) * 0.01); t = Math.max(0, t - pad); l = Math.max(0, l - pad); b = Math.min(H0 - 1, b + pad); r = Math.min(W0 - 1, r + pad);
+      if ((b - t + 1) * (r - l + 1) > W0 * H0 * 0.93) return res(p);
+      const o = document.createElement('canvas'); o.width = r - l + 1; o.height = b - t + 1; const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, o.width, o.height); og.drawImage(c, -l, -t);
+      res(Object.assign({}, p, { url: o.toDataURL('image/png'), w: p.w * o.width / W0, h: p.h * o.height / H0 })); } catch (e) { res(p); } }; im.onerror = () => res(p); im.src = p.url; });
 async function printPdf(which) {
   if (!which.length || (!SUM.months.length && !REV && !which.some(w => ['inv', 'is', 'bs', 'isg', 'bsg'].includes(w)))) return;
   try {
     const M = SUM.months; let f = M.indexOf(gFrom), t = M.indexOf(gTo); if (f < 0) f = 0; if (t < 0) t = M.length - 1; if (f > t) [f, t] = [t, f];
-    toast('Preparing the PDF…', 2500); if (which.some(w => /^rv-|^sum$/.test(w))) await revLatest(); const rev = await revPrep(which);
+    toast('Preparing the PDF…', 2500); if (which.some(w => /^rv-|^sum$/.test(w))) await revLatest(); const rev = await revPrep(which); for (const sec of rev || []) for (const c of sec.cards || []) for (let i = 0; i < c.parts.length; i++) if (c.parts[i].t === 'img' && c.parts[i].url) c.parts[i] = await pdfTrimImg(c.parts[i]);
     const doc = buildPrintPdf(window.jspdf.jsPDF, which, SUM, STATUS, { rev, from: f, to: t, inv: INV, ret: null, risk: null, liab: null, isYe, bs: null, stmt: stmtPdf });
     const name = which.length > 1 ? 'Print-pack' : which[0].startsWith('rv-') ? 'Review-' + PLAB[which[0]].replace(/[^A-Za-z0-9]+/g, '-') : { sum: 'Dashboard', isg: 'Graphs-Income-Statement', bsg: 'Graphs-Balance-Sheet', is: 'Income-Statement', pct: 'Variances', gr: 'Graph', inv: 'Cash-and-Cash-Equivalents', liab: 'Liabilities-All', bs: 'Balance-Sheet' }[which[0]];
     pvName = `${name}${['is', 'bs', 'isg', 'bsg'].includes(which[0]) && which.length === 1 ? '-' + entLabel().replace(/[^A-Za-z0-9+]+/g, '-') + '-F' + finSel.y : ''}-${[M.length ? M[M.length - 1] : '', REV && REV.key && which.some(w => /^rv-|^sum$/.test(w)) ? REV.key : ''].sort().pop() || new Date().toISOString().slice(0, 10)}.pdf`; pvBuf = doc.output('arraybuffer');
@@ -5822,9 +5831,13 @@ function revPdf(doc, secs, X) {
       return doc.lastAutoTable.finalY; };
     const GMAXH = 100;   // a full-width graph is at most this tall (mm)
     const gW = (p, room, solo) => { let w = Math.min(solo ? HW * 1.3 : CW, GMAXH * p.w / p.h); if (room != null && w * p.h / p.w > room) { const w2 = room * p.w / p.h; if (w2 >= Math.min(w, HW) * 0.8) w = Math.max(w2, Math.min(w, HW) * 0.8); } return w; };
-    const cardsL = sec.cards;
+    const cardsL = sec.cards.slice(), isG = k => k.parts.some(p => p.t === 'svg' || p.t === 'img');
     for (let ci = 0; ci < cardsL.length; ci++) {
       let c = cardsL[ci];
+      // a graph beside a table: the graph goes across the page and the table below it at full width (larger), same page where it fits
+      if (c.kind === 'half' && col === 0 && cardsL[ci + 1] && cardsL[ci + 1].kind === 'half' && isG(c) !== isG(cardsL[ci + 1])) {
+        const n = cardsL[ci + 1]; cardsL[ci + 1] = Object.assign({}, n, { kind: 'full' }); c = Object.assign({}, c, { kind: 'full', solo: true });
+        if (isG(c)) { const r = cardH(Object.assign({}, n, { kind: 'full' }), CW) + 6; c.__res = r <= (BOT - TOP) * 0.55 ? r : 0; } }
       // a half-width card with no partner beside it is drawn across the page instead of leaving the right half empty
       if (c.kind === 'half' && col === 0 && !(cardsL[ci + 1] && cardsL[ci + 1].kind === 'half')) c = Object.assign({}, c, { kind: 'full', solo: true });
       if (c.kind === 'half') {
@@ -5841,18 +5854,25 @@ function revPdf(doc, secs, X) {
         continue;
       }
       newRow();
-      { const fixed = c.parts.filter(p => p.t !== 'svg' && p.t !== 'note'), sv = c.parts.filter(p => p.t === 'svg'), fh = cardH(Object.assign({}, c, { parts: fixed }), CW) + (capL(c.title, CW) - 1) * 3.9;
-        const svH = sv.reduce((t, p) => t + gW(p, null, c.solo) * p.h / p.w + 2, 0), svMin = sv.reduce((t, p) => t + Math.min(gW(p, null, c.solo), HW) * 0.8 * p.h / p.w + 2, 0);
-        if (sv.length && y + fh + svMin <= BOT) { }   // the graph can shrink a little to stay on this page
-        else ensure(Math.min(fh + svH, BOT - TOP - 4)); }
+      // graphs fill the space they have: a card's graph(s) are scaled up to the full page width or the height left on the page,
+      // and move to a new page when they would be drawn much smaller here than on a fresh page
+      const gP = c.parts.filter(p => p.t === 'svg' || p.t === 'img'); let gS = null;
+      if (gP.length) {
+        const pH = ps => ps.length ? cardH({ kind: 'full', parts: ps }, CW) - 6 : 0, i0 = c.parts.indexOf(gP[0]), iL = c.parts.indexOf(gP[gP.length - 1]);
+        const pre = pH(c.parts.slice(0, i0)) + pH(c.parts.slice(i0, iL + 1).filter(p => !gP.includes(p))), tl = c.parts.slice(iL + 1), tlAll = pH(tl), tlH = tlAll <= 70 ? tlAll : pH(tl.filter(p => p.t !== 'tab'));
+        const capH = 5 + (capL(c.title, CW) - 1) * 3.9, nat = gP.reduce((t, p) => t + CW * p.h / p.w, 0);
+        const sAt = top => Math.max(0, Math.min(1, (BOT - top - 1 - capH - pre - 2 * gP.length - tlH - (c.__res || 0)) / nat));
+        const sPage = sAt(TOP); if (sAt(y) < sPage * 0.8) ensure(BOT - TOP - 2);
+        gS = sAt(y); c = Object.assign({}, c, { __s: gS });
+      } else ensure(Math.min(cardH(Object.assign({}, c, { parts: c.parts.filter(p => p.t !== 'note') }), CW), BOT - TOP - 4));
       y += cap(c.title, M, y + 3, CW) + 5;
       for (const p of c.parts) {
         if (p.t === 'tab') { y = drawTab(p, M, y, CW, false) + 2;
-        } else if (p.t === 'img') { let w = Math.min(CW, GMAXH * 1.2 * p.w / p.h), h = w * p.h / p.w; const mh = BOT - TOP - 8; if (h > mh) { h = mh; w = h * p.w / p.h; } if (y + h > BOT && BOT - y >= h * 0.8) { h = BOT - y; w = h * p.w / p.h; } if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; y += cap(c.title, M, y + 3, CW) + 5; } doc.addImage(p.url, 'PNG', M + (CW - w) / 2, y, w, h); y += h + 2; }
+        } else if (p.t === 'img') { let w = c.__s != null ? CW * c.__s : Math.min(CW, GMAXH * 1.2 * p.w / p.h), h = w * p.h / p.w; const mh = BOT - TOP - 8; if (h > mh) { h = mh; w = h * p.w / p.h; } if (y + h > BOT && BOT - y >= h * 0.8) { h = BOT - y; w = h * p.w / p.h; } if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; y += cap(c.title, M, y + 3, CW) + 5; } doc.addImage(p.url, 'PNG', M + (CW - w) / 2, y, w, h); y += h + 2; }
         else if (p.t === 'gauges') { const gw = CW / 6, gh = gw * p.gs[0].h / p.gs[0].w; ensure(gh + 16); p.gs.forEach((g, i) => { const x = M + i * gw; doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.text(doc.splitTextToSize(g.title, gw - 2), x + gw / 2, y + 2, { align: 'center' }); doc.addImage(g.url, 'PNG', x + 2, y + 5, gw - 4, (gw - 4) * g.h / g.w); doc.setFontSize(8.5); doc.text(g.v, x + gw / 2, y + 8 + gh, { align: 'center' }); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(90); doc.text(g.z + (g.s ? ' · ' + g.s : ''), x + gw / 2, y + 11.5 + gh, { align: 'center', maxWidth: gw - 2 }); doc.setTextColor(0); }); y += gh + 16; }
         else if (p.t === 'txt') { doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text(p.s, M, y + 3); y += 5; }
         else if (p.t === 'svg') { const after = c.parts.slice(c.parts.indexOf(p) + 1).filter(q => q.t === 'note').reduce((t, q) => t + (doc.setFont('helvetica', 'italic'), doc.setFontSize(7), doc.splitTextToSize(q.s, CW).length * 3 + 2), 0);
-          let w = gW(p, BOT - y - 1 - after, c.solo), h = w * p.h / p.w; if (y + h > BOT) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; w = gW(p, BOT - y - 1 - after, c.solo); h = w * p.h / p.w; } doc.addImage(p.url, 'PNG', M + (CW - w) / 2, y, w, h); y += h + 2; }
+          let w = c.__s != null ? CW * c.__s : gW(p, BOT - y - 1 - after, c.solo), h = w * p.h / p.w; if (y + h > BOT + 0.5) { X.page(sec.title + ' · ' + REV.dash.month + ' (continued)', sec.sub); y = TOP; w = gW(p, BOT - y - 1 - after, c.solo); h = w * p.h / p.w; } doc.addImage(p.url, 'PNG', M + (CW - w) / 2, y, w, h); y += h + 2; }
         else if (p.t === 'leg') { y = drawLeg(p, M, y + 3, CW) + 2; }
         else if (p.t === 'note' || p.t === 'sub') { doc.setFont('helvetica', 'italic'); doc.setFontSize(7); const nl = doc.splitTextToSize(p.s, CW); ensure(nl.length * 3 + 2); doc.setTextColor(100); doc.text(nl, M, y + 2.5, { lineHeightFactor: 1.2 }); doc.setTextColor(0); y += nl.length * 3 + 1.5; }
       }
@@ -6878,4 +6898,4 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261210-081302';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
+<script>window.__mrsBuild='20261210-120508';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script></body></html>
