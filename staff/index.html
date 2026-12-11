@@ -302,7 +302,7 @@ button[data-t].psel{outline:2px solid #c00000;outline-offset:-2px;background:rgb
   <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><span class="atag team" title="Team version">TEAM</span><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns">
     <div class="addm" hidden><button class="btn" id="addb" aria-haspopup="menu" aria-expanded="false">+ Data Input ▾</button><div class="addmenu" id="addmenu" role="menu" hidden><label role="menuitem" for="file">Choose files…<span>PDF, CSV or workbook</span></label><label role="menuitem" for="dir">Choose a folder…<span>Reads every file in the folder and its subfolders</span></label></div></div><input id="file" type="file" accept="application/pdf,.pdf,.xlsx,.xlsm,.csv,text/csv" multiple hidden><input id="dir" type="file" webkitdirectory directory multiple hidden>
     <button class="btn ghost" id="xl" hidden title="Every tab in one Excel file (the AFS tab has its own Excel download)">Download Excel</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
-    <div class="pbtns" id="pbtns"><button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, Purchase Orders, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF. Hold Ctrl and click tabs to print only those tabs.">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button><button class="btn ghost" id="ppt" type="button" title="Every tab (except the AFS) as a PowerPoint presentation in the MRS Financial Review layout: highlights, graphs and tables, with tables collapsed to their totals">PPT presentation</button><button class="btn ghost" id="updapp" type="button" title="App version 11 Dec 2026 12:10. Click to load the latest version of the app.">Update app</button></div></div></div>
+    <div class="pbtns" id="pbtns"><button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, Purchase Orders, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF. Hold Ctrl and click tabs to print only those tabs.">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button><button class="btn ghost" id="ppt" type="button" title="Every tab (except the AFS) as a PowerPoint presentation in the MRS Financial Review layout: highlights, graphs and tables, with tables collapsed to their totals">PPT presentation</button><button class="btn ghost" id="updapp" type="button" title="App version 11 Dec 2026 12:20. Click to load the latest version of the app.">Update app</button></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Monthly income and expenses"></svg></div>
   <div class="legend"><span><i style="background:var(--sky)"></i>Income</span><span><i style="background:var(--pink)"></i>Expenses</span><span><i style="background:#fff;border-radius:50%"></i>Net</span><span>Savings and transfers between your own accounts are kept out of both.</span></div>
@@ -1174,9 +1174,13 @@ function buildPrintPdf(jsPDF, which, S, STATUS, opts) {
   };
   const footnote = y => { if (partial.length) { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(90); doc.text('* Month not fully covered by the statements loaded (' + partial.join('; ') + ')', M, Math.min(y, H - 16)); doc.setTextColor(0); } };
 
-  if (opts.rev) revPdf(doc, opts.rev, { page, M, W, H, NAVY });
+  // order: Dashboard, Income Statement, the review tabs, then Balance Sheet, Graphs – IS and Graphs – BS at the end
+  const rv0 = opts.rev && opts.rev[0] && /^Dashboard/.test(opts.rev[0].title || '') ? [opts.rev[0]] : [];
+  if (opts.rev && rv0.length) revPdf(doc, rv0, { page, M, W, H, NAVY });
+  if (opts.stmt && which.includes('is')) opts.stmt(doc, 'is', { page, M, W, H, NAVY, SEC, BAND, NEG });
+  if (opts.rev && opts.rev.length > rv0.length) revPdf(doc, opts.rev.slice(rv0.length), { page, M, W, H, NAVY });
   if (which.includes('sum') && !opts.rev && S.months.length) { page('Dashboard: monthly income & expenses', 'Amounts in Rand. Savings and transfers between own accounts are kept out of income and expenses.'); table(false); footnote(doc.lastAutoTable.finalY + 5); }
-  if (opts.stmt) for (const w of ['is', 'bs', 'isg', 'bsg']) if (which.includes(w)) opts.stmt(doc, w, { page, M, W, H, NAVY, SEC, BAND, NEG });
+  if (opts.stmt) for (const w of ['bs', 'isg', 'bsg']) if (which.includes(w)) opts.stmt(doc, w, { page, M, W, H, NAVY, SEC, BAND, NEG });
   if (which.includes('pct')) { page('Variances (change on previous month)', 'Green = an income line went up on the previous month. Red = an expense line went up.'); table(true); footnote(doc.lastAutoTable.finalY + 5); }
   if (which.includes('gr')) {
     // --- monthly chart
@@ -3322,7 +3326,7 @@ async function buildPpt() {
   const secs = rev || [];
   if (secs[0] && rvIds[0] === 'sum') doSec(secs[0]);
   // ---- Income Statement (revenue line by line, expenses as one "Total Expenses" line) and Balance Sheet (as in the app), each on one page
-  if (FIN) for (const kind of ['is', 'bs']) {
+  const finSlide = kind => {
     const cols = finCols(kind), bd = BADGE[finBadgeKey()] || BADGE.mrs, e = finEnt(); let inExp = false;
     const rows = finTree(kind).filter(r => { if (r.cls === 'ch') return false; if (kind !== 'is') return true;
       if (r.cls === 'tot' && /^EXPENSES\b/i.test(r.l.l)) { inExp = true; return true; } if (r.cls === 'net' || (r.cls === 'tot' && !(r.anc || []).length)) { inExp = false; return true; } return !inExp; });
@@ -3336,7 +3340,9 @@ async function buildPpt() {
     const s = slide(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`, bd);
     note(s, `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.${kind === 'is' ? ' Revenue line by line; expenses shown as one total.' : ''}`, Y0 - 0.12);
     T.put(s, Y0 + 0.33, T.BR);
-  }
+  };
+  if (FIN) finSlide('is');
+  const graphSlides = async () => {
   // ---- Graphs – Income Statement / Balance Sheet: the print-pack pages, one per slide
   if (FIN) for (const w of ['isg', 'bsg']) { try {
     const M = SUM.months; let f = M.indexOf(gFrom), t = M.indexOf(gTo); if (f < 0) f = 0; if (t < 0) t = M.length - 1;
@@ -3346,7 +3352,11 @@ async function buildPpt() {
       const top = Math.round(cv.height * 0.11), cc = document.createElement('canvas'); cc.width = cv.width; cc.height = cv.height - top - Math.round(cv.height * 0.05); cc.getContext('2d').drawImage(cv, 0, -top);   // drop the PDF page heading and footer
       const s = slide(`${PLAB[w] || w} · ${entLabel()} · F${finSel.y}`, BADGE[finBadgeKey()] || BADGE.mrs), [iw, ih] = fit(cc.width, cc.height, CW, YB - Y0 + 0.1); s.addImage({ data: cc.toDataURL('image/jpeg', 0.85), x: X0 + (CW - iw) / 2, y: Y0 - 0.05, w: iw, h: ih }); }
   } catch (e) { } }
+  };
   secs.slice(rvIds[0] === 'sum' ? 1 : 0).forEach(sec => doSec(sec));
+  // Balance Sheet, Graphs – IS and Graphs – BS at the end
+  if (FIN) finSlide('bs');
+  await graphSlides();
   const name = `MRS-Financial-Review-${fy}-${String(mon).replace(/[^A-Za-z0-9]+/g, '-')}.pptx`;
   let buf = await P.write({ outputType: 'arraybuffer' });
   try { buf = await (await JSZip.loadAsync(buf)).generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } }); } catch (e) { }   // smaller file
@@ -7126,5 +7136,5 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261211-080523';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='11 Dec 2026 12:10';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261211-080523';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='11 Dec 2026 12:20';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 </body></html>
