@@ -302,7 +302,7 @@ button[data-t].psel{outline:2px solid #c00000;outline-offset:-2px;background:rgb
   <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><span class="atag team" title="Team version">TEAM</span><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns">
     <div class="addm" hidden><button class="btn" id="addb" aria-haspopup="menu" aria-expanded="false">+ Data Input ▾</button><div class="addmenu" id="addmenu" role="menu" hidden><label role="menuitem" for="file">Choose files…<span>PDF, CSV or workbook</span></label><label role="menuitem" for="dir">Choose a folder…<span>Reads every file in the folder and its subfolders</span></label></div></div><input id="file" type="file" accept="application/pdf,.pdf,.xlsx,.xlsm,.csv,text/csv" multiple hidden><input id="dir" type="file" webkitdirectory directory multiple hidden>
     <button class="btn ghost" id="xl" hidden title="Every tab in one Excel file (the AFS tab has its own Excel download)">Download Excel</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
-    <div class="pbtns" id="pbtns"><button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF. Hold Ctrl and click tabs to print only those tabs.">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button><button class="btn ghost" id="ppt" type="button" title="Every tab (except the AFS) as a PowerPoint presentation in the MRS Financial Review layout: highlights, graphs and tables, with tables collapsed to their totals">PPT presentation</button><button class="btn ghost" id="updapp" type="button" title="App version 11 Dec 2026 08:05. Click to load the latest version of the app.">Update app</button></div></div></div>
+    <div class="pbtns" id="pbtns"><button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, Purchase Orders, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF. Hold Ctrl and click tabs to print only those tabs.">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button><button class="btn ghost" id="ppt" type="button" title="Every tab (except the AFS) as a PowerPoint presentation in the MRS Financial Review layout: highlights, graphs and tables, with tables collapsed to their totals">PPT presentation</button><button class="btn ghost" id="updapp" type="button" title="App version 11 Dec 2026 10:30. Click to load the latest version of the app.">Update app</button></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Monthly income and expenses"></svg></div>
   <div class="legend"><span><i style="background:var(--sky)"></i>Income</span><span><i style="background:var(--pink)"></i>Expenses</span><span><i style="background:#fff;border-radius:50%"></i>Net</span><span>Savings and transfers between your own accounts are kept out of both.</span></div>
@@ -311,7 +311,7 @@ button[data-t].psel{outline:2px solid #c00000;outline-offset:-2px;background:rgb
 <section class="band"><div class="wrap">
   <div class="bar"><div class="tabs" role="tablist" id="tabs">
     <button role="tab" data-t="sum">Dashboard</button><button role="tab" data-t="is" aria-selected="true">Income Statement</button><button role="tab" data-t="rv-stn">Station Income Statements</button><button role="tab" data-t="bs">Balance Sheet</button><button role="tab" data-t="isg">Graphs – Income Statement</button><button role="tab" data-t="bsg">Graphs – Balance Sheet</button></div>
-  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-sup">Suppliers</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button><button role="tab" data-t="rv-kpi">KPI</button></div>
+  <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-sup">Suppliers</button><button role="tab" data-t="rv-po">Purchase Orders</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button><button role="tab" data-t="rv-kpi">KPI</button></div>
     <label class="chk" hidden><input type="checkbox" id="partial"></label><button class="chip2" id="lockb" type="button" title="Lock the app and forget the code on this device">🔒 Lock</button></div>
   <div id="view"></div>
 </div></section>
@@ -3085,7 +3085,7 @@ $('#view').addEventListener('change', e => {
   else if (e.target.dataset.k && e.target.value === '__new') { const k = e.target.dataset.k; renderView(); openNew([k]); }
   else if (e.target.dataset.k) { overrides[e.target.dataset.k] = e.target.value; saveOverrides(); refresh(); toast('Category saved for this payee.', 2500); }
 });
-const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-sup': 'Suppliers', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', 'rv-kpi': 'KPI', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
+const PLAB = { 'rv-stock': 'Stock & Inventory', 'rv-levy': 'Usage Levy', 'rv-train': 'Training & Other Services', 'rv-nse': 'Non-Stock Equipment & Gas', 'rv-oth': 'Other Income', 'rv-subs': 'Subscription Fees', 'rv-inc': 'Income Summary', 'rv-debt': 'Debtors', 'rv-orders': 'Sales Orders', 'rv-members': 'Member Mines', 'rv-stn': 'Station Income Statements', 'rv-rdu': 'RDU & CIS', 'rv-lsa': 'LSA Fees', 'rv-sup': 'Suppliers', 'rv-po': 'Purchase Orders', 'rv-bank': 'Bank & Cash', 'rv-fc': 'Forecast', 'rv-capex': 'Capital Expenses', 'rv-kpi': 'KPI', sum: 'Dashboard', is: 'Income Statement', isg: 'Graphs – Income Statement', bsg: 'Graphs – Balance Sheet', pct: 'Variances', gr: 'Graph', inv: 'Cash and Cash Equivalents', liab: 'Liabilities (All)', bs: 'Balance Sheet' };
 let pvBuf = null, pvName = '', deskWin = null;
 // pictures in the print pack lose their white page margins, so they print larger
 const pdfTrimImg = p => new Promise(res => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, W0 = c.width, H0 = c.height;
@@ -4011,7 +4011,7 @@ async function revLatest() {
   if (k && (!REV || REV.key !== k)) { revPick(k); if (REV) delete REV.__secs; try { const y = scrollY; renderView(); scrollTo(0, y); } catch (e) { } }
 }
 function revPick(k) { if (!REVALL || !REVALL.data[k]) return; REV = REVALL.data[k]; try { localStorage.setItem('mrs-rev-month', k); } catch (e) { } }
-const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['sup', 'Suppliers'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex'], ['kpi', 'KPI']];
+const REV_TABS = [['stn', 'Station Income Statements'], ['inc', 'Income Summary'], ['fc', 'Forecast'], ['members', 'Member Mines'], ['subs', 'Subscriptions'], ['stock', 'Stock'], ['levy', 'Usage Levy'], ['train', 'Training & Services'], ['nse', 'Non-Stock & Gas'], ['oth', 'Other Income'], ['orders', 'Sales Orders'], ['sup', 'Suppliers'], ['po', 'Purchase Orders'], ['debt', 'Debtors'], ['bank', 'Bank & Cash'], ['rdu', 'RDU & CIS'], ['lsa', 'LSA'], ['capex', 'Capex'], ['kpi', 'KPI']];
 /* review data is loaded with the encrypted statements */
 const rvTitle = s => { s = String(s == null ? '' : s).trim(); if (s.length > 3 && s === s.toUpperCase() && /[A-Z]{3}/.test(s)) s = s.toLowerCase().replace(/(^|[\s(\/&:-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Ytd|Mrs|Sfr|Rdu|Cis|Ppe|Vat|Psa|Ho|Cen|Car|Eva|Ste|Wel|Lsa|Proto)\b/g, w => w.toUpperCase()); return s; };
 const rvR = v => { if (v == null || isNaN(v)) return '–'; const r = Math.round(v); if (r === 0) return '–'; const s = 'R ' + Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return r < 0 ? `(${s})` : s; };
@@ -4288,6 +4288,7 @@ function rvSecs() {
   S.rdu = { id: 'rdu', title: 'RDU & CIS', blocks: take('members', b => /RDU|CIS/.test(T(b))) };
   S.lsa = { id: 'lsa', title: 'LSA Fees', blocks: take('fc', b => /\bLSA\b/i.test(T(b))) };
   S.sup = { id: 'sup', title: 'Suppliers', blocks: [] };
+  S.po = { id: 'po', title: 'Purchase Orders', blocks: poaBlocks() };
   if (S.members) S.members.title = 'Member Mines';
   mod('members', b => b.t === 'table' && /top 10 contributors/i.test(T(b)), b => Object.assign(b, { rows: b.rows.filter(r => !(String(r.v[0]) === '0' && r.v.slice(1).every(x => !x))).map(r => /^total contribution/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: ['Total Fixed Opex (Proto) Contributions'].concat(r.v.slice(1)), k: ['raw'].concat(r.k.slice(1)) }) : r) }));
   // Member Mines: agreements by type as a pie (A + B + TRAIN + SFR = 100%)
@@ -4397,6 +4398,7 @@ function rvHl(id) {
     const t = ((H.members || {}).t || []).filter(t => /RDU|CIS/.test(t.l));
     return { h: `${REV.dash.month}: RDU + CIS balance year to date ${tot == null ? '–' : rvM(tot)}`, sub: 'RDU and CIS fund income, expenditure and balances.', t: (tot == null ? [] : [{ l: 'Total RDU + CIS Balance YTD', v: rvM(tot), s: ['RDU and CIS together, after expenditure'], c: null }]).concat(t) };
   }
+  if (id === 'po') return poaHl();
   if (id === 'sup') { const P = EXT && EXT.po; if (!P) return { h: 'Suppliers', sub: 'Purchases from suppliers, from the SAGE Purchase Order History Report.', t: [] };
     const ytd = P.tot[P.cy] || 0, ch = P.same ? (ytd - P.same) / P.same : null, top = (P.vend || [])[0], ts = top && ytd ? (top.y[P.cy] || 0) / ytd : null, mo = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'][P.cp - 1];
     return { h: `Purchases F${P.cy} to ${P.last.split('-').reverse().join('/')}: ${rvM(ytd)}${ch == null ? '' : `, ${ch >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(ch * 100))}% on the same months of F${P.py}`}`, sub: `Receipts less returns, from the SAGE Purchase Order History Report (transactions to ${P.last.split('-').reverse().join('/')}).`,
@@ -4468,7 +4470,7 @@ async function extLoad() {
   const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : 1;
   const out = {}, add = x => { if (!x) return; if (x.rev && x.rev.data) { const R = out.rev = out.rev || { data: {}, img: {} }; for (const [k, e] of Object.entries(x.rev.data)) { const o = R.data[k]; if (!o || (e.date || '') > (o.date || '')) { R.data[k] = e; Object.assign(R.img, x.rev.img || {}); } } }
     for (const pk of ['rdu', 'lsa', 'kpi']) if (x[pk] && x[pk].data) { const D = out[pk] = out[pk] || { data: {} }; for (const [k, e] of Object.entries(x[pk].data)) { const o = D.data[k]; if (!o || (e.date || '') > (o.date || '')) D.data[k] = e; } }
-    for (const k of ['soe', 'cap', 'po', 'fin']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
+    for (const k of ['soe', 'cap', 'po', 'poa', 'fin']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
   try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
   try { const r = await fetch('extras.json', { cache: 'no-store' }); if (r.ok) add(await r.json()); } catch (e) { }
@@ -4479,7 +4481,7 @@ async function extLoad() {
   return out;
 }
 function extEnsure() {
-  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if ((EXT.rdu || EXT.lsa || EXT.kpi) && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-rdu', 'rv-lsa', 'rv-kpi', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
+  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if ((EXT.rdu || EXT.lsa || EXT.kpi || EXT.poa) && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-po', 'rv-rdu', 'rv-lsa', 'rv-kpi', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
   return EXT_P;
 }
 async function extSave(part, obj) {
@@ -4488,9 +4490,9 @@ async function extSave(part, obj) {
   if (part === 'rdu' || part === 'lsa' || part === 'kpi') { const R = cur[part] && cur[part].data ? cur[part] : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
   cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { try { const c2 = Object.assign({}, cur); if (c2.rev) c2.rev = { data: c2.rev.data, img: {} }; if (c2.lsa && c2.lsa.data) c2.lsa = { data: Object.fromEntries(Object.entries(c2.lsa.data).map(([k, v]) => [k, Object.assign({}, v, { img: null })])) }; localStorage.setItem('mrs-extras', JSON.stringify(c2)); } catch (e2) { } }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
-  await extEnsure(); if ((part === 'rdu' || part === 'lsa' || part === 'kpi') && EXT && EXT[part]) { Object.assign(EXT[part].data, obj.data); obj = EXT[part]; } if ((part === 'rdu' || part === 'lsa' || part === 'kpi') && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
+  await extEnsure(); if ((part === 'rdu' || part === 'lsa' || part === 'kpi') && EXT && EXT[part]) { Object.assign(EXT[part].data, obj.data); obj = EXT[part]; } if ((part === 'rdu' || part === 'lsa' || part === 'kpi' || part === 'poa') && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
 }
-window.__extGet = async () => { await extEnsure(); return { rdu: (EXT && EXT.rdu) || null, lsa: (EXT && EXT.lsa) || null, kpi: (EXT && EXT.kpi) || null, soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
+window.__extGet = async () => { await extEnsure(); return { rdu: (EXT && EXT.rdu) || null, lsa: (EXT && EXT.lsa) || null, kpi: (EXT && EXT.kpi) || null, soe: (EXT && EXT.soe) || null, cap: (EXT && EXT.cap) || null, po: (EXT && EXT.po) || null, poa: (EXT && EXT.poa) || null, rev: (EXT && EXT.rev) || null, fin: (EXT && EXT.fin) || null }; };
 // ===== Monthly Financial Review workbook dropped on Data Input: becomes that month's review (Dashboard and review tabs)
 async function revImgData(u8, path) {
   try { const bm = await createImageBitmap(new Blob([u8], { type: /\.png$/i.test(path) ? 'image/png' : 'image/jpeg' })); const sc = Math.min(1, 1400 / bm.width), cv = document.createElement('canvas'); cv.width = Math.round(bm.width * sc); cv.height = Math.round(bm.height * sc); const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', 0.82); }
@@ -5462,6 +5464,7 @@ function extPo(sheets) {
 window.__extTake = async files => {
   const used = [], msgs = [], WS = window.__AFS_API && window.__AFS_API.workbookSheets; if (!WS) return used;
   for (const f of files) {
+    if (/\.(xls|xlsx|xlsm)$/i.test(f.name) && (/\.xls$/i.test(f.name) || /(^|[^a-z])p\.?o([^a-z]|$)|action/i.test(f.name))) { let r = null; try { r = await poaRead(f); } catch (e) { } if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('poa', r); msgs.push(`Purchase Orders: ${r.lines.length} outstanding order lines at ${poaD(r.asAt)} from ${f.name}`); used.push(f); continue; } }
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /review/i.test(f.name) && window.REVPARSE) { try { const r = await revFromFile(f); const k = Object.keys(r.data)[0]; await extSave('rev', r); msgs.push(`Monthly Review: ${r.data[k].month} from ${f.name}`); used.push(f); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } continue; }
     if (/\.pdf$/i.test(f.name)) { let isL = LSA_NAME.test(f.name); if (!isL) { try { isL = await lsaPeek(f); } catch (e) { } } if (isL) { try { const r = await extLsaPdf(f); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('lsa', { data: { [r.key]: r } }); msgs.push(`LSA Fees: recon to ${r.month} from ${f.name}`); used.push(f); } else msgs.push(`${f.name}: not read as an LSA recon`); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); } } continue; }
     if (/\.(xlsx|xlsm)$/i.test(f.name) && KPI_NAME.test(f.name)) { try { const W0 = await WS(f), r = extKpi(W0.sheets, f.name); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('kpi', { data: { [r.key]: r } }); const C = kpiChk(r); msgs.push(`KPI: ${r.cy} YTD from ${f.name}${C.ok === false ? ' – ⚠ checks on row ' + r.chk.row + ' not zero' : ''}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
@@ -5479,6 +5482,105 @@ window.__extTake = async files => {
   if (msgs.length) { try { window.__app.toast(msgs.join(' · ') + (window.__AFS_PUBLISH ? ' — press Publish to TEAM app (top of the page) to send it to staff.' : ''), 9000); } catch (e) { } }
   return used;
 };
+// ===== Purchase Orders: SAGE "PO Action Report" (outstanding purchase orders, Crystal .xls) dropped on Data Input
+// Rows are coloured by category in the report; the colours are matched to the category totals at its foot.
+const POA_CAT = { '00CCFF': 'ProAir Orders', '99CCFF': 'Proto Stock Orders', 'CCFFFF': 'SFR Stock Orders', 'FFFFCC': 'Mine Orders', 'FF99CC': 'Monthly Running Cost', 'CCFFCC': 'Non-Stock and Repairs' };
+const POA_ORD = ['ProAir Orders', 'Proto Stock Orders', 'SFR Stock Orders', 'Mine Orders', 'Monthly Running Cost', 'Non-Stock and Repairs', 'Other'];
+const POA_B = [[0, 30, '0–30 days'], [31, 60, '31–60 days'], [61, 90, '61–90 days'], [91, 120, '91–120 days'], [121, 1e9, 'Over 120 days']];
+const poaCatName = s => { const t = String(s || '').replace(/MONTLHY/i, 'MONTHLY').trim(); return /^proair/i.test(t) ? 'ProAir Orders' : /^proto/i.test(t) ? 'Proto Stock Orders' : /^sfr/i.test(t) ? 'SFR Stock Orders' : /^mine/i.test(t) ? 'Mine Orders' : /running/i.test(t) ? 'Monthly Running Cost' : /non.?stock|repair/i.test(t) ? 'Non-Stock and Repairs' : rvTitle(t); };
+// stock order line: a stock item (not "NA") on a ProAir, Proto stock or SFR stock order
+const poaStock = l => !/^(na|n\/a|)$/i.test(String(l.ino || '').trim()) && (l.cat === 'Other' || (/stock|proair/i.test(l.cat) && !/non.?stock/i.test(l.cat)));
+const poaD = s => s ? String(s).split('-').reverse().join('/') : '–';
+const poaNm = n => rvTitle(String(n || '')).replace(/\s*\(pty\)\s*ltd\.?|\s*\(pty\)|\s+ltd\.?$|\s+cc$/ig, '').trim();
+async function poaRead(f) {
+  if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load the Excel reader')); document.head.appendChild(s); });
+  const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellStyles: true });
+  for (const n of wb.SheetNames) { const r = extPoa(wb.Sheets[n], XLSX); if (r) return r; }
+  return null;
+}
+function extPoa(ws, X) {
+  if (!ws || !ws['!ref']) return null;
+  const rg = X.utils.decode_range(ws['!ref']), cell = (r, c) => ws[X.utils.encode_cell({ r, c })], val = (r, c) => { const x = cell(r, c); return x ? x.v : null; }, txt = v => String(v == null ? '' : v).trim();
+  let hr = -1, H = [];
+  for (let r = rg.s.r; r <= Math.min(rg.e.r, rg.s.r + 8) && hr < 0; r++) { const h = []; for (let c = 0; c <= rg.e.c; c++) h[c] = txt(val(r, c)); if (h.some(x => /^po\s*(number|no)/i.test(x)) && h.some(x => /^qty\s*o\/?s/i.test(x))) { hr = r; H = h; } }
+  if (hr < 0) return null;
+  const ix = re => H.findIndex(h => re.test(h || ''));
+  const C = { po: ix(/^po\s*(number|no)/i), vc: ix(/^vendor\s*code/i), vn: ix(/^vendor\s*name/i), ino: ix(/^item\s*(no|number)/i), d: ix(/^item\s*desc/i), days: ix(/^days/i), pd: ix(/^po\s*date/i), qo: ix(/^qty\s*order/i), qr: ix(/^qty\s*rec/i), qs: ix(/^qty\s*o\/?s/i), uc: ix(/^unit\s*cost/i), t: ix(/^total/i) };
+  if ([C.po, C.vn, C.days, C.pd, C.qs, C.t].some(i => i < 0)) return null;
+  const N = v => typeof v === 'number' ? v : +txt(v).replace(/[\s ]/g, '').replace(/,/g, '') || 0;
+  const iso = n => new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 864e5).toISOString().slice(0, 10);
+  const ser = v => { if (typeof v === 'number') return v; if (v instanceof Date) return (Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) - Date.UTC(1899, 11, 30)) / 864e5; const m = txt(v).match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? (Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 864e5 : null; };
+  const lines = [], rep = {}, col = {}; let repTot = null, asAtN = 0;
+  for (let r = hr + 1; r <= rg.e.r; r++) {
+    const po = txt(val(r, C.po));
+    if (!po) { // under the list: the grand total, then one total per category
+      let lab = ''; for (let c = 0; c <= rg.e.c; c++) { const v = val(r, c); if (typeof v === 'string' && v.trim()) { lab = v.trim(); break; } }
+      const tot = val(r, C.t); if (typeof tot === 'number') { if (lab) rep[poaCatName(lab)] = Math.round(tot * 100) / 100; else if (repTot == null) repTot = Math.round(tot * 100) / 100; }
+      continue; }
+    const pdn = ser(val(r, C.pd)), days = N(val(r, C.days)), x = cell(r, C.po), vc = txt(C.vc >= 0 ? val(r, C.vc) : '');
+    const rgb = x && x.s && x.s.fgColor && x.s.fgColor.rgb ? String(x.s.fgColor.rgb).slice(-6).toUpperCase() : '';
+    if (pdn != null) asAtN = Math.max(asAtN, pdn + days);
+    const t = Math.round(N(val(r, C.t)) * 100) / 100;
+    lines.push({ po, vc, vn: txt(val(r, C.vn)) || vc, ino: txt(C.ino >= 0 ? val(r, C.ino) : ''), d: txt(C.d >= 0 ? val(r, C.d) : ''), days, pd: pdn != null ? iso(pdn) : '', qo: N(C.qo >= 0 ? val(r, C.qo) : 0), qr: N(C.qr >= 0 ? val(r, C.qr) : 0), qs: N(val(r, C.qs)), uc: N(C.uc >= 0 ? val(r, C.uc) : 0), t, rgb, co: /-SFR$/i.test(vc) ? 'MRSFR' : 'MRS' });
+    col[rgb] = (col[rgb] || 0) + t;
+  }
+  if (!lines.length) return null;
+  const map = {}; Object.entries(col).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => { const m = Object.entries(rep).find(([n, s]) => Math.abs(s - v) < 1 && !Object.values(map).includes(n)); map[k] = m ? m[0] : (POA_CAT[k] || 'Other'); });
+  lines.forEach(l => { l.cat = map[l.rgb] || 'Other'; delete l.rgb; });
+  return { asAt: asAtN ? iso(asAtN) : '', lines, rep, repTot };
+}
+const POA_CACHE = new WeakMap();
+function poaCalc() {
+  const P = typeof EXT !== 'undefined' && EXT && EXT.poa; if (!P || !P.lines || !P.lines.length) return null; if (POA_CACHE.has(P)) return POA_CACHE.get(P);
+  const L = P.lines, sum = a => a.reduce((s, l) => s + (l.t || 0), 0), bi = d => Math.max(0, POA_B.findIndex(b => d >= b[0] && d <= b[1]));
+  const tot = sum(L), V = {};
+  L.forEach(l => { const v = V[l.vn] = V[l.vn] || { n: l.vn, po: new Set(), ln: 0, b: [0, 0, 0, 0, 0], t: 0, wd: 0, mx: 0, fl: 0 }; v.po.add(l.po); v.ln++; v.b[bi(l.days)] += l.t; v.t += l.t; v.wd += l.t * l.days; v.mx = Math.max(v.mx, l.days); });
+  const flag = L.filter(l => poaStock(l) && l.days > 60 && l.qs > 0).sort((a, b) => b.days - a.days || b.t - a.t || (a.po < b.po ? -1 : 1));
+  flag.forEach(l => { V[l.vn].fl += l.t; });
+  const vend = Object.values(V).sort((a, b) => b.t - a.t || b.mx - a.mx);
+  const cn = [...new Set(L.map(l => l.cat))].sort((a, b) => (POA_ORD.indexOf(a) + 99) % 99 - (POA_ORD.indexOf(b) + 99) % 99);
+  const cats = cn.map(n => { const l = L.filter(x => x.cat === n); return { n, po: new Set(l.map(x => x.po)).size, ln: l.length, le60: sum(l.filter(x => x.days <= 60)), gt60: sum(l.filter(x => x.days > 60)), t: sum(l), rep: P.rep && P.rep[n] != null ? P.rep[n] : null, stock: l.some(poaStock) }; });
+  const bk = POA_B.map((_, i) => sum(L.filter(l => bi(l.days) === i)));
+  const old = L.reduce((a, l) => !a || l.days > a.days ? l : a, null);
+  const C = { tot, nPO: new Set(L.map(l => l.po)).size, nL: L.length, vend, flag, flagT: sum(flag), flagPO: new Set(flag.map(l => l.po)).size, stockT: sum(L.filter(poaStock)), cats, bk, wd: tot ? L.reduce((s, l) => s + l.t * l.days, 0) / tot : 0, o90: sum(L.filter(l => l.days > 90)), old };
+  POA_CACHE.set(P, C); return C;
+}
+function poaHl() {
+  const C = poaCalc(); if (!C) return { h: 'Purchase Orders', sub: 'Outstanding purchase orders, from the SAGE PO Action Report.', t: [] };
+  const P = EXT.poa, at = poaD(P.asAt), top = C.vend[0], pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+  return { h: `Outstanding purchase orders at ${at}: ${rvM(C.tot)} on ${C.nPO} orders · ${C.flag.length} stock order lines over 60 days (${rvM(C.flagT)})`,
+    sub: `Outstanding purchase orders by supplier and days outstanding, from the SAGE PO Action Report at ${at}.`,
+    t: [{ l: 'Total outstanding', v: rvM(C.tot), s: [`${C.nPO} orders · ${C.nL} lines`, `${C.vend.length} suppliers`], c: null },
+      { l: 'Stock orders > 60 days, Qty O/S', v: rvM(C.flagT), s: [`${C.flag.length} lines on ${C.flagPO} orders`, `${pc(C.flagT, C.stockT)} of stock orders outstanding`], c: C.flag.length ? ['Follow up', 'dn'] : null },
+      { l: 'Average days outstanding', v: `${Math.round(C.wd)} days`, s: [`Value-weighted · ${rvM(C.o90)} (${pc(C.o90, C.tot)}) over 90 days`, C.old ? `Oldest: ${C.old.days} days (PO ${C.old.po})` : ''].filter(Boolean), c: null },
+      { l: 'Largest supplier', v: top ? poaNm(top.n) : '–', s: top ? [`${rvM(top.t)} · ${pc(top.t, C.tot)} of the total`, `Average ${top.t ? Math.round(top.wd / top.t) : top.mx} days outstanding`] : [], c: null }] };
+}
+function poaEmpty() {
+  if (typeof EXT !== 'undefined' && EXT && EXT.poa) return '';
+  extEnsure(); return `<figure class="rcard wide"><figcaption>Purchase Orders</figcaption><p class="muted">${EXT ? 'Drop the <b>PO Action Report</b> (SAGE export, e.g. “F2027 - PO ACTION REPORT - NOV 2026.xls”) on <b>Data Input</b> to show the outstanding purchase orders by supplier and days outstanding.' : 'Loading…'}</p></figure>`;
+}
+function poaBlocks() {
+  const C = poaCalc(); if (!C) return [];
+  const P = EXT.poa, at = poaD(P.asAt), src = `From ${P.src || 'the PO Action Report'} (SAGE), outstanding at ${at}. Outstanding value = Qty O/S × unit cost.`, B = [];
+  const zn = v => Math.abs(v) < 0.005 ? null : v;
+  B.push({ t: 'chart', title: `Ageing of Outstanding Purchase Orders at ${at}`, fmt: 'r', cats: POA_B.map(b => b[2]), series: [{ name: 'Outstanding value', type: 'bar', vals: C.bk.map(v => Math.round(v)) }], note: 'Days outstanding: days from the order date to the report date (SAGE “Days to Rec”).' });
+  B.push({ t: 'chart', title: 'Outstanding by Category: Up to 60 vs Over 60 Days', fmt: 'r', cats: C.cats.map(c => c.n), series: [{ name: 'Up to 60 days', type: 'bar', vals: C.cats.map(c => Math.round(c.le60)) }, { name: 'Over 60 days', type: 'bar', vals: C.cats.map(c => Math.round(c.gt60)) }], note: 'Categories as coloured on the PO Action Report.' });
+  const sr = C.vend.map(v => ({ v: [poaNm(v.n), v.po.size, v.ln].concat(v.b.map(zn), [v.t, C.tot ? v.t / C.tot : null, v.t ? Math.round(v.wd / v.t) : v.mx, v.mx, zn(v.fl)]), k: ['raw', 'n', 'n', 'r', 'r', 'r', 'r', 'r', 'r', 'p', 'n', 'n', 'r'] }));
+  const bt = [0, 1, 2, 3, 4].map(i => C.vend.reduce((s, v) => s + v.b[i], 0));
+  sr.push({ v: ['Total', C.nPO, C.nL].concat(bt.map(zn), [C.tot, 1, Math.round(C.wd), C.old ? C.old.days : null, zn(C.flagT)]), k: ['raw', 'n', 'n', 'r', 'r', 'r', 'r', 'r', 'r', 'p', 'n', 'n', 'r'], b: true });
+  B.push({ t: 'table', title: `Outstanding Purchase Orders by Supplier and Days Outstanding at ${at}`, head: ['Supplier', 'Orders', 'Lines'].concat(POA_B.map(b => b[2]), ['Total Outstanding', '% of Total', 'Average Days', 'Oldest (Days)', 'Flagged: Stock > 60 Days']), rows: sr, hlc: [8], nosort: true, noneg: true, note: `Suppliers ranked on the value outstanding. Average days are weighted by value. “Flagged: Stock > 60 days” is the value of stock order lines older than 60 days with a quantity still outstanding (listed below). ${src}` });
+  const fr = C.flag.map(l => ({ v: [l.po, poaD(l.pd), l.days, poaNm(l.vn), l.ino, l.d, l.cat, l.co, l.qo, l.qr, l.qs, l.uc, l.t], k: ['raw', 'raw', 'n', 'raw', 'raw', 'raw', 'raw', 'raw', 'n', 'n', 'n', 'r', 'r'] }));
+  fr.push({ v: [`Total: ${C.flag.length} lines on ${C.flagPO} orders`, '', null, '', '', '', '', '', null, null, C.flag.reduce((s, l) => s + l.qs, 0), null, C.flagT], k: ['raw', 'raw', 'n', 'raw', 'raw', 'raw', 'raw', 'raw', 'n', 'n', 'n', 'r', 'r'], b: true });
+  B.push({ t: 'table', title: `Flagged: Stock Orders Outstanding More Than 60 Days with Qty Still Outstanding (${C.flag.length} Lines, ${rvM(C.flagT)})`, head: ['PO Number', 'PO Date', 'Days', 'Supplier', 'Item No', 'Item Description', 'Category', 'Company', 'Qty Ordered', 'Qty Received', 'Qty O/S', 'Unit Cost', 'Outstanding Value'], rows: C.flag.length ? fr : [{ v: ['No stock order lines older than 60 days with a quantity outstanding.'], k: ['raw'] }], hlc: [2, 10], nosort: true, noneg: true, note: 'Stock orders: stock items (not “NA”) on ProAir, Proto stock and SFR stock orders, more than 60 days since the order date, with Qty O/S above zero. Oldest first. Company MRSFR = supplier code ending “-SFR”.' });
+  const top = C.vend.slice(0, 10);
+  B.push({ t: 'chart', title: 'Top 10 Suppliers by Value Outstanding: Up to 60 vs Over 60 Days', fmt: 'r', wide: true, cats: top.map(v => poaNm(v.n)), series: [{ name: 'Up to 60 days', type: 'bar', vals: top.map(v => Math.round(v.b[0] + v.b[1])) }, { name: 'Over 60 days', type: 'bar', vals: top.map(v => Math.round(v.b[2] + v.b[3] + v.b[4])) }], note: src });
+  const ok = C.cats.every(c => c.rep == null || Math.abs(c.rep - c.t) < 1) && (P.repTot == null || Math.abs(P.repTot - C.tot) < 1);
+  const cr = C.cats.map(c => ({ v: [c.n, c.po, c.ln, zn(c.le60), zn(c.gt60), c.t, c.rep, c.rep == null ? null : zn(Math.round((c.t - c.rep) * 100) / 100) || 0], k: ['raw', 'n', 'n', 'r', 'r', 'r', 'r', 'r'] }));
+  cr.push({ v: ['Total', C.nPO, C.nL, zn(C.cats.reduce((s, c) => s + c.le60, 0)), zn(C.cats.reduce((s, c) => s + c.gt60, 0)), C.tot, P.repTot, P.repTot == null ? null : zn(Math.round((C.tot - P.repTot) * 100) / 100) || 0], k: ['raw', 'n', 'n', 'r', 'r', 'r', 'r', 'r'], b: true });
+  B.push({ t: 'table', title: `Outstanding Purchase Orders by Category at ${at}`, head: ['Category', 'Orders', 'Lines', 'Up to 60 Days', 'Over 60 Days', 'Total Outstanding', 'Per Report Summary', 'Difference'], rows: cr, hlc: [5], nosort: true, noneg: true, note: ok ? 'The categories and the total agree to the summary at the foot of the PO Action Report.' : '⚠ The totals differ from the summary at the foot of the PO Action Report: check the report.', stale: !ok });
+  return B;
+}
+
 // Suppliers: purchases from the SAGE Purchase Order History Report
 function supView() {
   const P = EXT && EXT.po;
@@ -5606,6 +5708,7 @@ function srcFilesPanel() {
   const E = EXT || {};
   R.push(['Station Income Statements', E.soe ? esc(E.soe.src || '') : '<span class="muted">not loaded yet</span>', E.soe ? d(E.soe.date) : '–', 'STATEMENT OF EARNINGS F20xx - MRS (sheet “Summary (YTD Actual vs Budget)”)']);
   R.push(['Suppliers', E.po ? esc(E.po.src || '') : '<span class="muted">not loaded yet</span>', E.po ? d(E.po.date) : '–', 'Purchase Order History Report (SAGE export, sheet “Data”)']);
+  R.push(['Purchase Orders (outstanding)', E.poa ? `${esc(E.poa.src || '')} <span class="muted">(outstanding at ${poaD(E.poa.asAt)})</span>` : '<span class="muted">not loaded yet</span>', E.poa ? d(E.poa.date) : '–', 'F20xx - PO ACTION REPORT - MMM yyyy.xls (SAGE export)']);
   R.push(['Capex: Alternative Budget Summary', E.cap ? esc(E.cap.src || '') : '<span class="muted">not loaded yet</span>', E.cap ? d(E.cap.date) : '–', 'Capital F20xx onwards (sheet “Alternative Budget Summary”)']);
   const lt = P => P && P.data ? Object.values(P.data).sort((a, b) => a.key < b.key ? -1 : 1).pop() : null, ru = lt(E.rdu), ls = lt(E.lsa);
   R.push(['RDU & CIS: Budget vs Actual (RDU & CIS tab)', ru ? `${esc(ru.src || '')} <span class="muted">(YTD ${esc(ru.month || ru.key)})</span>` : '<span class="muted">not loaded yet</span>', ru ? d(ru.date) : '–', 'CIS & RDU - F20xx BUDGET vs F20xx ACTUAL workbook (sheet “SUMMARY”)']);
@@ -5634,7 +5737,7 @@ table.rt th.hlc,table.rt tr.grp th.hlc{background:light-dark(#d6e8fa,#24476e)!im
 function revSection(id) {
   if (!REV) return REV_ERR ? `<p class="bad">Could not load the monthly review (${esc(REV_ERR)}).</p>` : '<p class="muted">Locked. Enter your access code to view the monthly review.</p>';
   const s = rvSec(id); if (!s) return '<p class="muted">Section not found.</p>';
-  const pre = id === 'stn' ? stnTable() : id === 'fc' ? rvPlChart(true) : id === 'subs' ? rvSubsRec() : id === 'sup' ? supView() : '';
+  const pre = id === 'stn' ? stnTable() : id === 'fc' ? rvPlChart(true) : id === 'subs' ? rvSubsRec() : id === 'sup' ? supView() : id === 'po' ? poaEmpty() : '';
   const post = id === 'capex' ? capAlt() : '';
   return `${rvHead(s.title, id === 'kpi' ? `MRS performance assessment · ${(kpiEntry() || {}).cy || ''} YTD. Ratings 1 to 5 against target; weighted ratings = KPA weighting × rating.` : `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Amounts in Rand; hover any bar for its figures.`)}<div class="rgrid">${pre}${s.blocks.map(rvBlock).join('')}${post}</div>`;
 }
@@ -6915,7 +7018,7 @@ window.__afsBundle = async function () {
   { const tp = document.getElementById('toppub'); if (tp && GH() && CAN_EDIT) { tp.hidden = false; tp.onclick = () => window.__topPublish(); } }
   window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
-    const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm|pdf)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
+    const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm|xls|pdf)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
     const all = [...files].filter(f => !ex.includes(f));
     if (!all.length) { try { window.__app.render(); } catch (e) { } return; }
     const cand = all.filter(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name) && !/^~\$|^\./.test(f.name));
@@ -6945,5 +7048,5 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261211-080523';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='11 Dec 2026 08:05';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261211-080523';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='11 Dec 2026 10:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 </body></html>
