@@ -1,6 +1,6 @@
 // MRS Finances: works offline after one visit online. Online it always fetches the latest files (network first)
 // and keeps a copy; offline it uses the copy. The figures stay encrypted in the copy, so the access code is still needed.
-const CACHE = 'mrs-offline-v10';
+const CACHE = 'mrs-offline-v11';
 const CORE = ['./', 'index.html', 'keys.json', 'data.enc.json', 'afs.enc.json', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'mrs-badge.png', 'mrsfr-badge.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
