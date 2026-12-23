@@ -4348,6 +4348,7 @@ function rvPanel(cats, ser, k, opt) {
       body += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${ww.toFixed(1)}" height="${Math.max(1, h - (stack ? 1 : 0)).toFixed(1)}" rx="2" fill="${s.col}"${opt.fcFrom != null && i >= opt.fcFrom ? ' fill-opacity="0.4" stroke="' + s.col + '" stroke-dasharray="3 2"' : ''}/>`;
       if (tl && j === mxj && !opt.nolab) { const t = rvFmtS(v, k), hh = Math.max(1, h - 1); if (ww >= t.length * 6.1 + 4 && hh >= 13) body += `<text x="${(x + ww / 2).toFixed(1)}" y="${(y1 + hh / 2 + 3.5).toFixed(1)}" class="rdi">${t}</text>`; }
       if (opt.dark && !stack && !opt.nolab && v > 0) { const cx = x + ww / 2; body += `<text x="${(cx + 3.5).toFixed(1)}" y="${(y1 - 4).toFixed(1)}" class="rdl" style="font-size:10.5px;text-anchor:start;stroke-width:2px" transform="rotate(-90 ${(cx + 3.5).toFixed(1)} ${(y1 - 4).toFixed(1)})">${rvFmtS(v, k)}</text>`; }
+      else if (opt.dark && !stack && !opt.nolab && v < 0) { const cx = x + ww / 2, ly = y1 + h + 4; body += `<text x="${(cx + 3.5).toFixed(1)}" y="${ly.toFixed(1)}" class="rdl" style="font-size:10.5px;text-anchor:end;stroke-width:2px" transform="rotate(-90 ${(cx + 3.5).toFixed(1)} ${ly.toFixed(1)})">${rvFmtS(v, k)}</text>`; }
       else if (!lab && !opt.nolab) { const t = rvFmtS(v, k), tw = t.length * 6.1 + 4, cx = x + ww / 2, hh = Math.max(1, h - (stack ? 1 : 0));
         if (stack) { if (tl) { }
           else if (ww >= tw && hh >= 13) body += `<text x="${cx.toFixed(1)}" y="${(y1 + hh / 2 + 3.5).toFixed(1)}" class="rdi">${t}</text>`; }
@@ -4487,6 +4488,10 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 // Dashboard: the review workbook's YTD income and expenses include intercompany interest and rent (and tax);
 // they are taken out using the MRS consolidated statement of earnings for the same month, so income − expenses = profit before tax & interco
 function revIco(D) {
+  try { const F = typeof EXT !== 'undefined' && EXT && EXT.fin, key = D && REVALL && REVALL.data ? Object.keys(REVALL.data).find(k => REVALL.data[k] && REVALL.data[k].dash === D) : null, fy = D ? +String(D.fy || '').replace(/\D/g, '') : 0, E = F && key && [F.ents, F.py].map(o => o && o.cons).find(x => x && +x.fy === fy);
+    if (E && D.gauges && D.pl) { const n = rvFyMonths(key), c = r => { const l = E.is[r]; return l && l.m ? +l.m[n - 1] || 0 : 0; }, sN = re => { const s = D.pl.series.find(x => re.test(x.name || '')); return s ? s.vals.slice(0, n).reduce((a, v) => a + (+v || 0), 0) : null; }, inc = D.gauges[0], exp = D.gauges[2], aI = c(6) - c(22), aE = c(33) - c(39) - c(49) - c(81), pa = sN(/^profit/i), pb = sN(/^budget$/i), l6 = E.is[6] || {}, l22 = E.is[22] || {};
+      const bI = n === +E.per && l6.yb != null ? l6.yb - (l22.yb || 0) : ((+l6.b || 0) - (+l22.b || 0)) * n / 12;
+      if (inc && exp && pa != null && pb != null && Math.abs(pa - (aI - aE)) < Math.max(100, Math.abs(pa) * 0.002)) { inc.act = aI; inc.bud = bI; inc.pct = bI ? (aI - bI) / Math.abs(bI) : null; exp.act = aE; exp.bud = bI - pb; exp.pct = exp.bud ? (aE - exp.bud) / Math.abs(exp.bud) : null; inc.ico = exp.ico = true; D.__ico = true; return D; } } } catch (e) { }
   if (!D || D.__ico || !D.gauges || typeof FIN === 'undefined' || !FIN || !FIN.ents || !FIN.ents.cons) return D;
   const E = FIN.ents.cons, key = REVALL && REVALL.data ? Object.keys(REVALL.data).find(k => REVALL.data[k] && REVALL.data[k].dash === D) : null;
   if (!key || !E.per || rvFyMonths(key) !== E.per || (D.fy && finYearsCons() !== +String(D.fy).replace(/\D/g, ''))) return D;
@@ -4625,19 +4630,59 @@ function rvExIco(S) {
     if (b.t === 'chart' && b === pB) return Object.assign({}, b, { title: T(b) + ' (excl Interco and Tax)', series: b.series.map(s => adj(s, cats(b), c => isB(s) ? bIco[c] : exp[c] - inc[c])) });
     if (b.t === 'chart' && /income & expenses/i.test(T(b))) return Object.assign({}, b, { title: T(b) + ' (excl Interco and Tax)', series: b.series.map(s => { const x = /expens/i.test(s.name || ''); return adj(s, cats(b), c => isB(s) ? (x ? -bIco[c] : 0) : x ? -exp[c] : -inc[c]); }) });
     return b; });
-  REV.__best = STS.map(s => { const i = cats(pB).findIndex(c => code(c) === s); return [s, sA.vals[i] + exp[s] - inc[s], sB.vals[i] + bIco[s]]; }).sort((a, b) => b[1] - a[1]);
-  // past years: other income and total income, where the workbook's figure includes the interest received from intercompany
-  if (typeof FIN !== 'undefined' && FIN && FIN.ents && FIN.ents.cons) {
-    const L = r => (FIN.ents.cons.is.find(l => l.r === r) || {}).a || [], at = (r, y) => +L(r)[y - FIN.y0is] || 0, yOf = t => { const m = String(t || '').match(/^F(20\d\d)$/); return m ? +m[1] : null; };
-    const near = (v, ex, ic) => ic && Math.abs(v - (ex + ic)) < Math.abs(v - ex) ? ic : 0;
-    const icoOth = (v, y) => near(v, [21, 23, 28, 31].reduce((a, r) => a + at(r, y), 0), at(22, y)), icoTot = (v, y) => near(v, at(6, y) - at(22, y), at(22, y));
-    S.inc.blocks = S.inc.blocks.map(b => {
-      if (b.t === 'chart' && /annual income vs/i.test(T(b))) { const C = b.cats || (b.series[0] || {}).cats || ['F2022', 'F2023', 'F2024', 'F2025', 'F2026', 'F2027']; return Object.assign({}, b, { series: b.series.map(s => isB(s) ? s : Object.assign({}, s, { vals: s.vals.map((v, i) => { const y = yOf(C[i]); return v == null || !y || y >= fy ? v : v - icoTot(v, y); }) })) }); }
-      if (b.t === 'chart' && /total income by year/i.test(T(b))) return Object.assign({}, b, { series: b.series.map(s => { const y = yOf(s.name); if (!y || y >= fy) return s; const C = s.cats || b.cats || []; return Object.assign({}, s, { vals: s.vals.map((v, i) => v != null && /other income/i.test(String(C[i] || '')) ? v - icoOth(v, y) : v) }); }) });
-      if (b.t === 'table' && /summary of total income/i.test(T(b))) { const ys = (b.head || []).map(yOf), o = b.rows.find(r => /^interest, discount/i.test(String(r.v[0] || ''))); if (!o) return b; const cut = ys.map((y, i) => y && y < fy && typeof o.v[i] === 'number' ? icoOth(o.v[i], y) : 0);
-        return Object.assign({}, b, { rows: b.rows.map(r => r === o || /^total/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: r.v.map((v, i) => typeof v === 'number' && cut[i] ? v - cut[i] : v) }) : r) }); }
-      return b; });
+  // ---- every other income figure on the review tabs: straight from the Statement of Earnings (rows of the MRS consolidated statement)
+  const EC = [F.ents, F.py].map(o => o && o.cons).find(x => x && +x.fy === fy), HC = typeof FIN !== 'undefined' && FIN && FIN.ents && FIN.ents.cons;
+  if (EC && EC.is && HC && HC.is) {
+    const L = r => EC.is[r] || {}, HL = {}; HC.is.forEach(l => { HL[l.r] = l; }); const add = (R, f) => R.reduce((x, r) => x + (+f(r) || 0), 0);
+    const cumM = (r, k) => k < 1 ? 0 : (L(r).m ? +L(r).m[k - 1] || 0 : 0), act = R => add(R, r => cumM(r, n)), mth = (R, i) => i < n ? add(R, r => cumM(r, i + 1) - cumM(r, i)) : null, annB = R => add(R, r => L(r).b), ytdB = R => add(R, r => n === +EC.per && L(r).yb != null ? L(r).yb : (+L(r).b || 0) * n / 12);
+    const hist = (R, y) => add(R, r => (HL[r] && HL[r].a || [])[y - FIN.y0is]), hisB = (R, y) => add(R, r => (HL[r] && HL[r].b || [])[y - 2018]);
+    const TOT = f => f([6]) - f([22]), yOf = h => { const m = String(h == null ? '' : h).trim().match(/^F(20\d\d)$/); return m ? +m[1] : null; };
+    // the figure for a column heading: a past year, the annual budget, the YTD budget or the YTD actual
+    const colF = h => { const s = String(h == null ? '' : h).trim(), y = yOf(s); if (y) return y < fy ? R => hist(R, y) : null; if (/varian/i.test(s)) return R => act(R) - ytdB(R); if (/annual.*budget/i.test(s)) return annB; if (/^ytd.*budget$/i.test(s)) return ytdB; if (/^ytd/i.test(s)) return act; return null; };
+    const fill = (r, H, R) => Object.assign({}, r, { v: r.v.map((v, i) => { const f = i ? colF(H[i]) : null; return f ? (R === TOT ? TOT(f) : f(R)) : v; }), k: H.map((h, i) => i && colF(h) ? 'r' : (r.k || [])[i] || '') });
+    const LINES = [['Subscription Fees', [7, 8, 9]], ['Stock Sales', [10]], ['Training', [30]], ['Interest, Discount, Rent, Other Income Received', [21, 23, 28, 31]], ['Other Services', [24]], ['Non Stock Equipment', [26]], ['2nd Hand Equipment Sales', [25]], ['Usage Levy', [29]], ['Gas Analysis', [27]], ['Bad Debtors Recovered', [20]]];
+    const upd = (id, f, fn) => { if (S[id]) S[id].blocks = S[id].blocks.map(b => f(b) ? fn(b) : b); }, isT = (b, re) => b.t === 'table' && re.test(T(b)), isC = (b, re) => b.t === 'chart' && re.test(T(b));
+    upd('inc', b => isT(b, /summary of total income/i), b => { const H = b.head || [], tr = b.rows.find(r => /^total/i.test(String(r.v[0] || ''))), nt = b.rows.filter(r => /^\*/.test(String(r.v[0] || '')));
+      return Object.assign({}, b, { rows: LINES.map(([l, R]) => fill({ v: [l].concat(H.slice(1).map(() => null)), k: [''] }, H, R)).concat(tr ? [fill(tr, H, TOT)] : [], nt) }); });
+    upd('inc', b => isC(b, /total income by year/i), b => { const X = ['Non Stock Equipment', '2nd Hand Equipment Sales', 'Other Services', 'Training', 'Usage Levy', 'Stock Sales', 'Interest, Discount, Rent, Other Income Received', 'Bad Debtors Recovered'], RX = X.map(l => LINES.find(q => q[0] === l)[1]); const XL = X.map(l => /^interest/i.test(l) ? 'Interest & Other Income' : /^2nd/i.test(l) ? '2nd Hand Equipment' : /^bad/i.test(l) ? 'Bad Debtors Recovered' : l);
+      return Object.assign({}, b, { cats: XL, series: b.series.map(s => { const y = yOf(s.name); return Object.assign({}, s, { cats: XL, vals: RX.map(R => y && y < fy ? hist(R, y) : act(R)) }); }) }); });
+    upd('inc', b => isC(b, /annual income vs/i), b => { const C0 = b.cats || (b.series[0] || {}).cats || ['F2022', 'F2023', 'F2024', 'F2025', 'F2026', 'F2027'];
+      return Object.assign({}, b, { series: b.series.map(s => Object.assign({}, s, { vals: s.vals.map((v, i) => { const y = yOf(C0[i]); return !y ? v : TOT(R => isB(s) ? (y < fy ? hisB(R, y) : annB(R)) : y < fy ? hist(R, y) : act(R)); }) })) }); });
+    // Other Income: without the interest received from intercompany
+    const OI = l => /^interest/i.test(l) ? [21] : /^discount/i.test(l) ? [23] : /^rent/i.test(l) ? [31] : /^other/i.test(l) ? [28] : null;
+    upd('oth', b => isT(b, /^other income ytd/i), b => Object.assign({}, b, { rows: b.rows.map(r => { const l = String(r.v[0] || '').trim(), R = /^total/i.test(l) ? [21, 23, 28, 31] : OI(l); return R ? fill(r, b.head, R) : r; }) }));
+    upd('oth', b => isC(b, /budget vs actual/i), b => Object.assign({}, b, { series: b.series.map(s => { const R = OI(String(s.name || '').replace(/^monthly budget:\s*/i, '')); if (!R) return s; return Object.assign({}, s, { vals: s.vals.map((v, i) => isB(s) ? annB(R) / 12 : i < n ? mth(R, i) : 0) }); }) }));
+    // Subscriptions: this year's budgets (annual and YTD) per station
+    const sBud = (st, r) => src.reduce((x, E) => x + (+(((E.st || {})[st] || {})[r] || {}).b || 0), 0);
+    [['PROTO', 7], ['SFR', 8]].forEach(([p, r]) => {
+      upd('subs', b => isT(b, new RegExp('^' + p + ' .*fees invoiced', 'i')), b => { const ci = (b.head || []).findIndex(h => /annual budget/i.test(String(h || ''))); return ci < 0 ? b : Object.assign({}, b, { rows: b.rows.map(q => { const l = String(q.v[0] || ''), c = /^total/i.test(l) ? null : code(l), v = /^total/i.test(l) ? annB([r]) : c && c !== 'MRS' ? sBud(c, r) : null; return v == null ? q : Object.assign({}, q, { v: q.v.map((z, i) => i === ci ? v : z) }); }) }); });
+      upd('subs', b => isC(b, new RegExp('^' + p + ':.*budget', 'i')), b => Object.assign({}, b, { series: b.series.map(s => !isB(s) ? s : Object.assign({}, s, { vals: s.vals.map((v, i) => { const c = code((b.cats || s.cats || [])[i]); return c && c !== 'MRS' ? sBud(c, r) * n / 12 : v; }) })) }));
+    });
+    // Non-Stock: second-hand equipment as in the statement, total to match
+    upd('nse', b => isT(b, /^non-stock equipment: net profit/i), b => { const o = b.rows.find(r => /^2nd hand/i.test(String(r.v[0] || ''))); if (!o) return b; const nw = fill(o, b.head, [25]);
+      return Object.assign({}, b, { rows: b.rows.map(r => r === o ? nw : /^total/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: r.v.map((v, i) => i && typeof v === 'number' ? v + (+nw.v[i] || 0) - (+o.v[i] || 0) : v) }) : r) }); });
+    upd('nse', b => isC(b, /^non.stock equipment/i), b => { const C1 = cats(b), sh2 = act([25]); if (!sh2 || C1.some(c => /2nd hand/i.test(c))) return b; const C2 = C1.concat(['2nd Hand Equipment']); return Object.assign({}, b, { cats: C2, series: b.series.map(s => Object.assign({}, s, { cats: C2, vals: C1.map((c, i) => /budget/i.test(c) ? ytdB([25, 26]) : /total/i.test(c) ? s.vals[i] + sh2 : s.vals[i]).concat([sh2]) })) }); });
+    // Stock: gross profit per category for past years and the YTD budget
+    const SK = [[/^gross profit/i, 10], [/breathing/i, 11], [/fire fight/i, 12], [/rope/i, 13], [/surface/i, 14], [/gas/i, 15], [/regalia/i, 16], [/rescue\s*$/i, 17], [/safety/i, 18], [/training/i, 19]];
+    upd('stock', b => isT(b, /gross profit by category/i), b => Object.assign({}, b, { rows: b.rows.map(r => { const l = String(r.v[0] || '').trim(), q = /^gross profit|^-/i.test(l) && SK.find(z => z[0].test(l)); return q ? Object.assign({}, fill(r, b.head, [q[1]]), { k: r.k }) : r; }) }));
+    // YTD totals of the service lines: the statement's figure for the month shown (a workbook sheet is sometimes not refreshed for a month)
+    [['levy', /^usage levy: net profit/i, [29]], ['train', /^training: ytd net profit/i, [30]], ['train', /^other services: net profit/i, [24]], ['nse', /^non-stock equipment: net profit/i, [25, 26]], ['nse', /^gas analysis: ytd net profit/i, [27]]].forEach(([id, re, R]) => upd(id, b => isT(b, re), b => { const ci = (b.head || []).findIndex(h => /^ytd f?20/i.test(String(h || '').trim())); return ci < 0 ? b : Object.assign({}, b, { rows: b.rows.map(q => /^total/i.test(String(q.v[0] || '')) ? Object.assign({}, q, { v: q.v.map((z, i) => i === ci ? act(R) : z) }) : q) }); }));
+    upd('levy', b => isC(b, /usage levy/i), b => Object.assign({}, b, { series: b.series.map(s => /^net profit/i.test(s.name || '') ? Object.assign({}, s, { vals: s.vals.map((v, i) => i < n ? mth([29], i) : 0) }) : s) }));
+    // Subscriptions invoiced: per station and quarter
+    const sCum = (st, r, k) => k < 1 ? 0 : src.reduce((x, E) => { const l = ((E.st || {})[st] || {})[r]; return x + (l && l.m ? +l.m[k - 1] || 0 : 0); }, 0), Q = [/^jul/i, /^oct/i, /^jan/i, /^apr/i];
+    [['PROTO', 7], ['SFR', 8]].forEach(([p, r]) => { const one = (c, q) => sCum(c, r, Math.min(n, (q + 1) * 3)) - sCum(c, r, Math.min(n, q * 3)), all = f => STS.reduce((x, c) => x + f(c), 0);
+      upd('subs', b => isT(b, new RegExp('^' + p + ' .*fees invoiced', 'i')), b => Object.assign({}, b, { rows: b.rows.map(w => { const l = String(w.v[0] || ''), tt = /^total/i.test(l), c = tt ? null : code(l); if (!tt && (!c || c === 'MRS')) return w; const f = g => tt ? all(g) : g(c); return Object.assign({}, w, { v: w.v.map((z, i) => { const h = String((b.head || [])[i] || '').trim(), q = Q.findIndex(x => x.test(h)); return !i ? z : q >= 0 ? f(x => one(x, q)) : /^total f?20/i.test(h) ? f(x => sCum(x, r, n)) : z; }) }); }) }));
+      upd('subs', b => isC(b, new RegExp('^' + p + ':.*budget', 'i')), b => Object.assign({}, b, { series: b.series.map(s => !/^invoiced/i.test(s.name || '') ? s : Object.assign({}, s, { vals: s.vals.map((v, i) => { const c = code((b.cats || s.cats || [])[i]); return c && c !== 'MRS' ? sCum(c, r, n) : v; }) })) }));
+    });
+    // Usage levy: monthly budget (the workbook line holds a full year's budget in every month)
+    upd('levy', b => isC(b, /usage levy/i), b => Object.assign({}, b, { series: b.series.map(s => isB(s) ? Object.assign({}, s, { vals: s.vals.map(() => annB([29]) / 12) }) : s) }));
   }
+  // headings and tiles are worked out again from the corrected tables, so that they always say the same
+  if (window.REVPARSE && REVPARSE.revHeadlines) { try { const H2 = REVPARSE.revHeadlines(Object.assign({}, REV, { dash: revIco(REV.dash), sections: Object.values(S) })), O = REV.hl || {}, K = {}; ['stock', 'levy', 'train', 'nse', 'oth', 'subs', 'inc'].forEach(k => { if (H2 && H2[k]) K[k] = H2[k]; });
+    if (K.inc) K.inc = Object.assign({}, K.inc, { sub: K.inc.sub.replace('with profit by station', 'with profit by station (all excl interco and tax)'), t: K.inc.t.map(t => /^best station/i.test(t.l) ? Object.assign({}, t, { s: t.s.map(x => rvTitle(String(x).replace(/ profit\/\(loss\)$/i, '')) + ' profit/(loss), excl interco and tax') }) : t) });
+    if (!K.subs && O.subs && S.subs) { const b = S.subs.blocks.find(x => x.t === 'table' && /^PROTO .*fees invoiced/i.test(T(x))), q = b && b.rows.find(x => /^total/i.test(String(x.v[0] || ''))), ci = b ? b.head.findIndex(h => /annual budget/i.test(String(h || ''))) : -1; if (q && ci > 0) { const v = q.v[q.v.length - 1]; K.subs = Object.assign({}, O.subs, { t: O.subs.t.map(x => /^PROTO Invoiced/i.test(x.l) ? Object.assign({}, x, { v: rvM(v), s: [`${Math.round(v / q.v[ci] * 100)}% of annual budget ${rvM(q.v[ci])}`] }) : x) }); } }
+    Object.keys(K).forEach(k => { K[k] = Object.assign({}, K[k], { t: K[k].t.map(x => Object.assign({}, x, { s: (x.s || []).map(z => String(z).replace(/; null .*$/, '')) })) }); });
+    REV.__hl = Object.assign({}, O, K); } catch (e) { } }
   REV.__icoOk = true;
 }
 function rvSecs() {
@@ -4783,7 +4828,7 @@ function rvSortRows(blk) {
 }
 // header tiles for the re-arranged tabs
 function rvHl(id) {
-  if (!REV) return null; const H = REV.hl || {};
+  if (!REV) return null; try { rvSecs(); } catch (e) { } const H = REV.__hl || REV.hl || {};
   if (id === 'members' && H.members) return Object.assign({}, H.members, { sub: 'Contributions by member mine group, and member agreements by type.', t: H.members.t.filter(t => !/RDU|CIS/.test(t.l)).map(t => /^total contributions?$/i.test(t.l) ? Object.assign({}, t, { l: 'Total Fixed Opex (Proto) Contributions' }) : t) });
   if (id === 'rdu') {
     const c = (rvSec('rdu') || { blocks: [] }).blocks.find(b => b.t === 'chart'), s = c && c.series.find(x => /^balance/i.test(x.name)), tot = s ? s.vals.reduce((a, x) => a + (+x || 0), 0) : null;
@@ -4803,7 +4848,8 @@ function rvHl(id) {
   if (id === 'lsa') return { h: `${REV.dash.month}: LSA fees budget`, sub: 'LSA fees budget, from the monthly review workbook.', t: [] };
   if (id === 'stn') {
     const E = EXT && EXT.soe; let L = [];
-    if (E) { const p = E.rows.find(r => /PROFIT\/\(LOSS\) BEFORE/i.test(r.l)); if (p) L = E.groups.map((g, i) => [g, p.v[i * 2], p.v[i * 2 + 1]]); }
+    let soeOk = !!E; if (E) { const c = (rvSec('stn') || { blocks: [] }).blocks.find(b => /profit\/\(loss\) by station/i.test(b.title || '')), sa = c && c.series.find(s => !/budget/i.test(s.name)), p = E.rows.find(r => /PROFIT\/\(LOSS\) BEFORE/i.test(r.l)); if (sa && p && REV.__icoOk) { const a = +sa.vals[0], z = +p.v[p.v.length - 1]; soeOk = Math.abs(a - z) <= Math.max(100, Math.abs(z) * 0.002); } }
+    if (E && soeOk) { const p = E.rows.find(r => /PROFIT\/\(LOSS\) BEFORE/i.test(r.l)); if (p) L = E.groups.map((g, i) => [g, p.v[i * 2], p.v[i * 2 + 1]]); }
     if (!L.length) { const c = (rvSec('stn') || { blocks: [] }).blocks.find(b => /profit\/\(loss\) by station/i.test(b.title || '')); if (c) { const sb = c.series.find(s => /budget/i.test(s.name)), sa = c.series.find(s => !/budget/i.test(s.name)); L = c.cats.map((g, i) => [g, sb ? sb.vals[i] : null, sa ? sa.vals[i] : null]); } }
     if (!L.length) return null;
     const nm = g => ({ CAR: 'Carletonville', EVA: 'Evander', STE: 'Steelpoort', WEL: 'Welkom', MRS: 'MRS Total' })[String(g).toUpperCase()] || rvTitle(g);
@@ -4811,8 +4857,6 @@ function rvHl(id) {
     const T = L.map(([g, b, a]) => ({ l: `${nm(g)}: YTD Profit/(Loss)`, v: a == null ? '–' : rvM(a), s: [`Budget ${b == null ? '–' : rvM(b)}`], c: a == null || b == null ? null : [(a - b >= 0 ? '+' : '−') + rvM(Math.abs(a - b)), a >= b ? 'up' : 'dn'] }));
     return { h: `${REV.dash.month}: MRS YTD profit/(loss) before interco and tax ${rvM(L[0][2])}, budget ${rvM(L[0][1])}`, sub: 'Statement of financial performance by station, before interco and tax.', t: T };
   }
-  if (id === 'inc' && H.inc) { try { rvSecs(); } catch (e) { } const B = REV.__best; if (B) { const N = { CAR: 'Carletonville', EVA: 'Evander', STE: 'Steelpoort', WEL: 'Welkom' }; return Object.assign({}, H.inc, { t: (H.inc.t || []).map(t => { const q = /^best station/i.test(t.l || '') ? B[0] : /^lowest station/i.test(t.l || '') ? B[B.length - 1] : null; if (!q) return t; const d = q[1] - q[2];
-    return Object.assign({}, t, { v: rvM(q[1]), s: [`${N[q[0]]}; budget ${rvM(q[2])} (excl interco and tax)`], c: [q[2] > 0 ? (d >= 0 ? '+' : '−') + Math.round(Math.abs(d / q[2]) * 100) + '%' : (d >= 0 ? '+' : '−') + rvM(Math.abs(d)), d >= 0 ? 'up' : 'dn'] }); }) }); } }
   return H[id] || null;
 }
 // pie: shares that add up to 100%
@@ -8643,7 +8687,7 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261223-102152';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='17 Dec 2026 12:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261223-104127';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='17 Dec 2026 12:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 <script>// Offline: save the whole app on this device, keep it in step automatically whenever online, and say when the figures shown are the saved copy
 (function(){
   var b=document.getElementById('offb'); if(!b||!('serviceWorker' in navigator)){ if(b) b.hidden=true; return; }
