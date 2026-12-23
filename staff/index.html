@@ -1109,8 +1109,8 @@ function pdfFitCols(doc, o, W, M) {
   if (o.bodyStyles && o.bodyStyles.fontSize) o.bodyStyles = Object.assign({}, o.bodyStyles, { fontSize: o.bodyStyles.fontSize * fs / fs0 });
 }
 function buildPrintPdf(jsPDF, which, S, STATUS, opts) {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
-  const W = 297, H = 210, M = 12, n = S.months.length;
+  const PZ = window.__pptPage, doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: PZ || 'a4' });
+  const W = PZ ? PZ[0] : 297, H = PZ ? PZ[1] : 210, M = PZ ? 5 : 12, n = S.months.length;
   { const BADGE = window.__BADGE || {}, bset = new Set([BADGE.mrs && BADGE.mrs.url, BADGE.fr && BADGE.fr.url].filter(Boolean)), ai = doc.addImage.bind(doc); doc.__badged = {};
     doc.addImage = function (u, ...r) { if (typeof u === 'string' && bset.has(u)) doc.__badged[doc.getCurrentPageInfo().pageNumber] = u; if (r.length === 5 && typeof u === 'string' && /^data:image\/png/.test(u) && !bset.has(u)) r.push(undefined, 'FAST'); return ai(u, ...r); };
     if (doc.autoTable) { const at = doc.autoTable.bind(doc); doc.autoTable = o => { o = Object.assign({}, o); const m = o.margin; o.margin = typeof m === 'number' ? { top: m, left: m, right: m, bottom: m } : Object.assign({}, m || {}); if (o.margin.top == null || o.margin.top < M + 13) o.margin.top = M + 13; try { pdfFitCols(doc, o, W, M); } catch (e) { } return at(o); }; }   // continued tables start below the badge; columns sized so amounts stay on one line
@@ -3183,14 +3183,18 @@ async function buildPpt() {
     if (b && b.url) { const bh = 1.09, bw = Math.min(0.97, bh * b.w / b.h); objs.push({ image: { data: b.url, x: 12.35 + (0.99 - bw) / 2, y: 0.03, w: bw, h: bw * b.h / b.w } }); }
     P.defineSlideMaster({ title: k, background: { color: 'FFFFFF' }, objects: objs, slideNumber: { x: 12.4, y: 6.95, w: 0.89, h: 0.4, color: 'FFFFFF', fontSize: 12, fontFace: 'Calibri', align: 'center' } }); MAST[k] = 1; return k; };
   const clean = t => String(t || '').replace(/^\s*MINES RESCUE SERVICES\s*(\(PTY\)\s*LTD\.?\s*)?(SOUTH AFRICA)?\s*[-:·]?\s*/i, '').trim();
-  const slide = (title, bd) => { title = clean(title); const s = P.addSlide({ masterName: master(bd) });
+  let NS = 1; const TOC = [], tocAdd = l => TOC.push([clean(l).replace(/:.*$/, '').replace(/ - Monthly.*$/, ''), NS + 1]);
+  const slide = (title, bd) => { title = clean(title); const s = P.addSlide({ masterName: master(bd) }); NS++;
+    if (NS > 2) s.addText([{ text: 'Contents', options: { hyperlink: { slide: 2, tooltip: 'Back to the contents' } } }], { x: 12.36, y: 6.62, w: 0.97, h: 0.3, fontSize: 11, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
     const fs = title.length > 70 ? 20 : title.length > 50 ? 24 : title.length > 36 ? 28 : 32;
     s.addText(title, { x: 0.04, y: 0.02, w: 12.2, h: 0.8, fontFace: 'Calibri', fontSize: fs, bold: true, underline: { style: 'sng' }, color: '000000', valign: 'middle', fit: 'shrink' });
     return s; };
+  const tocS = slide('Contents'), tocFill = () => { const n = TOC.length, cols = n > 16 ? 3 : 2, per = Math.ceil(n / cols), gw = (CW - (cols - 1) * 0.25) / cols, gh = Math.min(0.72, (YB - Y0 - 0.1) / per);
+    TOC.forEach(([l, k], i) => tocS.addText([{ text: l, options: { hyperlink: { slide: k, tooltip: 'Go to slide ' + k } } }, { text: '   ' + k, options: { color: '5A6470' } }], { shape: P.ShapeType.roundRect, rectRadius: 0.06, x: X0 + Math.floor(i / per) * (gw + 0.25), y: Y0 + 0.05 + (i % per) * gh, w: gw, h: gh - 0.1, fill: { color: 'EEF3F6' }, line: { color: 'C8D2DC', width: 0.75 }, fontSize: 16, bold: true, color: NAVY, valign: 'middle', fit: 'shrink' })); };
   const note = (s, t, y, w, x) => { if (t) s.addText(t, { x: x == null ? X0 : x, y, w: w || CW, h: 0.45, fontSize: 9, italic: true, color: '666666', valign: 'top', fit: 'shrink' }); };
   const fit = (w, h, mw, mh) => { const r = Math.min(mw / w, mh / h); return [w * r, h * r]; };
   const hx = c => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(c)); return m ? [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : Array.isArray(c) ? c.map(v => (+v).toString(16).padStart(2, '0')).join('') : '1B64BE'; };
-  const legend = (s, p, x, y, w) => { let xx = x; (p.it || []).forEach(it => { const tw = Math.min(w, 0.35 + String(it.s).length * 0.075); if (xx + tw > x + w) { xx = x; y += 0.25; } s.addShape(P.ShapeType.rect, { x: xx, y: y + (it.ln ? 0.09 : 0.05), w: 0.18, h: it.ln ? 0.04 : 0.13, fill: { color: hx(it.c) }, line: { color: hx(it.c) } }); s.addText(String(it.s), { x: xx + 0.2, y, w: tw - 0.2, h: 0.22, fontSize: 9, color: '444444', valign: 'middle' }); xx += tw + 0.1; }); return y + 0.27; };
+  const legend = (s, p, x, y, w) => { let xx = x; (p.it || []).forEach(it => { const tw = Math.min(w, Math.max(0.8, 0.35 + String(it.s).length * 0.075)); if (xx + tw > x + w) { xx = x; y += 0.25; } s.addShape(P.ShapeType.rect, { x: xx, y: y + (it.ln ? 0.09 : 0.05), w: 0.18, h: it.ln ? 0.04 : 0.13, fill: { color: hx(it.c) }, line: { color: hx(it.c) } }); s.addText(String(it.s), { x: xx + 0.2, y, w: tw - 0.2, h: 0.22, fontSize: 9, color: '444444', valign: 'middle' }); xx += tw + 0.1; }); return y + 0.27; };
   // tables: header repeated, rows split over as many slides as needed
   const cellTxt = c => c == null ? '' : typeof c === 'object' ? String(c.content == null ? '' : c.content) : String(c);
   const SUBH = 14;   // sub-heading above each table on a combined page (bold, dark navy)
@@ -3250,10 +3254,10 @@ async function buildPpt() {
       res(Object.assign({}, p, { url: o.toDataURL('image/jpeg', 0.9), w: p.w * o.width / W0, h: p.h * o.height / H0 })); } catch (e) { res(p); } }; im.onerror = () => res(p); im.src = p.url; });
   // ---- the monthly review sections and the dashboard (prepared exactly as for the print pack, all + / − rows collapsed)
   const rvIds = REV ? ['sum'].concat(REV_TABS.map(x => 'rv-' + x[0])) : [];
-  window.__rvAllColl = true; window.__rvHiRes = 3.4; let rev = null;
-  try { rev = rvIds.length ? await revPrep(rvIds) : null; } finally { window.__rvAllColl = false; window.__rvHiRes = 0; }
+  const RREG = window.__rvReg = []; window.__rvAllColl = true; window.__rvHiRes = 3.4; let rev = null;
+  try { rev = rvIds.length ? await revPrep(rvIds) : null; } finally { window.__rvAllColl = false; window.__rvHiRes = 0; window.__rvReg = null; }
   for (const sec of rev || []) for (const c of sec.cards || []) for (let i = 0; i < c.parts.length; i++) if (c.parts[i].t === 'img' && c.parts[i].url) c.parts[i] = await trimImg(c.parts[i]);
-  const doSec = (sec, bd) => {
+  const doSec = async (sec, bd) => {
     // highlights
     if (sec.kpis && sec.kpis.length) for (let i = 0; i < sec.kpis.length; i += 8) {
       const s = slide(sec.title + (i ? ' (continued)' : ''), bd); note(s, sec.sub, Y0 - 0.12);
@@ -3266,16 +3270,34 @@ async function buildPpt() {
     }
     // graphs: two half-width graphs per slide; a graph on its own spans the full width; four related graphs (same title before " - ") share a page
     let pend = null; const gkey = c => (String(c.title || '').split(' - ')[0] || '').trim();
-    const flush = () => { if (!pend) return; const n = pend.length, s = slide(sec.title, bd);
-      if (n === 1) chartIn(s, pend[0], X0, Y0, CW, YB - Y0);
-      else if (n === 2) { const bw = (CW - 0.3) / 2; pend.forEach((c, i) => chartIn(s, c, X0 + i * (bw + 0.3), Y0, bw, YB - Y0)); }
-      else { const bw = (CW - 0.3) / 2, bh = (YB - Y0 - 0.15) / 2; pend.forEach((c, i) => chartIn(s, c, X0 + (i % 2) * (bw + 0.3), Y0 + Math.floor(i / 2) * (bh + 0.15), bw, bh, true)); }
+    const FLUSH = async () => { if (!pend) return; const n = pend.length, s = slide(sec.title, bd);
+      if (n === 1) await chartIn(s, pend[0], X0, Y0, CW, YB - Y0);
+      else if (n === 2) { const bw = (CW - 0.3) / 2; for (let i = 0; i < n; i++) await chartIn(s, pend[i], X0 + i * (bw + 0.3), Y0, bw, YB - Y0); }
+      else { const bw = (CW - 0.3) / 2, bh = (YB - Y0 - 0.15) / 2; for (let i = 0; i < n; i++) await chartIn(s, pend[i], X0 + (i % 2) * (bw + 0.3), Y0 + Math.floor(i / 2) * (bh + 0.15), bw, bh, true); }
       pend = null; };
-    const chartIn = (s, c, x, y, w, h, small) => { s.addText(String(c.title || ''), { x, y, w, h: 0.35, fontSize: small ? 12 : 14, bold: true, color: NAVY, fit: 'shrink' }); let yy = y + 0.4;
-      const leg = c.parts.find(p => p.t === 'leg'); if (leg && !small) yy = legend(s, leg, x, yy, w);
-      const nt = c.parts.find(p => p.t === 'note' || p.t === 'sub'); const img = c.parts.filter(p => p.t === 'svg' || p.t === 'img'), nh = nt && !small ? 0.5 : 0.05;
-      img.forEach(p => { const [iw, ih] = fit(p.w, p.h, w, (y + h - nh - yy) / img.length - 0.05); s.addImage({ data: p.url, x: x + (w - iw) / 2, y: yy, w: iw, h: ih }); yy += ih + 0.05; });
-      if (nt && !small) note(s, nt.s, Math.min(yy + 0.05, y + h - 0.45), w, x); };
+    const chartIn = async (s, c, x, y, w, h, small) => { s.addText(String(c.title || ''), { x, y, w, h: 0.35, fontSize: small ? 13 : 16, bold: true, color: NAVY, fit: 'shrink' }); const yT = y + 0.38;
+      const nt = c.parts.find(p => p.t === 'note') || null, nh = nt && !small ? 0.36 : 0; let parts = c.parts.filter((p, i, a) => !(p.t === 'sub' && a[i + 1] && a[i + 1].t === 'leg' && !/^YoY/.test(p.s))), q = c.rk != null ? RREG[+c.rk] : null;
+      const legH = p => { let xx = 0, l = 1; (p.it || []).forEach(it => { const tw = Math.min(w, Math.max(0.8, 0.35 + String(it.s).length * 0.075)); if (xx + tw > w) { xx = 0; l++; } xx += tw + 0.1; }); return l * 0.25 + 0.03; };
+      const extra = ps => ps.reduce((a, p) => a + (p.t === 'leg' && !small ? legH(p) : p.t === 'sub' ? 0.24 : 0), 0);
+      if (q) { // draw the graph again in the exact shape of the space on the slide
+        const Ws = w > 8 ? [760, 880, 1000, 1100] : [430, 500, 570]; let W0 = Ws[0];
+        const plan = () => { const px = Math.max(150, (y + h - nh - yT - extra(parts)) / w * W0), yh = q.yo ? Math.max(84, Math.min(150, px * 0.25)) : 0, rest = px - yh, hs = q.np > 1 ? [rest * (q.np === 2 ? 0.56 : 0.44)].concat(Array(q.np - 1).fill(rest * (q.np === 2 ? 0.44 : 0.56 / (q.np - 1)))) : [rest]; return { W: W0, hs, yh, i: 0 }; }, draw = () => { box.style.width = W0 + 'px'; window.__pptGeo = plan(); try { box.innerHTML = q.fn ? q.fn() : rvChart(q.blk, q.opt); } finally { window.__pptGeo = null; } };
+        const box = document.createElement('div'); box.style.cssText = `position:absolute;left:-12000px;top:0;color-scheme:light;background:#fff;color:#121b26`; document.body.appendChild(box);
+        try { for (W0 of Ws) { draw(); if (!box.querySelector('.rxr')) break; } if (box.querySelector('.rxr')) { W0 = Ws[1]; draw(); } const sv = [...box.querySelectorAll('svg')], np = []; sv.forEach(pptTidy);
+          for (const v of sv) np.push(Object.assign({ t: 'svg' }, await rvSvgPng(v, w > 8 ? 2.6 : 2.9))); let k = 0; parts = parts.map(p => p.t === 'svg' ? np[k++] || p : p); } catch (e) { } finally { window.__pptGeo = null; box.remove(); } }
+      const img = parts.filter(p => p.t === 'svg' || p.t === 'img'), room = y + h - nh - yT - extra(parts), wide1 = img.reduce((a, p) => a + p.h / p.w, 0) * w, sc = Math.min(1, room / wide1); let yy = yT;
+      parts.forEach(p => { if (p.t === 'leg' && !small) { legend(s, p, x, yy, w); yy += legH(p); }
+        else if (p.t === 'sub') { s.addText(p.s, { x, y: yy, w, h: 0.22, fontSize: 10, italic: true, color: '5A6470', valign: 'middle', fit: 'shrink' }); yy += 0.24; }
+        else if (p.t === 'svg' || p.t === 'img') { const iw = w * sc, ih = iw * p.h / p.w; s.addImage({ data: p.url, x: x + (w - iw) / 2, y: yy, w: iw, h: ih, altText: String(c.title || 'Graph') }); yy += ih; } });
+      if (nt && !small) note(s, nt.s, y + h - 0.34, w, x); };
+    // data labels that would sit on top of each other are moved apart (the bar labels stay, the line labels move)
+    const pptTidy = svg => { const T = [...svg.querySelectorAll('text')], CI = [...svg.querySelectorAll('circle')].map(e => e.getBoundingClientRect());
+      T.filter(e => /\brdi\b/.test(e.getAttribute('class') || '') && !e.getAttribute('transform')).forEach(e => { const r = e.getBoundingClientRect(), bar = [...e.parentNode.querySelectorAll('rect')].map(b => b.getBoundingClientRect()).filter(b => b.width < r.width + 60 && b.left <= r.left + 2 && b.right >= r.right - 2).pop(), ov = o => CI.some(c => c.left < r.right && c.right > r.left && c.top < r.bottom + o && c.bottom > r.top + o);
+        if (ov(0)) for (const o of [12, 20, 28, 36, -12, -20, -28]) if (!ov(o) && (!bar || r.bottom + o <= bar.bottom && r.top + o >= bar.top - 2)) { e.setAttribute('y', (+e.getAttribute('y') + o).toFixed(1)); break; } });
+      const fixed = T.filter(e => /\b(gx|gax|rdi)\b/.test(e.getAttribute('class') || '')).map(e => e.getBoundingClientRect()), B = svg.getBoundingClientRect(), hit = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 2 && a.bottom > b.top + 2;
+      T.filter(e => /\brdl\b/.test(e.getAttribute('class') || '')).sort((a, b) => (a.getAttribute('pointer-events') ? 1 : 0) - (b.getAttribute('pointer-events') ? 1 : 0)).forEach(e => { const r = e.getBoundingClientRect(); let d = 0;
+        for (const o of [0, -11, 12, -22, 24, -33, 36, -44, -55, -66]) { const m = { left: r.left, right: r.right, top: r.top + o, bottom: r.bottom + o }; if (m.top < B.top || m.bottom > B.bottom) continue; if (!fixed.some(f => hit(m, f))) { d = o; break; } }
+        if (d) { if (e.getAttribute('transform')) d = 0; else e.setAttribute('y', (+e.getAttribute('y') + d).toFixed(1)); } fixed.push({ left: r.left, right: r.right, top: r.top + d, bottom: r.bottom + d }); }); };
     const imgOnly = c => c && c.parts.some(p => p.t === 'svg' || p.t === 'img') && !c.parts.some(p => p.t === 'tab' || p.t === 'gauges');
     const tabOnly = c => c && c.parts.some(p => p.t === 'tab') && !c.parts.some(p => p.t === 'svg' || p.t === 'img' || p.t === 'gauges');
     const cards = sec.cards || [];
@@ -3294,19 +3316,19 @@ async function buildPpt() {
       // station graphs (Head Office / Central and the stations, e.g. Capital Expenses): all on one slide so every station is seen at once
       const STNR = /^(Head Office|Carletonville|Evander|Steelpoort|Welkom|Central)\b.*(Station|Central)?$/i;
       if (imgOnly(c) && c.kind === 'half' && STNR.test(String(c.title || '').trim())) { let j = i; const grp = []; while (j < cards.length && imgOnly(cards[j]) && cards[j].kind === 'half' && STNR.test(String(cards[j].title || '').trim())) grp.push(cards[j++]);
-        if (grp.length >= 3) { flush(); const s = slide(sec.title, bd), cols = grp.length > 4 ? 3 : 2, rows = Math.ceil(grp.length / cols), gw = (CW - (cols - 1) * 0.25) / cols, gh = (YB - Y0 - (rows - 1) * 0.15) / rows;
+        if (grp.length >= 3) { await FLUSH(); const s = slide(sec.title, bd), cols = grp.length > 4 ? 3 : 2, rows = Math.ceil(grp.length / cols), gw = (CW - (cols - 1) * 0.25) / cols, gh = (YB - Y0 - (rows - 1) * 0.15) / rows;
           const leg = grp[0].parts.find(p => p.t === 'leg'); let y0 = Y0; if (leg) { y0 = legend(s, leg, X0, Y0 - 0.1, CW) + 0.02; }
-          const gh2 = (YB - y0 - (rows - 1) * 0.15) / rows; grp.forEach((q, k) => chartIn(s, q, X0 + (k % cols) * (gw + 0.25), y0 + Math.floor(k / cols) * (gh2 + 0.15), gw, gh2, true)); i = j - 1; continue; } }
+          const gh2 = (YB - y0 - (rows - 1) * 0.15) / rows; for (let k = 0; k < grp.length; k++) await chartIn(s, grp[k], X0 + (k % cols) * (gw + 0.25), y0 + Math.floor(k / cols) * (gh2 + 0.15), gw, gh2, true); i = j - 1; continue; } }
       if (imgOnly(c)) {
-        if (c.kind !== 'half') { flush(); pend = [c]; flush(); continue; }
-        if (pend && pend.length && (pend.length >= 4 || (pend.length >= 2 && gkey(pend[0]) !== gkey(c)))) flush();
+        if (c.kind !== 'half') { await FLUSH(); pend = [c]; await FLUSH(); continue; }
+        if (pend && pend.length && (pend.length >= 4 || (pend.length >= 2 && gkey(pend[0]) !== gkey(c)))) await FLUSH();
         (pend = pend || []).push(c);
         const same = pend.every(q => gkey(q) === gkey(pend[0])) && gkey(pend[0]);
         const nx = cards[i + 1], cont = same && pend.length < 4 && imgOnly(nx) && nx.kind === 'half' && gkey(nx) === gkey(pend[0]);
-        if (pend.length >= 2 && !cont) flush();
+        if (pend.length >= 2 && !cont) await FLUSH();
         continue;
       }
-      flush();
+      await FLUSH();
       if (gs) { // gauges: this year on top, last year below; Income, Expenses and Recovery in the same columns
         const s = slide(c.title || sec.title, bd), fy = (dash.fy || ''), kind = g => /recover/i.test(g.title) ? 2 : /expens/i.test(g.title) ? 1 : 0, rowOf = g => new RegExp(fy).test(g.title) ? 0 : 1;
         const gw = CW / 3, gh = 2.85;
@@ -3315,17 +3337,17 @@ async function buildPpt() {
           const [iw, ih] = fit(g.w, g.h, gw - 0.6, 1.55); s.addImage({ data: g.url, x: x + (gw - 0.1 - iw) / 2, y: y + 0.45, w: iw, h: ih });
           s.addText([g.v, g.z, g.s].filter(Boolean).join('\n'), { x, y: y + 0.5 + ih, w: gw - 0.1, h: 0.85, fontSize: 11, align: 'center', valign: 'top', fit: 'shrink' }); });
         continue; }
-      if (hasImg) { pend = [Object.assign({}, c, { parts: c.parts.filter(p => p.t !== 'tab') })]; flush(); }
+      if (hasImg) { pend = [Object.assign({}, c, { parts: c.parts.filter(p => p.t !== 'tab') })]; await FLUSH(); }
       if (tabOnly(c)) { const g = GROUPS.find(r => r[0].test(c.title || ''));
         if (g) { const items = []; let j = i; while (j < cards.length && tabOnly(cards[j]) && g[0].test(cards[j].title || '')) { const q = cards[j], nt = q.parts.find(x => x.t === 'note'); q.parts.filter(x => x.t === 'tab').forEach(p => items.push({ sub: q.title, head: p.head, body: p.body, tot: p.tot, hlc: p.hlc, note: nt && nt.s })); j++; }
           if (items.length > 1) { tableGroup(g[1], items, bd); i = j - 1; continue; } } }
       tabs.forEach(p => { const nt = c.parts.find(q => q.t === 'note'); table(c.title || sec.title, p.head, p.body, { tot: p.tot, hlc: p.hlc, note: nt && nt.s, bd }); });
       const tx = c.parts.filter(p => p.t === 'txt'); if (tx.length && !tabs.length && !hasImg) { const s = slide(c.title || sec.title, bd); s.addText(tx.map(p => p.s).join('\n'), { x: X0, y: Y0, w: CW, h: 2, fontSize: 14 }); }
     }
-    flush();
+    await FLUSH();
   };
   const secs = rev || [];
-  if (secs[0] && rvIds[0] === 'sum') doSec(secs[0]);
+  if (secs[0] && rvIds[0] === 'sum') { tocAdd(secs[0].title); await doSec(secs[0]); }
   // ---- Income Statement (revenue line by line, expenses as one "Total Expenses" line) and Balance Sheet (as in the app), each on one page
   const finSlide = kind => {
     const cols = finCols(kind), bd = BADGE[finBadgeKey()] || BADGE.mrs, e = finEnt(); let inExp = false;
@@ -3342,26 +3364,38 @@ async function buildPpt() {
     note(s, `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.${kind === 'is' ? ' Revenue line by line; expenses shown as one total.' : ''}`, Y0 - 0.12);
     T.put(s, Y0 + 0.33, T.BR);
   };
-  if (FIN) finSlide('is');
+  if (FIN) { tocAdd('Income Statement'); finSlide('is'); }
   const graphSlides = async () => {
   // ---- Graphs – Income Statement / Balance Sheet: the print-pack pages, one per slide
   if (FIN) for (const w of ['isg', 'bsg']) { try {
     const M = SUM.months; let f = M.indexOf(gFrom), t = M.indexOf(gTo); if (f < 0) f = 0; if (t < 0) t = M.length - 1;
-    const doc = buildPrintPdf(window.jspdf.jsPDF, [w], SUM, STATUS, { rev: null, from: f, to: t, inv: INV, ret: null, risk: null, liab: null, isYe, bs: null, stmt: stmtPdf });
+    let doc; window.__pptPage = [215, 152]; try { doc = buildPrintPdf(window.jspdf.jsPDF, [w], SUM, STATUS, { rev: null, from: f, to: t, inv: INV, ret: null, risk: null, liab: null, isYe, bs: null, stmt: stmtPdf }); } finally { window.__pptPage = null; }
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(doc.output('arraybuffer')), verbosity: 0 }).promise;
-    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1.6 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: g, viewport: vp }).promise;
-      const top = Math.round(cv.height * 0.11), cc = document.createElement('canvas'); cc.width = cv.width; cc.height = cv.height - top - Math.round(cv.height * 0.05); cc.getContext('2d').drawImage(cv, 0, -top);   // drop the PDF page heading and footer
-      const s = slide(`${PLAB[w] || w} · ${entLabel()} · F${finSel.y}`, BADGE[finBadgeKey()] || BADGE.mrs), [iw, ih] = fit(cc.width, cc.height, CW, YB - Y0 + 0.1); s.addImage({ data: cc.toDataURL('image/jpeg', 0.85), x: X0 + (CW - iw) / 2, y: Y0 - 0.05, w: iw, h: ih }); }
+    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 2.9 }), cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); await pg.render({ canvasContext: g, viewport: vp }).promise;
+      const mm = cv.height / 152, top = Math.round(20.4 * mm), cc = document.createElement('canvas'); cc.width = cv.width; cc.height = Math.round(114 * mm); cc.getContext('2d').drawImage(cv, 0, -top);   // drop the PDF page heading and footer
+      const s = slide(`${PLAB[w] || w} · ${entLabel()} · F${finSel.y}`, BADGE[finBadgeKey()] || BADGE.mrs), [iw, ih] = fit(cc.width, cc.height, CW, YB - Y0 + 0.1); s.addImage({ data: cc.toDataURL('image/jpeg', 0.85), x: X0 + (CW - iw) / 2, y: Y0 - 0.05, w: iw, h: ih, altText: 'Graphs by financial year' }); }
   } catch (e) { } }
   };
-  secs.slice(rvIds[0] === 'sum' ? 1 : 0).forEach(sec => doSec(sec));
+  for (const sec of secs.slice(rvIds[0] === 'sum' ? 1 : 0)) { tocAdd(sec.title); await doSec(sec); }
   // Balance Sheet, Graphs – IS and Graphs – BS at the end
-  if (FIN) finSlide('bs');
+  if (FIN) { tocAdd('Balance Sheet'); finSlide('bs'); tocAdd('Statement Graphs'); }
   await graphSlides();
+  tocFill();
   const name = `MRS-Financial-Review-${fy}-${String(mon).replace(/[^A-Za-z0-9]+/g, '-')}.pptx`;
   let buf = await P.write({ outputType: 'arraybuffer' });
+  try { const z = await JSZip.loadAsync(buf); await pptMotion(z); buf = await z.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } }); return { buf, name }; } catch (e) { }
   try { buf = await (await JSZip.loadAsync(buf)).generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } }); } catch (e) { }   // smaller file
   return { buf, name };
+}
+// Movement in the PowerPoint: a soft fade between slides, and each graph is wiped in from the left by itself (no extra clicks)
+async function pptMotion(z) {
+  for (const f of Object.keys(z.files).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k))) {
+    let x = await z.file(f).async('string'); if (/<p:(transition|timing)\b/.test(x)) continue;
+    const ids = [...x.matchAll(/<p:pic>.*?<p:cNvPr id="(\d+)"[^>]*descr="([^"]*)"/gs)].filter(m => m[2] && !/^image/i.test(m[2]) && !/slide1\.xml$/.test(f)).map(m => m[1]); let n = 3;
+    const one = id => `<p:par><p:cTn id="${n++}" fill="hold"><p:stCondLst><p:cond delay="${ids.indexOf(id) ? 0 : 'indefinite'}"/>${ids.indexOf(id) ? '' : '<p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond>'}</p:stCondLst><p:childTnLst><p:par><p:cTn id="${n++}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>${ids.map((q, i) => `<p:par><p:cTn id="${n++}" presetID="22" presetClass="entr" presetSubtype="8" fill="hold" nodeType="${i ? 'withEffect' : 'afterEffect'}"><p:stCondLst><p:cond delay="${i * 250}"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="${n++}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="${q}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="${n++}" dur="700"/><p:tgtEl><p:spTgt spid="${q}"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>`).join('')}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>`;
+    const tim = ids.length ? `<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>${one(ids[0])}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>` : '';
+    x = x.replace(/<\/p:clrMapOvr>/, m => m + '<p:transition spd="med"><p:fade/></p:transition>' + tim); z.file(f, x);
+  }
 }
 async function pptRun() {
   const b = $('#ppt'); if (b.disabled) return; const t0 = b.textContent; b.disabled = true; b.textContent = 'Building PPT…';
@@ -3792,11 +3826,11 @@ function stmtPdf(doc, w, X) {
     return;
   }
   // graph pages: 4 x 3 small charts per page
-  const rows = finGraphRows(kind), per = 12, cw = (W - 2 * M - 3 * 6) / 4, chh = (H - M - 20 - 14 - 2 * 6) / 3;
+  const rows = finGraphRows(kind), PP = !!window.__pptPage, nc_ = PP ? 3 : 4, per = PP ? 6 : 12, cw = (W - 2 * M - (nc_ - 1) * 6) / nc_, chh = PP ? (137 - M - 16 - 4 - 6) / 2 : (H - M - 20 - 14 - 2 * 6) / 3;
   for (let p = 0; p < rows.length; p += per) {
     page(`Graphs · ${ttl}`, `Every line item by financial year (selected period outlined). ${kind === 'is' && !finIsTrust() ? 'Bars: actual; lighter bar: F2027 ' + (finStation() ? 'actual YTD' : 'forecast') + '; pink dash: budget.' : 'Bars: actual; lighter bar: F2027 current.'} Line: YoY change %. Amounts in ${finSel.k ? "R'000" : 'Rand'}.`);
     rows.slice(p, p + per).forEach((x, i) => {
-      const cx = M + (i % 4) * (cw + 6), cy = M + 16 + Math.floor(i / 4) * (chh + 6), S = finSeries(x.l, kind);
+      const cx = M + (i % nc_) * (cw + 6), cy = M + 16 + Math.floor(i / nc_) * (chh + 6), S = finSeries(x.l, kind);
       doc.setDrawColor(210, 218, 226); doc.setLineWidth(0.2); doc.rect(cx, cy, cw, chh);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...NAVY); doc.text(doc.splitTextToSize(x.l.l, cw - 4)[0], cx + 2, cy + 4);
       const sv = S.find(s => s.y === finSel.y); doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(80); doc.text(`F${finSel.y}: ${fmtR(sv && sv.v)}`, cx + 2, cy + 7.5);
@@ -4073,14 +4107,14 @@ const RVC = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s7)', 'v
 // one panel: bars (grouped or stacked) and lines on a single axis
 function rvPanel(cats, ser, k, opt) {
   // category labels: wrapped onto up to three lines when they fit under the bars, otherwise slanted; never cut off at the edge
-  const W = opt.wide ? 1000 : 520, pr = opt.dual ? 52 : 10, pt = opt.dark ? 62 : 16, CW_ = 6.6, labs = cats.map(c => rvTitle(c).replace(/ Actual$/, '').replace(/\s+/g, ' ').trim());
+  const PG = window.__pptGeo, W = PG ? PG.W : opt.wide ? 1000 : 520, pr = opt.dual ? 52 : 10, pt = opt.dark ? 62 : 16, CW_ = 6.6, labs = cats.map(c => rvTitle(c).replace(/ Actual$/, '').replace(/\s+/g, ' ').trim());
   const bw0 = (W - 50 - pr) / Math.max(1, cats.length), cpl = Math.max(3, Math.floor((bw0 - 6) / CW_));
   const wrap = t => { const out = []; let cur = ''; for (const w of t.split(' ')) { if (!cur) cur = w; else if ((cur + ' ' + w).length <= cpl) cur += ' ' + w; else { out.push(cur); cur = w; } } if (cur) out.push(cur); return out; };
   const wl = labs.map(t => t.split(' · ').flatMap(wrap)), rot = wl.some((l, i) => l.length > (labs[i].includes(' · ') ? 4 : 3) || l.some(x => x.length > cpl));
   const rl = labs.map(t => t.length > 28 ? t.slice(0, 27) + '…' : t), maxL = Math.max(...rl.map(t => t.length));
   const pb = rot ? Math.min(130, 18 + maxL * CW_ * 0.64) : 12 + Math.max(...wl.map(l => l.length)) * 13;
   const pl = rot ? Math.max(50, Math.round(rl[0].length * CW_ * 0.77 - bw0 / 2 + 8)) : 50;
-  const H = (opt.h || (opt.wide ? 260 : 220)) + Math.max(0, pb - 26);
+  const H = PG ? PG.hs[Math.min(PG.i++, PG.hs.length - 1)] : (opt.h || (opt.wide ? 260 : 220)) + Math.max(0, pb - 26);
   const n = cats.length, val = (s, i) => { const v = s.vals[i]; return v == null || !isFinite(v) ? null : v; };
   const bars = ser.filter(s => s.type !== 'line' && s.type !== 'bud'), lines = ser.filter(s => s.type === 'line'), buds = ser.filter(s => s.type === 'bud'), stack = bars.length > 1 && bars.every(s => s.stack);
   const tl = stack && lines.some(s => s.isTot), dual = opt.dual ? lines.filter(s => s.y2) : [];
@@ -4122,7 +4156,8 @@ function rvPanel(cats, ser, k, opt) {
           else if (ww >= tw && hh >= 13) body += `<text x="${cx.toFixed(1)}" y="${(y1 + hh / 2 + 3.5).toFixed(1)}" class="rdi">${t}</text>`; }
         else if (ww >= tw && hh >= 15) body += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y1 + 12 : y1 + hh - 4).toFixed(1)}" class="rdi">${t}</text>`;
         else if (ww >= 10 && hh >= tw + 2) { const ly = v >= 0 ? y1 + 4 : y1 + hh - 4; body += `<text x="${(cx + 3.5).toFixed(1)}" y="${ly.toFixed(1)}" class="rdi" style="text-anchor:${v >= 0 ? 'end' : 'start'}" transform="rotate(-90 ${(cx + 3.5).toFixed(1)} ${ly.toFixed(1)})">${t}</text>`; }
-        else if (ww >= tw - 6) body += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y1 - 4 : y1 + hh + 11).toFixed(1)}" class="rdl" style="font-size:10px">${t}</text>`; }
+        else if (ww >= tw - 6) body += `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y1 - 4 : y1 + hh + 11).toFixed(1)}" class="rdl" style="font-size:10px">${t}</text>`;
+        else if (window.__pptGeo && ww >= 8 && n * nb <= 40) { const ly = v >= 0 ? y1 - 4 : y1 + hh + 4; body += `<text x="${(cx + 3.5).toFixed(1)}" y="${ly.toFixed(1)}" class="rdl" style="font-size:10px;text-anchor:${v >= 0 ? 'start' : 'end'}" transform="rotate(-90 ${(cx + 3.5).toFixed(1)} ${ly.toFixed(1)})">${t}</text>`; } }
       if (lab && !stack) { const cx = x + ww / 2, ly = v >= 0 ? y1 - 4 : y1 + h + 11; body += `<text x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" class="rdl">${rvFmtS(v, k)}</text>`; }
     });
     buds.forEach(s => { const v = val(s, i); if (v == null) return; const j = Math.max(0, bars.findIndex(b => b.name === s.tgt)), bx = stack ? x0 : x0 + j * (w1 + (nb > 1 ? 2 : 0)), bwid = stack ? gw : w1, yb = yv(v);
@@ -4143,7 +4178,7 @@ function rvPanel(cats, ser, k, opt) {
     if (opt.nolab || s.nolab) return;
     if (!s.labLast && labLines.length <= 2 && pts.length <= 12) {
       // data label on every point: above the point (the second line's labels go below), kept inside the chart
-      pts.forEach(q => { const t = (s.labPre || '') + rvFmtS(q[2], kk) + (s.labPost || ''), ly = jj === 1 ? q[1] + 18 : Math.max(q[1] - 10, 11), tx = Math.min(W - pr - 14, Math.max(pl + 14, q[0]));
+      pts.forEach(q => { const t = (s.labPre || '') + rvFmtS(q[2], kk) + (s.labPost || ''), ot_ = labLines.length === 2 && labLines[1 - jj] ? val(labLines[1 - jj], Math.round((q[0] - pl - bw / 2) / bw)) : null, dn_ = ot_ == null || ot_ === q[2] ? jj === 1 : q[2] < ot_, ly = dn_ ? q[1] + 18 : Math.max(q[1] - 10, 11), tx = Math.min(W - pr - 14, Math.max(pl + 14, q[0]));
         g += `<text x="${tx.toFixed(1)}" y="${ly.toFixed(1)}" class="rdl" text-anchor="middle" pointer-events="none" style="paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round">${t}</text>`; });
     } else if (s.labLast) { const L = pts[pts.length - 1]; g += `<text x="${(W - pr - 2).toFixed(1)}" y="${(L[1] - 7).toFixed(1)}" class="rdl" style="text-anchor:end">${esc(s.name)}</text>`; }
     else { const L = pts[pts.length - 1]; if (lines.length <= 3) g += `<text x="${Math.min(W - pr - 2, L[0] + 6).toFixed(1)}" y="${(L[1] - 7).toFixed(1)}" class="rdl" style="text-anchor:${L[0] + 40 > W ? 'end' : 'start'}">${rvFmtS(L[2], kk)}</text>`; }
@@ -4192,7 +4227,7 @@ function yoySvg(L, g, o) {
 }
 // the panel under a graph, with its points exactly under the bars
 function yoyPanel(cats, Y, wide) {
-  const G = rvPanel.geo, n = cats.length; if (!Y || !G || G.n !== n) return ''; const two = Y.L.length > 1, H = wide ? 138 : 142, fs = G.bw < 46 ? 9 : wide ? 11.5 : 10.5;
+  const G = rvPanel.geo, n = cats.length; if (!Y || !G || G.n !== n) return ''; const two = Y.L.length > 1, H = window.__pptGeo ? window.__pptGeo.yh : wide ? 138 : 142, fs = G.bw < 46 ? 9 : wide ? 11.5 : 10.5;
   const x = i => G.pl + (i + 0.5) * G.bw, g = { x, l: G.pl, r: G.W - G.pr, t: 24, b: H - 26 };
   const hits = cats.map((c, i) => { const t = Y.L.filter(l => l.vals[i] != null); return t.length ? `<g data-tip="${esc([rvTitle(c)].concat(t.map(l => `${/^YoY/.test(l.name) ? 'YoY' : 'YoY ' + l.name}: ${yoyFmt(l.vals[i], Y.pts)}`)).join('\n'))}"><rect x="${(G.pl + i * G.bw).toFixed(1)}" y="0" width="${G.bw.toFixed(1)}" height="${H}" class="hit"/></g>` : ''; }).join('');
   return `<div class="rsub yoyh">${esc(Y.sub + (Y.L.some(l => l.vals.some(v => v != null && Math.abs(v) > yoyCap(Y.L.flatMap(q => q.vals)) + 1e-9)) ? '. A hollow point lies outside the scale' : ''))}</div>${two ? `<div class="rleg">${Y.L.map((l, j) => `<span><i class="ln" style="background:${YOYC[j % 3]}"></i>${esc(l.name)}</span>`).join('')}</div>` : ''}<svg class="yoyl" viewBox="0 0 ${G.W} ${H}" role="img" aria-label="${esc(Y.sub)}">${hits}${yoySvg(Y.L, g, { fs, pts: Y.pts })}</svg>`;
@@ -4201,16 +4236,16 @@ function yoyPanel(cats, Y, wide) {
 function finYoy(l, S, kind) { return S.map(s => { if (s.v == null) return null; const y = s.t === 'Actual YTD' && kind === 'is' ? (finIsTrust() ? null : l.pya) : fv(l, 'a', s.y - 1, kind); return y == null || Math.abs(y) < 0.5 ? null : yoyPct(s.v, y); }); }
 function rvLegend(ser) { return ser.length < 2 ? '' : `<div class="rleg">${ser.map(s => `<span><i class="${s.type === 'line' || s.type === 'bud' ? 'ln' : ''}" style="background:${s.col}"></i>${esc(rvTitle(s.name) || 'Series')}</span>`).join('')}</div>`; }
 function rvChart(blk, opt) {
-  opt = opt || {};
+  opt = opt || {}; const blk0 = blk;
   if (/^Annual Income vs|Self-funded/i.test(blk.title || '')) blk = Object.assign({}, blk, { yoyPart: true });
   let cats = blk.cats || [];
-  const monthly = cats.length > 3 && cats.every(c => /^[A-Z][a-z]{2}[- ]\d\d/.test(String(c)));
+  const monthly = cats.length > 3 && cats.slice(-4).every(c => /^[A-Z][a-z]{2,3}[- ]\d\d/.test(String(c)));
   let ser0 = blk.series;
   { const yr = s => { const m = String(s.name || '').match(/(?:^|[^\d])(?:F|FY|C)?(20\d\d)(?!\d)/); return m ? +m[1] : null; }, idx = ser0.map((s, i) => yr(s) != null ? i : -1).filter(i => i >= 0);
     if (idx.length > 1) { const sorted = idx.map(i => ser0[i]).sort((a, b) => yr(a) - yr(b)); ser0 = ser0.slice(); idx.forEach((i, j) => { ser0[i] = sorted[j]; }); }
     const cy = cats.map(c => { const m = String(c).match(/^(?:F|FY|C)?(20\d\d)\b/); return m ? +m[1] : null; });
     if (cats.length > 1 && cy.every(x => x != null) && cy.some((x, i) => i && x < cy[i - 1])) { const ord = cy.map((x, i) => i).sort((a, b) => cy[a] - cy[b]); cats = ord.map(i => cats[i]); ser0 = ser0.map(s => Object.assign({}, s, { vals: ord.map(i => s.vals[i]) })); } }
-  if (monthly && !opt.keepTail) { ser0 = ser0.map(s => { const v = s.vals.slice(0, cats.length); let k = v.length - 1; while (k >= 0 && (v[k] == null || v[k] === 0)) k--; return Object.assign({}, s, { vals: v.map((x, i) => i > k ? null : x) }); }); let last = -1; ser0.forEach(s => s.vals.forEach((x, i) => { if (x != null && x !== 0) last = Math.max(last, i); })); if (last >= 2) cats = cats.slice(0, last + 1); }
+  if (monthly && !opt.keepTail) { ser0 = ser0.map(s => { const v = s.vals.slice(0, cats.length); let k = v.length - 1; while (k >= 0 && (v[k] == null || v[k] === 0)) k--; return Object.assign({}, s, { vals: v.map((x, i) => i > k ? null : x) }); }); let last = -1; const act_ = ser0.filter(s => !/budget/i.test(s.name || '')); (act_.length ? act_ : ser0).forEach(s => s.vals.forEach((x, i) => { if (x != null && x !== 0) last = Math.max(last, i); })); if (last >= 2) cats = cats.slice(0, last + 1); }
   const nonBud = ser0.filter(s => !/budget/i.test(s.name)), buds = ser0.filter(s => /budget/i.test(s.name)), PAL = buds.length ? ['var(--s1)', 'var(--s3)', 'var(--s7)', 'var(--s4)', 'var(--s6)', 'light-dark(#0a2540,#c9d6e3)', 'light-dark(#7a8794,#9aa7b4)', 'var(--s2)'] : RVC, BUDC = ['var(--pink)', 'light-dark(#3d3d3d,#d0d0d0)'];
   let ser = ser0.filter(s => s.vals.some(v => v != null && v !== 0)).map((s, i) => Object.assign({}, s, { col: s.col || (/budget/i.test(s.name) ? BUDC[buds.indexOf(s) % 2] : PAL[nonBud.indexOf(s) % 8]) }));
   if (!ser.length || !cats.length) return '';
@@ -4228,10 +4263,13 @@ function rvChart(blk, opt) {
   ser = ser.map(s => s.type === 'line' && /^total\b/i.test(s.name || '') ? Object.assign({}, s, { isTot: true }) : s);
   // never two scales on one axis: series the workbook puts on a secondary axis get their own panel below (unless the chart has a right-hand % axis)
   const groups = []; const a = ser.filter(s => !s.y2 || blk.dual), b = ser.filter(s => s.y2 && !blk.dual);
-  if (blk.dual) groups.push([rvKind(a.find(s => !s.y2) || a[0], blk), a]); else [a, b].forEach(gp => { if (!gp.length) return; const byK = {}; gp.forEach(s => { const k = rvKind(s, blk); (byK[k] = byK[k] || []).push(s); }); Object.entries(byK).forEach(([k, ss]) => groups.push([k, ss])); });
+  const lb_ = a.filter(s => s.type === 'line' && !/budget/i.test(s.name || '')), br_ = a.filter(s => s.type !== 'line' && s.type !== 'bud');
+  if ((window.__rvReg || window.__pptGeo) && !blk.dual && !b.length && lb_.length > 1 && br_.length > 1 && !br_.every(s => s.stack)) { groups.push([rvKind(lb_[0], blk), a.filter(s => s.type === 'line')], [rvKind(br_[0], blk), a.filter(s => s.type !== 'line')]); }
+  else if (blk.dual) groups.push([rvKind(a.find(s => !s.y2) || a[0], blk), a]); else [a, b].forEach(gp => { if (!gp.length) return; const byK = {}; gp.forEach(s => { const k = rvKind(s, blk); (byK[k] = byK[k] || []).push(s); }); Object.entries(byK).forEach(([k, ss]) => groups.push([k, ss])); });
   const yo = yoyOf(cats, ser, blk);
   const panels = groups.map(([k, ss], i) => `${groups.length > 1 ? `<div class="rsub">${esc(ss.map(s => rvTitle(s.name)).join(', '))}${k === 'p' ? ' (%)' : k === 'n' ? ' (number)' : ''}</div>` : ''}${rvLegend(ss)}${rvPanel(cats, ss, k, { h: groups.length > 1 && i > 0 ? 190 : opt.h, label: blk.title, nolab: opt.nolab, fcFrom: opt.fcFrom, wide: opt.wide, hlcat: blk.hlcat, dual: !!blk.dual, dark: !!blk.dark })}`).join('') + (yo ? yoyPanel(cats, yo, opt.wide) : '');
-  return `<figure class="rcard${opt.wide ? ' wide' : ''}"><figcaption>${esc(rvTitle(blk.title))}</figcaption>${panels}${blk.note ? `<p class="rnote">${esc(blk.note)}</p>` : ''}</figure>`;
+  if (window.__rvReg) window.__rvReg.push({ blk: blk0, opt, np: groups.length, yo: !!yo });
+  return `<figure class="rcard${opt.wide ? ' wide' : ''}"${window.__rvReg ? ` data-rk="${window.__rvReg.length - 1}"` : ''}><figcaption>${esc(rvTitle(blk.title))}</figcaption>${panels}${blk.note ? `<p class="rnote">${esc(blk.note)}</p>` : ''}</figure>`;
 }
 function rvCell(v, k) {
   if (v == null || v === '') return '';
@@ -4367,9 +4405,48 @@ function RV_MOA() { // Memorandum of Agreement by Type report: grand totals (mem
   const M = { '2026-08': { A: 71, B: 31, TRAIN: 3, SFR: 81 }, '2026-09': { A: 70, B: 30, TRAIN: 3, SFR: 82 }, '2026-10': { A: 70, B: 30, TRAIN: 3, SFR: 82 }, '2026-11': { A: 70, B: 30, TRAIN: 3, SFR: 85 } };
   if (typeof REVALL !== 'undefined' && REVALL) Object.entries(REVALL.data).forEach(([k, e]) => { if (e && e.moa) M[k] = e.moa; }); return M;
 }
+// The review workbook's station graphs and last year's income include intercompany interest and rent. They are taken out here, once,
+// so that the screens, print pack, Excel and PowerPoint all show income, expenses and profit excluding interco and tax.
+function rvExIco(S) {
+  const F = typeof EXT !== 'undefined' && EXT && EXT.fin; if (!F || !S.inc) return;
+  const n = rvFyMonths(REV.key), fy = +String((REV.dash || {}).fy || '').replace(/\D/g, ''), STS = ['CAR', 'EVA', 'STE', 'WEL'];
+  const src = ['mrs', 'fr'].map(e => [F.ents, F.py].map(o => o && o[e]).find(x => x && +x.fy === fy)).filter(Boolean); if (!src.length) return;
+  const cum = (st, rs) => src.reduce((t, E) => t + rs.reduce((a, k) => { const l = ((E.st || {})[st] || {})[k]; return a + (l && l.m ? +l.m[n - 1] || 0 : 0); }, 0), 0);
+  const bud = (st, rs) => src.reduce((t, E) => t + rs.reduce((a, k) => { const l = ((E.st || {})[st] || {})[k]; return a + (l ? +l.b || 0 : 0); }, 0), 0);
+  const inc = {}, exp = {}, sh = {}; STS.forEach(s => { inc[s] = cum(s, ['22']); exp[s] = cum(s, ['39', '49', '81']); sh[s] = bud(s, ['39', '49', '81']) - bud(s, ['22']); });
+  const tot = o => STS.reduce((a, s) => a + (o[s] || 0), 0), shT = tot(sh); inc.MRS = tot(inc); exp.MRS = tot(exp);
+  const code = c => { c = String(c || '').toUpperCase(); return /MRS|TOTAL/.test(c) ? 'MRS' : /^CAR/.test(c) ? 'CAR' : /^EVA/.test(c) ? 'EVA' : /^STE/.test(c) ? 'STE' : /^WEL/.test(c) ? 'WEL' : null; };
+  const isB = s => /budget/i.test(s.name || ''), pl = ((REV.dash || {}).pl || {}).series || [], sumN = re => { const s = pl.find(x => re.test(x.name || '')); return s ? s.vals.slice(0, n).reduce((a, v) => a + (+v || 0), 0) : null; };
+  const cats = b => b.cats || ((b.series || [])[0] || {}).cats || [], T = b => String(b.title || '');
+  // interco in the YTD budget: the monthly budget excluding interco less the workbook's budget including it, split over the stations like their interco budgets
+  const pB = S.inc.blocks.find(b => b.t === 'chart' && /profit\/\(loss\) by station/i.test(T(b))), im = pB ? cats(pB).findIndex(c => code(c) === 'MRS') : -1, sB = pB && pB.series.find(isB), sA = pB && pB.series.find(s => !isB(s)), bT = sumN(/budget/i), aT = sumN(/^profit/i);
+  if (im < 0 || !sB || !sA || bT == null || aT == null) return;
+  if (Math.abs(aT - (sA.vals[im] + exp.MRS - inc.MRS)) > Math.max(100, Math.abs(aT) * 0.002)) return;   // the statement of earnings does not belong to this review month: leave the workbook figures
+  const bIco = {}; STS.forEach(s => { bIco[s] = shT ? (bT - sB.vals[im]) * sh[s] / shT : 0; }); bIco.MRS = bT - sB.vals[im];
+  const adj = (s, C, f) => Object.assign({}, s, { vals: s.vals.map((v, i) => { const c = code(C[i]); return v == null || !c ? v : v + f(c); }) });
+  S.inc.blocks = S.inc.blocks.map(b => {
+    if (b.t === 'chart' && b === pB) return Object.assign({}, b, { title: T(b) + ' (excl Interco and Tax)', series: b.series.map(s => adj(s, cats(b), c => isB(s) ? bIco[c] : exp[c] - inc[c])) });
+    if (b.t === 'chart' && /income & expenses/i.test(T(b))) return Object.assign({}, b, { title: T(b) + ' (excl Interco and Tax)', series: b.series.map(s => { const x = /expens/i.test(s.name || ''); return adj(s, cats(b), c => isB(s) ? (x ? -bIco[c] : 0) : x ? -exp[c] : -inc[c]); }) });
+    return b; });
+  REV.__best = STS.map(s => { const i = cats(pB).findIndex(c => code(c) === s); return [s, sA.vals[i] + exp[s] - inc[s], sB.vals[i] + bIco[s]]; }).sort((a, b) => b[1] - a[1]);
+  // past years: other income and total income, where the workbook's figure includes the interest received from intercompany
+  if (typeof FIN !== 'undefined' && FIN && FIN.ents && FIN.ents.cons) {
+    const L = r => (FIN.ents.cons.is.find(l => l.r === r) || {}).a || [], at = (r, y) => +L(r)[y - FIN.y0is] || 0, yOf = t => { const m = String(t || '').match(/^F(20\d\d)$/); return m ? +m[1] : null; };
+    const near = (v, ex, ic) => ic && Math.abs(v - (ex + ic)) < Math.abs(v - ex) ? ic : 0;
+    const icoOth = (v, y) => near(v, [21, 23, 28, 31].reduce((a, r) => a + at(r, y), 0), at(22, y)), icoTot = (v, y) => near(v, at(6, y) - at(22, y), at(22, y));
+    S.inc.blocks = S.inc.blocks.map(b => {
+      if (b.t === 'chart' && /annual income vs/i.test(T(b))) { const C = b.cats || (b.series[0] || {}).cats || ['F2022', 'F2023', 'F2024', 'F2025', 'F2026', 'F2027']; return Object.assign({}, b, { series: b.series.map(s => isB(s) ? s : Object.assign({}, s, { vals: s.vals.map((v, i) => { const y = yOf(C[i]); return v == null || !y || y >= fy ? v : v - icoTot(v, y); }) })) }); }
+      if (b.t === 'chart' && /total income by year/i.test(T(b))) return Object.assign({}, b, { series: b.series.map(s => { const y = yOf(s.name); if (!y || y >= fy) return s; const C = s.cats || b.cats || []; return Object.assign({}, s, { vals: s.vals.map((v, i) => v != null && /other income/i.test(String(C[i] || '')) ? v - icoOth(v, y) : v) }); }) });
+      if (b.t === 'table' && /summary of total income/i.test(T(b))) { const ys = (b.head || []).map(yOf), o = b.rows.find(r => /^interest, discount/i.test(String(r.v[0] || ''))); if (!o) return b; const cut = ys.map((y, i) => y && y < fy && typeof o.v[i] === 'number' ? icoOth(o.v[i], y) : 0);
+        return Object.assign({}, b, { rows: b.rows.map(r => r === o || /^total/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: r.v.map((v, i) => typeof v === 'number' && cut[i] ? v - cut[i] : v) }) : r) }); }
+      return b; });
+  }
+  REV.__icoOk = true;
+}
 function rvSecs() {
-  if (REV.__secs) return REV.__secs;
+  if (REV.__secs && (REV.__icoOk || !(typeof EXT !== 'undefined' && EXT && EXT.fin))) return REV.__secs;
   const S = {}; (REV.sections || []).forEach(s => { S[s.id] = Object.assign({}, s, { blocks: (s.blocks || []).slice() }); });
+  try { rvExIco(S); } catch (e) { }
   const T = b => String(b.title || '');
   const take = (id, f) => { const s = S[id]; if (!s) return []; const out = s.blocks.filter(f); s.blocks = s.blocks.filter(b => !out.includes(b)); return out; };
   const mod = (id, f, fn) => { const s = S[id]; if (s) s.blocks = s.blocks.map(b => f(b) ? fn(Object.assign({}, b)) : b); };
@@ -4537,6 +4614,8 @@ function rvHl(id) {
     const T = L.map(([g, b, a]) => ({ l: `${nm(g)}: YTD Profit/(Loss)`, v: a == null ? '–' : rvM(a), s: [`Budget ${b == null ? '–' : rvM(b)}`], c: a == null || b == null ? null : [(a - b >= 0 ? '+' : '−') + rvM(Math.abs(a - b)), a >= b ? 'up' : 'dn'] }));
     return { h: `${REV.dash.month}: MRS YTD profit/(loss) before interco and tax ${rvM(L[0][2])}, budget ${rvM(L[0][1])}`, sub: 'Statement of financial performance by station, before interco and tax.', t: T };
   }
+  if (id === 'inc' && H.inc) { try { rvSecs(); } catch (e) { } const B = REV.__best; if (B) { const N = { CAR: 'Carletonville', EVA: 'Evander', STE: 'Steelpoort', WEL: 'Welkom' }; return Object.assign({}, H.inc, { t: (H.inc.t || []).map(t => { const q = /^best station/i.test(t.l || '') ? B[0] : /^lowest station/i.test(t.l || '') ? B[B.length - 1] : null; if (!q) return t; const d = q[1] - q[2];
+    return Object.assign({}, t, { v: rvM(q[1]), s: [`${N[q[0]]}; budget ${rvM(q[2])} (excl interco and tax)`], c: [q[2] > 0 ? (d >= 0 ? '+' : '−') + Math.round(Math.abs(d / q[2]) * 100) + '%' : (d >= 0 ? '+' : '−') + rvM(Math.abs(d)), d >= 0 ? 'up' : 'dn'] }); }) }); } }
   return H[id] || null;
 }
 // pie: shares that add up to 100%
@@ -6754,7 +6833,7 @@ function yoyChart(o) {
   { const fb = o.cats.findIndex(c => c.b != null && Math.abs(c.b) >= 1); o.cats.forEach((c, i) => { if (c.b != null && Math.abs(c.b) < 1) c.b = fb < 0 || i < fb ? null : 0; }); }
   const C = o.cats.filter(c => c.a != null || c.b != null);
   if (!C.length) return '';
-  const W = 1100, L = 178, Rm = 16, top = 78, ph = 300, axisH = 26, rowH = 30, yH = 122;
+  const W = 1100, L = 178, Rm = 16, top = 78, ph = window.__rvReg ? 215 : 300, axisH = 26, rowH = 30, yH = 122;
   // YoY: full years on the year before, year to date on the same months last year (c.p), the forecast on last year's full year
   const yY = t => +(String(t).match(/20\d\d/) || [0])[0], yv = C.map(c => yoyPct(c.a, c.p !== undefined ? c.p : /YTD|to date/i.test(c.lab) ? null : (C.find(q => /^F20\d\d$/.test(q.lab) && yY(q.lab) === yY(c.lab) - 1) || {}).a)), hasY = yv.some(v => v != null), H = top + ph + axisH + rowH * 2 + 8 + (hasY ? yH : 0);
   const n = C.length, cw = (W - L - Rm) / n, bw = Math.min(90, cw * 0.4);
@@ -6964,7 +7043,9 @@ function revDash() {
   // forecast profit by year (R million), with year-on-year change
   const hist = F.hist.filter(h => h[1] != null), fc = { t: 'chart', title: `Profit/(loss) excl interco and tax: ${rvFY()} forecast vs prior years (R million)`, cats: hist.map(h => h[0]), series: [{ name: 'Profit/(loss)', type: 'bar', vals: hist.map(h => h[1] * 1e6), fmt: '"R"' }] };
   const yo0 = hist.map(h => `<td class="num${h[2] < 0 ? ' neg' : ''}">${h[2] == null ? '–' : (h[2] >= 0 ? '+' : '−') + rvP(Math.abs(h[2]), 0)}</td>`).join('');
-  const fcard = `<figure class="rcard"><figcaption>Annual forecast profit</figcaption>
+  const fcG = () => `${rvPanel(fc.cats, [{ name: 'Profit/(loss)', type: 'bar', vals: fc.series[0].vals, col: 'var(--s1)' }], 'r', { h: 330, label: fc.title })}${yoyPanel(fc.cats, { L: [{ name: 'YoY change %', vals: hist.map(h => h[2]) }], sub: 'YoY change % on the year before' }, false)}`;
+  if (window.__rvReg) window.__rvReg.push({ fn: fcG, blk: fc, opt: {}, np: 1, yo: true });
+  const fcard = `<figure class="rcard"${window.__rvReg ? ` data-rk="${window.__rvReg.length - 1}"` : ''}><figcaption>Annual forecast profit</figcaption>
     <div class="fbig"><div><span>${rvFY()} forecast</span><b>${esc(rvM(F.ann[1] * 1e6))}</b></div><div><span>${rvPY()} actual</span><b>${esc(rvM(F.ann[0] * 1e6))}</b></div><div><span>Excess/(shortfall)</span><b class="${F.annPct < 0 ? 'neg' : 'pos'}">${F.annPct < 0 ? '−' : '+'}${esc(rvP(Math.abs(F.annPct)))}</b></div></div>
     ${rvPanel(fc.cats, [{ name: 'Profit/(loss)', type: 'bar', vals: fc.series[0].vals, col: 'var(--s1)' }], 'r', { h: 330, label: fc.title })}${yoyPanel(fc.cats, { L: [{ name: 'YoY change %', vals: hist.map(h => h[2]) }], sub: 'YoY change % on the year before' }, false)}
     <p class="rnote">Bars show profit/(loss) excl interco and tax per year; the line shows the change on the year before. ${rvFY()} is the forecast.</p></figure>`;
@@ -7035,7 +7116,7 @@ async function revPrep(which) {
       if (w !== 'sum' && rvHl(w.slice(3))) sec.kpis = rvHl(w.slice(3)).t.map(t => ({ l: t.l, v: t.v, s: t.s.join(' · ') + (t.c ? '  ' + t.c[0] : ''), dn: !!(t.c && t.c[1] === 'dn') }));
       if (w === 'sum') { const t = document.createElement('div'); t.innerHTML = revTiles().T.join(''); sec.kpis = [...t.children].map(k => ({ l: k.querySelector('span').textContent, v: k.querySelector('b').textContent, s: [...k.querySelectorAll('small')].map(x => x.textContent).join(' '), dn: !!k.querySelector('i.dn') })); }
       for (const f of box.querySelectorAll('.rgrid > .rcard')) { if (getComputedStyle(f).display === 'none') continue;
-        const card = { title: (f.querySelector('figcaption') || {}).textContent || '', parts: [] };
+        const card = { title: (f.querySelector('figcaption') || {}).textContent || '', parts: [], rk: f.dataset.rk };
         for (const el of f.children) {
           if (el.tagName === 'FIGCAPTION') continue;
           if (el.classList.contains('rsub')) card.parts.push({ t: 'sub', s: el.textContent });
@@ -8355,7 +8436,7 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261217-111318';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='17 Dec 2026 12:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261223-102152';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='17 Dec 2026 12:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 <script>// Offline: save the whole app on this device, keep it in step automatically whenever online, and say when the figures shown are the saved copy
 (function(){
   var b=document.getElementById('offb'); if(!b||!('serviceWorker' in navigator)){ if(b) b.hidden=true; return; }
