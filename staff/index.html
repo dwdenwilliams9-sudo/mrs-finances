@@ -3198,29 +3198,38 @@ async function buildPpt() {
   // tables: header repeated, rows split over as many slides as needed
   const cellTxt = c => c == null ? '' : typeof c === 'object' ? String(c.content == null ? '' : c.content) : String(c);
   const SUBH = 14;   // sub-heading above each table on a combined page (bold, dark navy)
+  const MCX = document.createElement('canvas').getContext('2d'), MW = {};
+  const txW = (s, b) => { const k = (b ? 'b' : 'n') + s; if (MW[k] == null) { MCX.font = (b ? 'bold ' : '') + '100px Calibri, Carlito, Arial, sans-serif'; MW[k] = MCX.measureText(s).width / 100 / 72; } return MW[k]; };   // inches per point of type size
+  const txLines = (s, w, fs, b) => { let n = 0; String(s).split(/\n/).forEach(p => { let cur = 0; n++; p.split(/[ \t]+/).forEach(wd => { let x = txW(wd, b) * fs * 1.02; const sp = txW(' ', b) * fs; if (cur && cur + sp + x > w) { n++; cur = x; } else cur += x + (cur ? sp : 0); while (cur > w) { n++; cur -= w; } }); }); return n; };
+  const fitFs = (s, w, h, max, min, b, ml) => { for (let f = max; f > min; f -= 0.5) { const l = txLines(s, w, f, b); if (l <= ml && l * f * 1.2 / 72 <= h) return f; } return min; };
   const tbl = (head, body, opt) => {
-    opt = opt || {}; const nc = Math.max(...(head || []).map(r => r.reduce((a, c) => a + ((c && c.colSpan) || 1), 0)), ...body.map(r => r.reduce((a, c) => a + ((c && c.colSpan) || 1), 0)), 1);
-    let fs = opt.fs || (nc > 14 ? 7 : nc > 9 ? 8 : nc > 5 ? 9.5 : 11), k = opt.fitH ? 1.45 : 1.75;
-    if (opt.fitH) { const rows = body.length * 1.12 + (head || []).length * 1.25; fs = Math.max(5.5, Math.min(fs, Math.floor(opt.fitH / (rows * k / 72) * 2) / 2)); }
-    const rh = fs / 72 * k;
-    // column widths from the longest text in each column (headings count less, as they wrap)
-    const L = Array(nc).fill(3); const lastH = (head || []).length ? head[head.length - 1] : [];
-    const meas = (r, wt) => { let c = 0; r.forEach(x => { const sp = (x && x.colSpan) || 1; if (sp === 1 && c < nc) L[c] = Math.max(L[c], Math.min(c ? 18 : 46, cellTxt(x).length * wt)); c += sp; }); };
-    meas(lastH, 0.55); body.forEach(r => meas(r, 1)); { let c = 0; lastH.forEach(x => { const sp = (x && x.colSpan) || 1; if (sp === 1 && c < nc) L[c] = Math.max(L[c], 2.5 + 1.2 * Math.min(14, Math.max(0, ...cellTxt(x).split(/\s+/).map(w => w.length)))); c += sp; }); } const sumL = L.reduce((a, v) => a + v, 0), cw = L.map(v => CW * v / sumL);
-    const HR = (head || []).map(r => r.map((c, i) => ({ text: cellTxt(c), options: { colspan: (c && c.colSpan) || 1, bold: true, color: 'FFFFFF', fill: { color: NAVY }, align: i || (c && c.colSpan > 1) ? 'center' : 'left', valign: 'middle' } })));
-    const BR = body.map((r, ri) => r.map((c, i) => { const t = cellTxt(c), neg = /^\(|^-\s*R\s*\d|^−/.test(t.trim()); const num = /^[\s(−+\-]*R?\s*[\d\s.,]+%?\)?$|^[–\-−]$|^$/.test(t.trim()); return { text: t, options: { colspan: (c && c.colSpan) || 1, bold: !!(opt.tot && opt.tot[ri]) || !!(c && c.colSpan > 1), align: i && num ? 'right' : 'left', color: neg ? 'C0392B' : '1E1E1E', fill: { color: c && c.colSpan > 1 ? 'E8EEF4' : (opt.hlc || []).includes(i) ? 'DDEBF7' : ri % 2 ? 'F6F8FA' : 'FFFFFF' } } }; }));
-    const hH = HR.length * rh * 1.3, bH = n => n * rh * 1.18;
-    const put = (s, y, rows) => s.addTable(HR.concat(rows), { x: X0, y, w: CW, colW: cw, fontSize: fs, fontFace: 'Calibri', border: { type: 'solid', pt: 0.5, color: 'D2DAE2' }, margin: opt.fitH ? 0.02 : 0.03, rowH: rh, autoPage: false });
-    return { HR, BR, rh, hH, bH, put, fs, height: hH + bH(BR.length) };
+    opt = opt || {}; head = head || []; const span = c => (c && c.colSpan) || 1, nc = Math.max(...head.map(r => r.reduce((a, c) => a + span(c), 0)), ...body.map(r => r.reduce((a, c) => a + span(c), 0)), 1);
+    let fs = opt.fs || (nc > 14 ? 7 : nc > 9 ? 8 : nc > 5 ? 9.5 : 11); const mg = opt.fitH ? 0.02 : 0.03, lastH = head.length ? head[head.length - 1] : [];
+    // column widths from the longest text in each column (headings count less, as they wrap, but a word in a heading is never broken)
+    const widths = (cap, f0, avg) => { const L = Array(nc).fill(3), mn = Array(nc).fill(0.2), S = Array(nc).fill(0), need = (c, s, b) => { const q = s.trim(), whole = q.length <= 12 || /^[\s(−+\-]*R?\s*[\d\s\u00a0.,]+%?\)?$/.test(q); mn[c] = Math.max(mn[c], ...(whole && !b ? [q] : q.split(/\s+/)).map(z => z.length > 26 ? 0 : txW(z, true) * f0 * 1.04 + 2 * mg + 0.05)); }, each = (r, f) => { let c = 0; r.forEach(x => { if (span(x) === 1 && c < nc) f(c, cellTxt(x)); c += span(x); }); };
+      each(lastH, (c, s) => { need(c, s, true); L[c] = Math.max(L[c], Math.min(c ? 18 : 46, s.length * 0.55), 2.5 + 1.2 * Math.min(14, Math.max(0, ...s.split(/\s+/).map(w => w.length)))); }); body.forEach(r => each(r, (c, s) => { need(c, s, false); S[c] += Math.min(s.length, 160); const num = /^[\s(−+\-]*R?\s*[\d\s.,]+%?\)?$/.test(s.trim()); L[c] = Math.max(L[c], num ? Math.min(22, s.length * 1.05) : Math.min(c ? cap : 46, s.length)); }));
+      if (avg) for (let c = 0; c < nc; c++) L[c] = Math.min(L[c], Math.max(4, avg * S[c] / Math.max(1, body.length))); const sum = L.reduce((a, v) => a + v, 0), w = L.map(v => CW * v / sum), sm = mn.reduce((a, v) => a + v, 0); if (sm >= CW) return mn.map(v => CW * v / sm);
+      for (let z = 0; z < nc; z++) { const fx = w.map((v, c) => v <= mn[c] + 1e-6), a = mn.reduce((q, v, c) => q + (fx[c] ? v : 0), 0), b = w.reduce((q, v, c) => q + (fx[c] ? 0 : v), 0); let ch = false; if (!b) break; for (let c = 0; c < nc; c++) { if (fx[c]) w[c] = mn[c]; else { w[c] = w[c] * (CW - a) / b; if (w[c] < mn[c]) ch = true; } } if (!ch) break; } return w; };
+    const rowHt = (r, cw, f, b, k) => { let c = 0, m = 1; r.forEach(x => { const sp = span(x), w = cw.slice(c, c + sp).reduce((a, v) => a + v, 0) - 2 * mg - 0.02; c += sp; const s = cellTxt(x); if (s) m = Math.max(m, txLines(s, Math.max(w, 0.05), f, b || sp > 1)); }); return Math.max(f / 72 * k, m * f * 1.22 / 72 + 2 * mg); };
+    const lay = (cw, f, k) => { const h = head.map(r => rowHt(r, cw, f, true, k)), b = body.map((r, i) => rowHt(r, cw, f, !!(opt.tot && opt.tot[i]), k)); return { h, b, t: h.concat(b).reduce((a, v) => a + v, 0) }; };
+    let cw = null, G = null; const best = (f, k) => { let o = null; [[18], [28], [40], [60], [90], [90, 1.5], [160, 1.2], [160, 2.5]].forEach(([cap, avg]) => { const w = widths(cap, f, avg), g = lay(w, f, k); if (!o || g.t < o.g.t * 0.97) o = { w, g }; }); return o; };
+    let k = opt.fitH ? 1.6 : 1.75; const go = () => { const o = best(fs, k); cw = o.w; G = o.g; }; go();
+    if (opt.fitH) { while (G.t > opt.fitH && fs > 5.5) { if (k > 1.42) k -= 0.1; else { fs -= 0.5; k = 1.6; } go(); } }
+    const HR = head.map(r => r.map((c, i) => ({ text: cellTxt(c), options: { colspan: span(c), bold: true, color: 'FFFFFF', fill: { color: NAVY }, align: i || span(c) > 1 ? 'center' : 'left', valign: 'middle' } })));
+    const BR = body.map((r, ri) => r.map((c, i) => { const t = cellTxt(c), neg = /^\((?=\s*[-−R\d])|^-\s*R\s*\d|^−/.test(t.trim()); const num = /^[\s(−+\-]*R?\s*[\d\s.,]+%?\)?$|^[–\-−]$|^$/.test(t.trim()); return { text: t, options: { colspan: span(c), bold: !!(opt.tot && opt.tot[ri]) || span(c) > 1, valign: 'middle', align: i && num ? 'right' : 'left', color: neg ? 'C0392B' : '1E1E1E', fill: { color: span(c) > 1 ? 'E8EEF4' : (opt.hlc || []).includes(i) ? 'DDEBF7' : ri % 2 ? 'F6F8FA' : 'FFFFFF' } } }; }));
+    const hH = G.h.reduce((a, v) => a + v, 0);
+    const put = (s, y, i0, i1) => { const a = i0 || 0, z = i1 == null ? BR.length : i1; s.addTable(HR.concat(BR.slice(a, z)), { x: X0, y, w: CW, colW: cw, fontSize: fs, fontFace: 'Calibri', border: { type: 'solid', pt: 0.5, color: 'D2DAE2' }, margin: mg, rowH: G.h.concat(G.b.slice(a, z)), autoPage: false }); };
+    return { HR, BR, G, hH, put, fs, height: G.t };
   };
   const table = (title, head, body, opt) => {
-    opt = opt || {}; const T = tbl(head, body, opt), top = Y0 + (opt.sub ? 0.4 : 0), per = Math.max(4, Math.floor((YB - top - 0.45 - T.hH) / (T.rh * 1.18)));
-    for (let i = 0, n = 0; i < T.BR.length || (!T.BR.length && !n); i += per, n++) {
-      const s = slide(title + (n ? ' (continued)' : ''), opt.bd); if (opt.sub && !n) note(s, opt.sub, Y0 - 0.12);
-      T.put(s, top, T.BR.slice(i, i + per));
-      if (i + per >= T.BR.length && opt.note) note(s, opt.note, YB - 0.42);
-      if (!T.BR.length) break;
-    }
+    opt = opt || {}; const top = Y0 + (opt.sub ? 0.4 : 0), nh = opt.note ? 0.48 : 0, room = YB - top; let T = tbl(head, body, opt);
+    // a table that is only a little too long is made slightly smaller instead of running on to another slide
+    if (T.height + nh > room) for (let f = T.fs - 0.5; f >= Math.max(7, T.fs * 0.8); f -= 0.5) { const q = tbl(head, body, Object.assign({}, opt, { fs: f })); if (q.height + nh <= room) { T = q; break; } }
+    const n = T.BR.length, pages = []; let i = 0;
+    while (i < n) { let h = T.hH, j = i; while (j < n && (j === i || h + T.G.b[j] <= room)) h += T.G.b[j++]; if (j >= n && h + nh > room && j - i > 1) j--; pages.push([i, j]); i = j; }
+    if (!pages.length) pages.push([0, 0]);
+    if (pages.length > 1) { const L = pages[pages.length - 1], Q = pages[pages.length - 2]; let mv = Math.min(3 - (L[1] - L[0]), Q[1] - Q[0] - 3); while (mv-- > 0) { L[0]--; Q[1]--; } }   // no single row left on its own
+    pages.forEach(([a, z], p) => { const s = slide(title + (p ? ' (continued)' : ''), opt.bd); if (opt.sub && !p) note(s, opt.sub, Y0 - 0.12); T.put(s, top, a, z); if (p === pages.length - 1 && opt.note) note(s, opt.note, YB - 0.42); });
   };
   // several tables on one page: one heading, each table under its own sub-heading
   const tableGroup = (heading, items, bd) => {
@@ -3234,7 +3243,7 @@ async function buildPpt() {
       if (need > YB - Y0) { s = null; table(it.sub, it.head, it.body, Object.assign({}, it, { bd })); continue; }   // too long for a shared page
       if (!s || y + need > YB) { s = slide(heading + (n++ ? ' (continued)' : ''), bd); y = Y0; }
       s.addText(clean(it.sub), { x: X0, y, w: CW, h: 0.31, fontSize: SUBH, bold: true, color: NAVY, valign: 'middle', fit: 'shrink' });
-      T.put(s, y + 0.33, T.BR); y += 0.33 + T.height + 0.1;
+      T.put(s, y + 0.33); y += 0.33 + T.height + 0.1;
       if (it.note) { note(s, it.note, y); y += 0.42; }
       y += 0.06;
     }
@@ -3264,9 +3273,9 @@ async function buildPpt() {
       const ks = sec.kpis.slice(i, i + 8), cols = Math.min(4, ks.length), kw = (CW - (cols - 1) * 0.2) / cols, kh = 1.45;
       ks.forEach((k, j) => { const x = X0 + (j % cols) * (kw + 0.2), y = Y0 + 0.45 + Math.floor(j / cols) * (kh + 0.25);
         s.addShape(P.ShapeType.roundRect, { x, y, w: kw, h: kh, rectRadius: 0.08, fill: { color: 'EEF3F6' }, line: { color: 'C8D2DC', width: 0.75 } });
-        s.addText(String(k.l), { x: x + 0.12, y: y + 0.08, w: kw - 0.24, h: 0.32, fontSize: 12, color: '5A6470', bold: true, fit: 'shrink' });
-        s.addText(String(k.v), { x: x + 0.12, y: y + 0.4, w: kw - 0.24, h: 0.55, fontSize: 24, bold: true, color: k.dn ? 'C0392B' : NAVY, fit: 'shrink' });
-        s.addText(String(k.s || ''), { x: x + 0.12, y: y + 0.95, w: kw - 0.24, h: 0.45, fontSize: 9.5, color: '5A6470', valign: 'top', fit: 'shrink' }); });
+        s.addText(String(k.l), { x: x + 0.12, y: y + 0.08, w: kw - 0.24, h: 0.32, fontSize: fitFs(k.l, kw - 0.46, 0.3, 12, 8, true, 1), color: '5A6470', bold: true, fit: 'shrink' });
+        s.addText(String(k.v), { x: x + 0.12, y: y + 0.4, w: kw - 0.24, h: 0.55, fontSize: fitFs(k.v, kw - 0.46, 0.55, 24, txLines(k.v, kw - 0.46, 14, true) > 1 ? 9 : 14, true, txLines(k.v, kw - 0.46, 14, true) > 1 ? 2 : 1), bold: true, color: k.dn ? 'C0392B' : NAVY, fit: 'shrink' });
+        s.addText(String(k.s || ''), { x: x + 0.12, y: y + 0.95, w: kw - 0.24, h: 0.45, fontSize: fitFs(k.s || '', kw - 0.46, 0.4, 9.5, 6.5, false, 3), color: '5A6470', valign: 'top', fit: 'shrink' }); });
     }
     // graphs: two half-width graphs per slide; a graph on its own spans the full width; four related graphs (same title before " - ") share a page
     let pend = null; const gkey = c => (String(c.title || '').split(' - ')[0] || '').trim();
@@ -3306,9 +3315,10 @@ async function buildPpt() {
     if (kM) { const p = kM.parts.find(q => q.t === 'tab'), nt = kM.parts.find(q => q.t === 'note');
       if (p) { const head = p.head.map((r, ri) => ri === 0 && r[0] && r[0].colSpan ? [Object.assign({}, r[0], { colSpan: r[0].colSpan - 1 })].concat(r.slice(1)) : r.slice(1)), body = p.body.map(r => r.slice(1));
         const s = slide(sec.title, bd); s.addText(clean(kM.title), { x: X0, y: Y0 - 0.14, w: CW, h: 0.31, fontSize: SUBH, bold: true, color: NAVY, valign: 'middle' });
-        const T = tbl(head, body, { tot: p.tot, hlc: (p.hlc || []).map(i => i - 1), fitH: 4.6 }); T.put(s, Y0 + 0.19, T.BR);
-        if (nt) note(s, nt.s, 5.92);
-        const lp = kL && kL.parts.find(q => q.t === 'tab'); if (lp) { s.addText(clean(kL.title), { x: X0, y: 6.4, w: CW, h: 0.24, fontSize: 11, bold: true, color: NAVY }); const LT = tbl(lp.head.slice(-1), lp.body, { fs: 8 }); LT.put(s, 6.65, LT.BR); } }
+        const lp = kL && kL.parts.find(q => q.t === 'tab'), LT = lp ? tbl(lp.head.slice(-1), lp.body, { fs: 8 }) : null, below = (nt ? 0.44 : 0) + (LT ? 0.3 + LT.height : 0) + 0.08;
+        const T = tbl(head, body, { tot: p.tot, hlc: (p.hlc || []).map(i => i - 1), fitH: YB + 0.1 - (Y0 + 0.19) - below }); T.put(s, Y0 + 0.19); let y = Y0 + 0.19 + T.height + 0.08;
+        if (nt) { note(s, nt.s, y); y += 0.44; }
+        if (LT) { s.addText(clean(kL.title), { x: X0, y, w: CW, h: 0.26, fontSize: 11, bold: true, color: NAVY, valign: 'middle' }); LT.put(s, y + 0.28); } }
     }
     for (let i = 0; i < cards.length; i++) {
       const c = cards[i]; if (c === kM || c === kL) continue;
@@ -3362,7 +3372,7 @@ async function buildPpt() {
     const T = tbl([['Line item'].concat(cols.map(c => c.h + (c.s ? ' ' + c.s : '')))], body, { tot, fitH: YB - Y0 - 0.55 });
     const s = slide(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`, bd);
     note(s, `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.${kind === 'is' ? ' Revenue line by line; expenses shown as one total.' : ''}`, Y0 - 0.12);
-    T.put(s, Y0 + 0.33, T.BR);
+    T.put(s, Y0 + 0.33);
   };
   if (FIN) { tocAdd('Income Statement'); finSlide('is'); }
   const graphSlides = async () => {
@@ -4644,7 +4654,10 @@ function rvSortRows(blk) {
   return Object.assign({}, blk, { rows: out });
 }
 // header tiles for the re-arranged tabs
-function rvHl(id) {
+function rvHl(id) { const H = rvHlAll(id); if (!H || !Array.isArray(H.t) || id === 'veh') return H;
+  const amt = v => { const m = /^\s*([-−(])?\s*[-−]?\s*R\s*([\d\s\u00a0\u202f.,]+)\s*(mil|m|k)?\)?\s*$/i.exec(String(v == null ? '' : v)); if (!m) return null; const x = parseFloat(m[2].replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')); return isFinite(x) ? x * (/^m/i.test(m[3] || '') ? 1e6 : /^k/i.test(m[3] || '') ? 1e3 : 1) : null; };
+  const A = H.t.map(t => amt(t.v)), big = Math.max(0, ...A.filter(x => x != null)), t = H.t.filter((q, i) => A[i] == null || A[i] >= EXC_MIN || A[i] >= big * 0.15); return t.length >= 2 && t.length < H.t.length ? Object.assign({}, H, { t }) : H; }
+function rvHlAll(id) {
   if (!REV) return null; try { rvSecs(); } catch (e) { } const H = REV.__hl || REV.hl || {};
   if (id === 'members' && H.members) return Object.assign({}, H.members, { sub: 'Contributions by member mine group, and member agreements by type.', t: H.members.t.filter(t => !/RDU|CIS/.test(t.l)).map(t => /^total contributions?$/i.test(t.l) ? Object.assign({}, t, { l: 'Total Fixed Opex (Proto) Contributions' }) : t) });
   if (id === 'rdu') {
@@ -5877,7 +5890,7 @@ function extPo(sheets) {
     try { // non-stock & gas
       const t = tb('nse', /non-stock equipment: net profit/i), n = t.head.length - 1, N = row(t, /^total/i), ns = incRow(/non stock/i), g = incRow(/gas/i), gt = tb('nse', /gas analysis: ytd net/i), GN = row(gt, /^total/i);
       const top = t.rows.filter(r => !/^total/i.test(r.v[0])).sort((a, b) => b.v[n] - a.v[n])[0];
-      H.nse = { h: `${M}: non-stock equipment net profit YTD ${fR(N.v[n])}, gas analysis ${fR(GN && GN.v[gt.head.length - 1])}`, sub: 'Equipment hire, repairs and sales outside stock, and gas sampling analysis.',
+      H.nse = { h: `${M}: non-stock equipment net profit YTD ${fR(N.v[n])}${Math.abs(+(GN && GN.v[gt.head.length - 1]) || 0) >= 250000 ? `, gas analysis ${fR(GN && GN.v[gt.head.length - 1])}` : ''}`, sub: 'Equipment hire, repairs and sales outside stock, and gas sampling analysis.',
         t: [{ l: 'Non-Stock Income YTD', v: fR(ns && ns.v[YA]), s: [`YTD budget ${fR(ns && ns.v[YB])}`], c: chg(ns && ns.v[YA], ns && ns.v[YB]) },
           { l: 'Non-Stock Net Profit YTD', v: fR(N.v[n]), s: [`${PFY} full year ${fR(N.v[n - 1])}`], c: null },
           { l: 'Gas Analysis Income YTD', v: fR(g && g.v[YA]), s: [`YTD budget ${fR(g && g.v[YB])}`], c: chg(g && g.v[YA], g && g.v[YB]) },
@@ -5885,11 +5898,11 @@ function extPo(sheets) {
     } catch (e) { }
     try { // other income
       const t = tb('oth', /other income ytd/i), n = t.head.length - 1, T = row(t, /^total/i), I = row(t, /^interest/i), ch = cb('oth', /other income/i), is = ch && ch.series.find(s => /^interest/i.test(s.name)), i = ch ? ch.cats.indexOf(ml) : -1;
-      H.oth = { h: `${M}: other income YTD ${fR(T.v[n])}, mostly interest received`, sub: 'Interest, discount, rent and sundry income against the monthly budget.',
+      H.oth = { h: `${M}: other income YTD ${fR(T.v[n])}, mostly interest received`, sub: 'Interest and other income against the monthly budget.',
         t: [{ l: 'Other Income YTD', v: fR(T.v[n]), s: [`${PFY} full year ${fR(T.v[n - 1])}`], c: null },
           { l: 'Interest Received YTD', v: fR(I.v[n]), s: [`${T.v[n] ? Math.round(I.v[n] / T.v[n] * 100) : '–'}% of other income`], c: null },
           { l: 'Interest Latest Month', v: fR(is && is.vals[i]), s: [`${ml}; ${pl} ${fR(is && is.vals[i - 1])}`], c: chg(is && is.vals[i], is && is.vals[i - 1]) },
-          { l: 'Discount, Rent & Other YTD', v: fR(T.v[n] - I.v[n]), s: ['Other income excluding interest'], c: null }] };
+          ].concat(Math.abs(T.v[n] - I.v[n]) >= Math.max(250000, Math.abs(T.v[n]) * 0.05) ? [{ l: 'Other Items YTD', v: fR(T.v[n] - I.v[n]), s: ['Other income excluding interest'], c: null }] : []) };
     } catch (e) { }
     try { // subscriptions
       const sf = incRow(/subscription/i), p = tb('subs', /^proto subscription\/membership fees invoiced/i), pt = row(p, /^total/i), bi = col(p, /budget/i), ti = p.head.length - 1;
