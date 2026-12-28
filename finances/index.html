@@ -555,7 +555,7 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
   <div class="bar top"><div class="brand"><img id="badge" src="mrs-badge.png" alt="Mines Rescue Services badge"></div><div class="ttlbox"><span class="atag priv" title="Private version">PRIVATE</span><h1 id="headline">MRS Finances</h1><p class="sub" id="subline"></p></div><div class="tbtns"><div class="trow0" id="trow0"></div><div class="tgrid" id="pbtns">
     <div class="addm"><button class="btn" id="addb" aria-haspopup="menu" aria-expanded="false">+ Data Input ▾</button><div class="addmenu" id="addmenu" role="menu" hidden><label role="menuitem" for="file">Choose files…<span>PDF, CSV or workbook</span></label><label role="menuitem" for="dir">Choose a folder…<span>Reads every file in the folder and its subfolders</span></label><label role="menuitem" for="mbakin">Restore from backup…<span>An MRS-Finances-backup .json file; merged, never doubled</span></label></div></div><input id="mbakin" type="file" accept=".json,application/json" hidden><input id="file" type="file" accept="application/pdf,.pdf,.xlsx,.xlsm,.xls,.csv,text/csv,.json,application/json" multiple hidden><input id="dir" type="file" webkitdirectory directory multiple hidden>
     <button class="btn ghost" id="xl" hidden title="Every tab in one Excel file (the AFS tab has its own Excel download)">Download Excel</button><button class="btn ghost" id="inst" hidden>Install as desktop app</button>
-    <button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, Purchase Orders, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF. Hold Ctrl and click tabs to print only those tabs.">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button><button class="btn ghost" id="ppt" type="button" title="Every tab (except the AFS) as a PowerPoint presentation in the MRS Financial Review layout: highlights, graphs and tables, with tables collapsed to their totals">PPT presentation</button><button class="btn ghost" id="updapp" type="button" title="App version 28 Dec 2026 09:00. Click to load the latest version of the app.">Update app</button><button class="btn ghost" id="offb" type="button" title="Save the app on this device for use without internet">Make available offline</button><button class="btn ghost" id="mbak" title="Save everything loaded or set in this app (statements, Data Input workbooks, AFS inputs and template, settings) as one file">Download backup</button></div></div></div>
+    <button class="btn" id="toppub" type="button" hidden title="Send the latest figures (AFS, monthly review files, Station Income Statements, Capex, Suppliers, Purchase Orders, RDU &amp; CIS, LSA) to the TEAM app and the other PRIVATE devices">Publish to TEAM app</button><button class="btn ghost" id="pr1" title="Save the tab you are on as a print-ready PDF. Hold Ctrl and click tabs to print only those tabs.">Print page</button><button class="btn ghost" id="prall" title="All tabs with data in one PDF">Print pack</button><button class="btn ghost" id="ppt" type="button" title="Every tab (except the AFS) as a PowerPoint presentation in the MRS Financial Review layout: highlights, graphs and tables, with tables collapsed to their totals">PPT presentation</button><button class="btn ghost" id="updapp" type="button" title="App version 28 Dec 2026 10:00. Click to load the latest version of the app.">Update app</button><button class="btn ghost" id="offb" type="button" title="Save the app on this device for use without internet">Make available offline</button><button class="btn ghost" id="mbak" title="Save everything loaded or set in this app (statements, Data Input workbooks, AFS inputs and template, settings) as one file">Download backup</button></div></div></div>
   <div class="kpis" id="kpis"></div>
   <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Monthly income and expenses"></svg></div>
   <div class="legend"><span><i style="background:var(--sky)"></i>Income</span><span><i style="background:var(--pink)"></i>Expenses</span><span><i style="background:#fff;border-radius:50%"></i>Net</span><span>Savings and transfers between your own accounts are kept out of both.</span></div>
@@ -566,8 +566,8 @@ body.dragging .drop{border-color:var(--focus);background:light-dark(#ddf4ff,#0c2
     <button role="tab" data-t="sum">Dashboard</button><button role="tab" data-t="is" aria-selected="true">Income Statement</button><button role="tab" data-t="rv-stn">Station Income Statements</button><button role="tab" data-t="bs">Balance Sheet</button><button role="tab" data-t="isg">Graphs – Income Statement</button><button role="tab" data-t="bsg">Graphs – Balance Sheet</button><button role="tab" data-t="tx">Transactions</button><button role="tab" data-t="st">Data Input</button></div>
   <div class="rtabs" role="tablist" id="rtabs" aria-label="Monthly review"><span>Monthly Review</span><button role="tab" data-t="rv-exc">Exceptions</button><button role="tab" data-t="rv-inc">Income Summary</button><button role="tab" data-t="rv-fc">Forecast</button><button role="tab" data-t="rv-members">Member Mines</button><button role="tab" data-t="rv-subs">Subscriptions</button><button role="tab" data-t="rv-stock">Stock</button><button role="tab" data-t="rv-levy">Usage Levy</button><button role="tab" data-t="rv-train">Training & Services</button><button role="tab" data-t="rv-nse">Non-Stock & Gas</button><button role="tab" data-t="rv-oth">Other Income</button><button role="tab" data-t="rv-orders">Sales Orders</button><button role="tab" data-t="rv-sup">Suppliers</button><button role="tab" data-t="rv-po">Purchase Orders</button><button role="tab" data-t="rv-debt">Debtors</button><button role="tab" data-t="rv-bank">Bank & Cash</button><button role="tab" data-t="rv-rdu">RDU & CIS</button><button role="tab" data-t="rv-lsa">LSA</button><button role="tab" data-t="rv-capex">Capex</button><button role="tab" data-t="rv-kpi">KPI</button><button role="tab" data-t="rv-veh">Vehicles & Fuel</button><button role="tab" data-t="rv-ins">S-Insurance</button><button role="tab" data-t="rv-tax">Tax</button></div>
     <label class="chk"><input type="checkbox" id="partial" style="min-height:0;width:18px;height:18px"> Show incomplete months</label></div>
-  <div class="unitbar" id="unitbar" role="group" aria-label="Amounts shown in"><span>Amounts in</span><button type="button" data-unit="k" aria-pressed="true">R'000</button><button type="button" data-unit="full" aria-pressed="false">Full Rand</button><small id="unitafs" hidden style="order:-1;margin-right:auto;color:var(--mute);font-size:13px">The financial statements themselves (screen, Excel and PDF) stay in full Rand.</small></div>
-  <style>.unitbar{display:flex;align-items:center;justify-content:flex-end;gap:0;margin:0 0 10px}.unitbar span{font-size:13px;font-weight:600;color:var(--mute);margin-right:8px}.unitbar button{font:inherit;font-size:13.5px;font-weight:700;min-height:36px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}.unitbar button:first-of-type{border-radius:9px 0 0 9px}.unitbar button:last-of-type{border-radius:0 9px 9px 0;border-left:0}.unitbar button[aria-pressed=true]{background:#0a2540;border-color:#0a2540;color:#fff}@media print{.unitbar{display:none}}</style>
+  <div class="unitbar" id="unitbar" role="group" aria-label="Amounts shown in"><span>Amounts in</span><button type="button" data-unit="k" aria-pressed="true">R'000</button><button type="button" data-unit="full" aria-pressed="false">Full Rand</button></div>
+  <style>.unitbar[hidden]{display:none!important}.uchips{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.unitbar{display:flex;align-items:center;justify-content:flex-end;gap:0;margin:0 0 10px}.unitbar span{font-size:13px;font-weight:600;color:var(--mute);margin-right:8px}.unitbar button{font:inherit;font-size:13.5px;font-weight:700;min-height:36px;padding:0 14px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}.unitbar button:first-of-type{border-radius:9px 0 0 9px}.unitbar button:last-of-type{border-radius:0 9px 9px 0;border-left:0}.unitbar button[aria-pressed=true]{background:#0a2540;border-color:#0a2540;color:#fff}@media print{.unitbar{display:none}}</style>
   <div id="view"></div>
 </div></section>
 
@@ -3713,7 +3713,9 @@ const uTh = a => { const t = a / 1000; return a && t < 9.95 ? t.toFixed(1).repla
 // headings, tiles and sentences: R30 812k says by itself that it is in thousands; under R1 000 the exact Rand is shown
 const rvK = (v, d) => { if (v == null || !isFinite(v)) return '–'; const a = Math.abs(v), sg = v < 0 ? '−' : ''; return sg + 'R' + (finSel.k && a >= 999.5 ? uTh(a).replace(/ /g, '\u00a0') + 'k' : d ? a.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : uGrp(Math.round(a))); };
 const rvRx = v => { if (v == null || isNaN(v)) return '–'; const n = Math.round(v); return n === 0 ? '–' : n < 0 ? `(R ${uGrp(-n)})` : 'R ' + uGrp(n); };   // exact Rand: hover boxes and unit prices
-const unitBar = () => { document.querySelectorAll('[data-unit]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.unit === 'k') === !!finSel.k))); const a = document.getElementById('unitafs'); if (a) a.hidden = tab !== 'afs'; };
+const unitChips = () => `<span class="uchips" role="group" aria-label="Amounts shown in"><span class="flab">Amounts in</span><button type="button" class="chip2" data-unit="k" aria-pressed="${!!finSel.k}">R'000</button><button type="button" class="chip2" data-unit="full" aria-pressed="${!finSel.k}">Full Rand</button></span>`;
+window.__unit = { k: () => !!finSel.k, chips: unitChips, txt: v => rvK(v) };
+const unitBar = () => { document.querySelectorAll('[data-unit]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.unit === 'k') === !!finSel.k))); const a = document.getElementById('unitbar'); if (a) a.hidden = ['is', 'bs', 'isg', 'bsg', 'afs'].includes(tab); };
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-unit]'); if (!b || (b.dataset.unit === 'k') === !!finSel.k) return; finSel.k = b.dataset.unit === 'k'; try { localStorage.setItem('mrs-unit', finSel.k ? 'k' : 'full'); } catch (x) { }
   if (typeof REV !== 'undefined' && REV) REV.__secs = null; if (typeof V_C !== 'undefined') V_C = null; document.dispatchEvent(new Event('mrs-unit')); unitBar(); const y = scrollY; renderView(); scrollTo(0, y); });
 if (finSel.cols && !finSel.v2) { const c = finSel.cols['is|c|cur']; if (c) { for (const id of ['PYTD', 'YOYTD', 'YOYTDP']) if (!c.includes(id)) c.push(id); finSel.cols['is|c|cur'] = c.filter(id => id !== 'YOY' && id !== 'YOYP'); } }
@@ -3780,7 +3782,7 @@ function finCatalog(kind) {
   const y = finSel.y, py = y - 1, trust = finIsTrust(), stn = !!finStation(), per = curPer(kind), cur = isCurrent(kind, y);
   const A = (l, yy) => fv(l, 'a', yy, kind), B = (l, yy) => fv(l, 'b', yy, kind), yl = ytdLabel(per);
   const C = [], add = c => C.push(c);
-  const vr = (id, h, s, fa, fb, ga, gb, def) => { add({ id, h, s: s + ' · Rand', grp: 'var', fa, fb, g: l => { const a = ga(l), b = gb(l); return a == null && b == null ? null : b == null && /^YOY/.test(id) ? null : dif(a, b); }, v: 1, def }); add({ id: id + 'P', h, s: s + ' · %', grp: 'var', fa, fb, g: l => pctOf(ga(l), gb(l)), v: 1, p: 1, def }); };
+  const vr = (id, h, s, fa, fb, ga, gb, def) => { add({ id, h, s: s + (finSel.k ? " · R'000" : ' · Rand'), grp: 'var', fa, fb, g: l => { const a = ga(l), b = gb(l); return a == null && b == null ? null : b == null && /^YOY/.test(id) ? null : dif(a, b); }, v: 1, def }); add({ id: id + 'P', h, s: s + ' · %', grp: 'var', fa, fb, g: l => pctOf(ga(l), gb(l)), v: 1, p: 1, def }); };
   const ys = finYears(kind), others = ys.filter(x => x !== y && x !== py);
   // other years (actuals, and budgets where there are budgets)
   for (const yy of others) {
@@ -3898,7 +3900,7 @@ function finHeader(kind, graphs) {
   return `<div class="fctl"><div class="fbar fsel"><span class="flab">Entity</span><div class="chips">${ENTS.map(([k, n]) => `<button class="chip2" data-fent="${k}" aria-pressed="${finSel.ent === k}">${n}</button>`).join('')}</div></div>${stBtns}
   <div class="fbar"><span class="flab">Period</span><div class="chips">${allY.map(y => `<button class="chip2" data-fy="${y}" aria-pressed="${finSel.y === y}"${ys.includes(y) ? '' : ' disabled title="No figures for this period"'}>F${y}${y === 2027 ? ' (current)' : ''}</button>`).join('')}</div></div>
   <div class="fbar"><span class="flab">${pk === kind ? 'Compare years' : 'Years on graphs'}</span>${finRangeSel(kind)}</div>
-  <div class="fbar"><label class="chk"><input type="checkbox" id="fdet" ${finSel.det ? 'checked' : ''} style="min-height:0;width:18px;height:18px"> Show detail lines</label>${pk === kind ? finPicker(kind) : finGraphPicker(kind)}</div></div>`;
+  <div class="fbar"><label class="chk"><input type="checkbox" id="fdet" ${finSel.det ? 'checked' : ''} style="min-height:0;width:18px;height:18px"> Show detail lines</label>${unitChips()}${pk === kind ? finPicker(kind) : finGraphPicker(kind)}</div></div>`;
 }
 function finNote(kind) {
   const y = finSel.y, cur = isCurrent(kind, y), per = curPer(kind), n = [];
@@ -7918,7 +7920,7 @@ window.__afsBundle = async function () {
     const m = /([#0,]*0[#0,]*|#[#,]*)(\.([0#]+))?/.exec(bare);
     let num = '';
     if (m) {
-      const dec = m[3] ? m[3].length : 0, comma = /,/.test(m[1]);
+      const dec = m[3] ? m[3].length : 0, comma = /,/.test(m[1]); { const th = /,+$/.exec(m[1]); if (th) x /= Math.pow(1000, th[0].length); }
       const s = Math.abs(x).toFixed(dec); let [ip, fp] = s.split('.');
       if (comma) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
       if (!/0/.test(m[1]) && ip === '0') ip = '';
@@ -8170,6 +8172,7 @@ window.__afsBundle = async function () {
     if (!/\.(xlsx|xlsm|xls)$/i.test(f.name)) return null;
     let W; try { W = await workbookSheets(f); } catch (e) { return null; }
     const names = W.sheets.map(s => s.name.trim());
+    if (names.includes('TB MRS CY') && names.some(n => /^AFS /.test(n)) && /_R000/i.test(f.name)) return { kind: 'skip', msg: `${f.name}: this is the R'000 copy of the AFS. Load the Full Rand workbook to change the AFS.` };
     if (names.includes('TB MRS CY') && names.some(n => /^AFS /.test(n))) return { kind: 'template', buf: W.buf };
     const tbs = {}, tbYear = {}, sens = {};
     for (const sh of W.sheets) {                              // Statement of Earnings: the current TB sheet only ("TB MRS" or "TB MRS 2027": the latest year)
@@ -8583,10 +8586,46 @@ window.__afsBundle = async function () {
     const it = (S.hl || []).find(x => x.y === S.hy && x.ent === S.he) || (S.hl || []).find(x => x.y === S.hy);
     S.hcur = it || null; if (it) S.he = it.ent;
     const nm = it ? (ENT.find(e => e[0] === it.ent) || [, it.ent])[1] : '';
-    return `<h3 class="rh">Signed AFS F${S.hy}${nm ? ' · ' + h(nm) : ''}</h3>
+    return `<h3 class="rh">Signed AFS F${S.hy}${nm ? ' · ' + h(nm) : ''}</h3><p class="note" style="margin:0 0 8px">Signed statements show exactly as they were signed, so R'000 / Full Rand does not apply to them.</p>
       <div class="fctl"><button class="btn" id="afshdl" type="button"${it ? '' : ' disabled'}>Download PDF</button><span class="note" style="margin:0">${it ? h(it.name) + (it.src === 'pub' ? ' · published ' : ' · loaded ') + h(new Date(it.date).toLocaleDateString('en-ZA', { dateStyle: 'medium' })) + ' · year ended 30 June ' + it.y : ''}</span></div>
       <div class="afsbar"><button class="chip2" id="afsprev" type="button">‹ Previous</button><span id="afspg" class="note" style="margin:0"></span><button class="chip2" id="afsnext" type="button">Next ›</button><span id="afspt" class="note" style="margin:0"></span></div>
       <div class="afsview"><canvas id="afscv" aria-label="AFS page"></canvas></div>`;
+  }
+
+  // ---------- the AFS in R'000 (same workbook, page for page): amounts keep their exact value and only show in thousands ----------
+  const UK = () => !!(window.__unit && window.__unit.k()), UC = () => window.__unit ? window.__unit.chips() : '';
+  const Ru = n => typeof n === 'number' && UK() ? R(n / 1000) : R(n), Rp = n => typeof n === 'number' && window.__unit ? window.__unit.txt(n) : R(n);
+  async function fullXlsx() {
+    let buf = S.bundle.xlsx; if (!buf && S.result) buf = await excelFrom(S.result); if (!buf) throw new Error('The AFS workbook is not available.');
+    if (!S.bundle.__picsOk) { try { buf = await XLSXIO.write(await XLSXIO.read(buf.slice ? buf.slice(0) : buf, JSZip), {}, JSZip, 'arraybuffer'); S.bundle.__picsOk = true; } catch (e) { } }   // badges re-anchored (cover centred, pages top right)
+    return (S.bundle.xlsx = buf);
+  }
+  async function toThousands(buf) {
+    const wb = await XLSXIO.read(buf.slice(0), JSZip), zip = wb.zip, th = c => c.replace(/#,##0(?![,.])/g, '#,##0,');
+    let st = await zip.file('xl/styles.xml').async('string'); const map = {}, nf = {}; let nid = Math.max(200, ...Object.keys(wb.styles.numFmts).map(Number)) + 1, add = '';
+    const isAmt = q => q.numFmt === 3 || /#,##0(?![,.])/.test(wb.styles.numFmts[q.numFmt] || '');
+    const used = new Set(); wb.sheets.forEach(sh => { if (/^AFS /.test(sh.name)) for (const c of sh.cells.values()) if (wb.styles.xfs[c.s] && isAmt(wb.styles.xfs[c.s])) used.add(c.s); });
+    const X = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(st), L = [...X[1].matchAll(/<xf\b[^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g)].map(m => m[0]); let n = L.length, more = '';
+    const xe = t => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    for (const i of used) { const id = wb.styles.xfs[i].numFmt; if (!nf[id]) { nf[id] = nid++; add += `<numFmt numFmtId="${nf[id]}" formatCode="${xe(th(id === 3 ? '#,##0' : wb.styles.numFmts[id]))}"/>`; } map[i] = n++; more += L[i].replace(/numFmtId="\d+"/, `numFmtId="${nf[id]}"`); }
+    st = st.replace(X[0], `<cellXfs count="${n}">${X[1]}${more}</cellXfs>`);
+    st = /<numFmts\b/.test(st) ? st.replace(/<numFmts\b[^>]*>/, m => m.replace(/count="\d+"/, `count="${Object.keys(wb.styles.numFmts).length + Object.keys(nf).length}"`)).replace('</numFmts>', add + '</numFmts>') : st.replace(/(<styleSheet\b[^>]*>)/, `$1<numFmts count="${Object.keys(nf).length}">${add}</numFmts>`);
+    zip.file('xl/styles.xml', st);
+    const words = t => t.replace(/Figures in Rand(?=<)/g, "Figures in R'000").replace(/(presented in (?:ZAR )?South African Rands[^.<]*\.)/g, "$1 Amounts are rounded to the nearest thousand Rand (R'000).");
+    if (zip.file('xl/sharedStrings.xml')) zip.file('xl/sharedStrings.xml', words(await zip.file('xl/sharedStrings.xml').async('string')));
+    for (const sh of wb.sheets) { if (!/^AFS /.test(sh.name)) continue;
+      let x = words(sh.xml).replace(/<c\b[^>]*>/g, t => t.replace(/\ss="(\d+)"/, (m, i) => map[i] !== undefined ? ` s="${map[i]}"` : m));
+      // sentences with amounts: R74,131,239 becomes R74,131 thousand (formula and saved result)
+      x = x.replace(/(<f\b[^>]*>)([^<]*#,##0[^<]*)(<\/f>\s*)(<v>)([^<]*)(<\/v>)/g, (m, a, f, b, c, v, d) => a + f.replace(/("|&quot;)#,##0\1/g, (q, e) => `${e}#,##0,${e}${e} thousand${e}${e}${e}`) + b + c + v.replace(/R(\d{1,3}(?:,\d{3})+|\d+)(?![\d,]*\d)/g, (q, a2) => 'R' + Math.round(+a2.replace(/,/g, '') / 1000).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' thousand') + d);
+      zip.file(sh.path, x); }
+    return zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+  }
+  // both files are made once per set of figures and kept until the figures change
+  function inK() {
+    const key = S.bundle.pdf; if (S.kKey === key && S.kP) return S.kP; S.kKey = key; S.pdfDocK = null;
+    return (S.kP = (async () => { const xlsx = await toThousands(await fullXlsx()), wb = await XLSXIO.read(xlsx.slice(0), JSZip), by = {}; wb.sheets.forEach(q => { by[q.name] = q; });
+      const { doc } = await AFSPDF.build(window.jspdf.jsPDF, wb, XLSXIO, ENT.map(e => e[2]), (n, r, c) => { const q = by[n].cells.get(XLSXIO.colName(c) + r); return q && q.v !== undefined ? q.v : ''; }, AFSEngine.formatValue);
+      return { xlsx, pdf: doc.output('arraybuffer') }; })().catch(e => { S.kP = null; throw e; }));
   }
 
   // ---------- downloads ----------
@@ -8597,14 +8636,11 @@ window.__afsBundle = async function () {
   async function dlExcel() {
     try {
       S.busy = 'Preparing the Excel file…'; refresh();
-      let buf = S.bundle.xlsx;
-      if (!buf && S.result) buf = await excelFrom(S.result);
-      if (buf && !S.bundle.__picsOk) { try { buf = await XLSXIO.write(await XLSXIO.read(buf.slice ? buf.slice(0) : buf, JSZip), {}, JSZip, 'arraybuffer'); S.bundle.__picsOk = true; } catch (e) { } }   // badges re-anchored (cover centred, pages top right)
-      S.bundle.xlsx = buf; S.busy = ''; refresh();
-      await save(`MRS_Group_AFS_F${S.bundle.meta.year || ''}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      const k = UK(), buf = k ? (await inK()).xlsx : await fullXlsx(); S.busy = ''; refresh();
+      await save(`MRS_Group_AFS_F${S.bundle.meta.year || ''}${k ? '_R000' : ''}.xlsx`, k ? buf.slice(0) : buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     } catch (e) { S.busy = ''; S.err = 'Excel: ' + (e.message || e); refresh(); }
   }
-  async function dlPdf() { await save(`MRS_Group_AFS_F${S.bundle.meta.year || ''}.pdf`, S.bundle.pdf.slice(0), 'application/pdf'); }
+  async function dlPdf() { try { const k = UK(); await save(`MRS_Group_AFS_F${S.bundle.meta.year || ''}${k ? '_R000' : ''}.pdf`, (k ? (await inK()).pdf : S.bundle.pdf).slice(0), 'application/pdf'); } catch (e) { S.err = 'PDF: ' + (e.message || e); refresh(); } }
 
   // ---------- viewer ----------
   async function drawPage() {
@@ -8612,6 +8648,7 @@ window.__afsBundle = async function () {
     try {
       const H = S.hy && S.hcur ? S.hcur : null; let D;
       if (H) { if (S.hDocId !== H.id + H.date) { const lab0 = document.getElementById('afspg'); if (lab0) lab0.textContent = 'Opening the PDF…'; S.hDoc = await pdfjsLib.getDocument({ data: new Uint8Array((await afshBytes(H)).slice(0)), verbosity: 0 }).promise; S.hDocId = H.id + H.date; } D = S.hDoc; }
+      else if (UK()) { const L0 = document.getElementById('afspg'); if (!(S.pdfDocK && S.kKey === S.bundle.pdf)) { if (L0) L0.textContent = "Preparing the AFS in R'000…"; await new Promise(r => setTimeout(r, 30)); const o = await inK(); if (!S.pdfDocK) S.pdfDocK = await pdfjsLib.getDocument({ data: new Uint8Array(o.pdf.slice(0)), verbosity: 0 }).promise; } if (!UK() || !cv.isConnected) return; D = S.pdfDocK; }
       else { if (!S.pdfDoc) S.pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(S.bundle.pdf.slice(0)), verbosity: 0 }).promise; D = S.pdfDoc; }
       const n = D.numPages; S.page = Math.min(Math.max(1, S.page), n);
       const pg = await D.getPage(S.page); const wrap = cv.parentElement; const w = Math.min(wrap.clientWidth || 800, 900);
@@ -8621,7 +8658,7 @@ window.__afsBundle = async function () {
       const lab = document.getElementById('afspg'); if (lab) lab.textContent = `Page ${S.page} of ${n}`;
       const it = H ? null : (S.bundle.meta.index || []).find(p => p.page === S.page); const t = document.getElementById('afspt'); if (t) t.textContent = it ? `${(ENT.find(e => e[0] === it.ent) || [, ''])[1]} · ${it.title}` : '';
       document.querySelectorAll('[data-afsgo]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.afsgo === S.page)));
-    } catch (e) { const lab = document.getElementById('afspg'); if (lab && S.hy) lab.textContent = 'Could not open this PDF: ' + (e.message || e); }
+    } catch (e) { const lab = document.getElementById('afspg'); if (lab) lab.textContent = 'Could not open this PDF: ' + (e.message || e); }
   }
 
   // ---------- view ----------
@@ -8636,27 +8673,27 @@ window.__afsBundle = async function () {
     if (S.hl === undefined) { S.hl = null; afshAll().then(l => { S.hl = l; refresh(); }).catch(() => { S.hl = []; refresh(); }); }
     const ybar = afshBar(yr);
     if (S.hy && S.hy !== yr) return head + ybar + afshView(yr);
-    const rowsFig = ENT.map(([k, name]) => { const f = F[k] || {}; const eq = f.ta && f.tl ? { cy: f.ta.cy - f.tl.cy, py: f.ta.py - f.tl.py } : null; const cell = x => `<td class="num">${R(x && x.cy)}</td><td class="num muted">${R(x && x.py)}</td>`; return `<tr><td>${h(name)}</td>${cell(f.ta)}${cell(f.tl)}${cell(eq)}${cell(f.pbt)}${cell(f.net)}</tr>`; }).join('');
+    const rowsFig = ENT.map(([k, name]) => { const f = F[k] || {}; const eq = f.ta && f.tl ? { cy: f.ta.cy - f.tl.cy, py: f.ta.py - f.tl.py } : null; const cell = x => `<td class="num">${Ru(x && x.cy)}</td><td class="num muted">${Ru(x && x.py)}</td>`; return `<tr><td>${h(name)}</td>${cell(f.ta)}${cell(f.tl)}${cell(eq)}${cell(f.pbt)}${cell(f.net)}</tr>`; }).join('');
     const bad = (m.checks || []).filter(c => !c.ok);
-    const checks = (m.checks || []).length ? `<details class="inotes" ${bad.length ? 'open' : ''}><summary>Checks: ${(m.checks.length - bad.length)} OK${bad.length ? `, <span class="neg">${bad.length} to look at</span>` : ''}</summary>${bad.length ? `<div class="tscroll"><table class="rt"><thead><tr><th>Entity</th><th>Check</th><th class="num">F${yr}</th><th class="num">F${yr - 1}</th></tr></thead><tbody>${bad.map(c => `<tr><td>${h(c.ent)}</td><td>${h(c.what)}</td><td class="num">${R(c.cy)}</td><td class="num">${R(c.py)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">All checks show OK.</p>'}</details>` : '';
+    const checks = (m.checks || []).length ? `<details class="inotes" ${bad.length ? 'open' : ''}><summary>Checks: ${(m.checks.length - bad.length)} OK${bad.length ? `, <span class="neg">${bad.length} to look at</span>` : ''}</summary>${bad.length ? `<div class="tscroll"><table class="rt"><thead><tr><th>Entity</th><th>Check</th><th class="num">F${yr} (Rand)</th><th class="num">F${yr - 1} (Rand)</th></tr></thead><tbody>${bad.map(c => `<tr><td>${h(c.ent)}</td><td>${h(c.what)}</td><td class="num">${R(c.cy)}</td><td class="num">${R(c.py)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">All checks show OK.</p>'}</details>` : '';
     const idx = m.index || []; const groups = ENT.map(([k, name]) => { const items = []; const seen = new Set(); for (const p of idx) if (p.ent === k && p.title && !seen.has(p.title)) { seen.add(p.title); items.push(p); } return items.length ? `<div class="afsgrp"><b>${h(k === 'CONS' ? 'Consolidated' : k === 'TRUST' ? 'Trust' : k)}</b>${items.map(p => `<button class="chip2" data-afsgo="${p.page}" aria-pressed="false">${h(p.title.replace(/^(Consolidated )?Statement of /, '').replace(/Directors'|Trustees'/, '').trim())}</button>`).join('')}</div>` : ''; }).join('');
     const src = (m.sources || []).length ? `Updated ${m.date ? new Date(m.date).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) : ''} from ${m.sources.map(s => h(s.name)).join(', ')}.` : (m.basis ? h(m.basis) : '');
     const tu = Object.entries(m.topups || {}).filter(([, t]) => t && t.year);
-    const fcst = tu.length ? `<p class="note">Sales and cost of sales F${tu[0][1].year}: year-to-date actual, agreed to each file's <b>Sensitivity</b> sheet so gross profit agrees to the income statements: ${tu.map(([e, t]) => { const d = Math.abs(t.sales - t.tbSales) + Math.abs(t.cos - t.tbCos); return `${e === 'MRSFR' ? 'MRSFR' : 'MRS'} sales ${R(t.sales)}, cost of sales ${R(t.cos)}, gross profit ${R(t.gp)}${Math.abs((t.target || 0) - t.gp) > 10 ? ` <span class="neg">(Sensitivity ${R(t.target)})</span>` : d > 10 ? ` <span class="neg">(adjusted from the trial balance by ${R(t.sales - t.tbSales)} / ${R(t.cos - t.tbCos)} via trade receivables / payables)</span>` : ' – agrees to the trial balance'}`; }).join(' · ')}.</p>` : '';
+    const fcst = tu.length ? `<p class="note">Sales and cost of sales F${tu[0][1].year}: year-to-date actual, agreed to each file's <b>Sensitivity</b> sheet so gross profit agrees to the income statements: ${tu.map(([e, t]) => { const d = Math.abs(t.sales - t.tbSales) + Math.abs(t.cos - t.tbCos); return `${e === 'MRSFR' ? 'MRSFR' : 'MRS'} sales ${Rp(t.sales)}, cost of sales ${Rp(t.cos)}, gross profit ${Rp(t.gp)}${Math.abs((t.target || 0) - t.gp) > 10 ? ` <span class="neg">(Sensitivity ${Rp(t.target)})</span>` : d > 10 ? ` <span class="neg">(adjusted from the trial balance by ${Rp(t.sales - t.tbSales)} / ${Rp(t.cos - t.tbCos)} via trade receivables / payables)</span>` : ' – agrees to the trial balance'}`; }).join(' · ')}.</p>` : '';
     const P = m.per || {}, pk = ENT.map(e => e[0]).filter(k => P[k]), lastP = pk.slice().sort((a, b) => perNo(P[b]) - perNo(P[a]))[0], late = pk.filter(k => P[k] !== P[lastP]);
     const perLine = pk.length ? `<p class="note"><b>Trial balances at: ${pk.map(k => `${k === 'TRUST' ? 'Trust' : k} ${h(P[k])}`).join(' · ')}.</b> Comparative: audited F${yr - 1}.${late.length ? ` <span class="neg">The ${late.map(k => k === 'TRUST' ? 'Trust' : k).join(' and ')} trial balance for ${h(P[lastP])} has not been loaded yet, so the intercompany checks (GROUP) between the Trust and the companies will differ until it is.</span>` : ''}</p>` : '';
     const drop = CAN_EDIT ? `<p class="note">To update: drop the latest <b>Statement of Earnings</b> workbook(s) (with the TB MRS / TB SFR sheets) and the <b>Trust trial balance</b> on <b>Data Input</b>. The AFS, this PDF and the Excel file recalculate here.${m.live ? ' <b>This app\'s figures are from your latest files</b>; ask Claude to update the TEAM app.' : ''}</p>` : '';
     return head + ybar + `
       ${S.busy ? `<p class="note"><b>${h(S.busy)}</b></p>` : ''}${S.err && S.state === 'error' ? `<p class="neg">${h(S.err)}</p>` : ''}
-      ${perLine}${fcst}<div class="fctl"><button class="btn" id="afsxl" type="button">Download Excel</button><button class="btn" id="afspdf" type="button">Download PDF</button><span class="note" style="margin:0">${src}</span></div>
-      <h3 class="rh">Key figures (Rand) <span class="note" style="font-weight:400">F${yr} and, in grey, F${yr - 1}</span></h3>
+      ${perLine}${fcst}<div class="fctl"><button class="btn" id="afsxl" type="button">Download Excel</button><button class="btn" id="afspdf" type="button">Download PDF</button>${UC()}<span class="note" style="margin:0">${src}</span></div>
+      <h3 class="rh">Key figures (${UK() ? "R'000" : 'Rand'}) <span class="note" style="font-weight:400">F${yr} and, in grey, F${yr - 1}</span></h3>
       <div class="tscroll"><table class="rt afsfig"><thead><tr class="grp"><th rowspan="2" style="vertical-align:bottom">Entity</th><th class="num" colspan="2" style="text-align:center">Total assets</th><th class="num" colspan="2" style="text-align:center">Total liabilities</th><th class="num" colspan="2" style="text-align:center">Equity</th><th class="num" colspan="2" style="text-align:center">Profit/(loss) before tax</th><th class="num" colspan="2" style="text-align:center">Profit/(loss) for the year</th></tr><tr>${[1, 2, 3, 4, 5].map(() => `<th class="num">F${yr} YTD</th><th class="num" style="color:var(--mute)">F${yr - 1}</th>`).join('')}</tr></thead><tbody>${rowsFig}</tbody></table></div>
       ${checks}${drop}${GH() && CAN_EDIT ? `<div class="afspub"><div class="fctl" style="margin:0"><span class="note" style="margin:0">${S.busy ? '<b>' + h(S.busy) + '</b> ' : ''}${m.published ? 'Last published ' + h(new Date(m.published).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' })) + '. ' : ''}Use <b>Publish to TEAM app</b> at the top of the page to send this AFS and the other figures to the staff app and the other PRIVATE devices.</span></div>
         ${S.askToken ? `<form id="afstok" class="afstok"><label>GitHub access key<input type="password" id="afstokv" autocomplete="off" placeholder="github_pat_…" required></label><label class="chk"><input type="checkbox" id="afstoks" checked> Remember on this device</label><button class="btn" type="submit">Publish</button><button class="chip2" type="button" id="afstokc">Cancel</button><p class="note" style="margin:0">Needed once per device: a fine-grained GitHub access key for the <b>mrs-finances</b> repository with <b>Contents: Read and write</b>.</p></form>` : ''}
         ${S.pubMsg ? `<p class="note"><b>${h(S.pubMsg)}</b>${tokenGet() ? ' <button class="chip2" type="button" id="afstokx">Forget access key</button>' : ''}</p>` : ''}</div>` : ''}
-      <h3 class="rh">The AFS</h3>
+      <h3 class="rh">The AFS <span class="note" style="font-weight:400">${UK() ? "in R'000" : 'in full Rand'}</span></h3>
       <div class="afsidx">${groups}</div>
-      <div class="afsbar"><button class="chip2" id="afsprev" type="button">‹ Previous</button><span id="afspg" class="note" style="margin:0"></span><button class="chip2" id="afsnext" type="button">Next ›</button><span id="afspt" class="note" style="margin:0"></span></div>
+      <div class="afsbar"><button class="chip2" id="afsprev" type="button">‹ Previous</button><span id="afspg" class="note" style="margin:0"></span><button class="chip2" id="afsnext" type="button">Next ›</button><span id="afspt" class="note" style="margin:0"></span>${UC()}</div>
       <div class="afsview"><canvas id="afscv" aria-label="AFS page"></canvas></div>`;
   }
   const curTab = () => window.__app ? window.__app.getTab() : '';
@@ -8745,7 +8782,7 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261228-090000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='17 Dec 2026 12:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261228-100000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='17 Dec 2026 12:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 <script>// Offline: save the whole app on this device, keep it in step automatically whenever online, and say when the figures shown are the saved copy
 (function(){
   var b=document.getElementById('offb'); if(!b||!('serviceWorker' in navigator)){ if(b) b.hidden=true; return; }
