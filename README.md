@@ -14,3 +14,7 @@ The figures in `data.enc.json` are encrypted (AES-256-GCM). They can only be ope
 ## Device key (keep this when updating the apps)
 
 When a `keys.json` has a `dk` entry, the access code alone no longer opens the figures. The code opens an inner key; the inner key together with the device key (25 characters, kept on each device, never on GitHub) opens the data key (`DK.dataKey`). `finances/keys.json` also holds `sec` (the TEAM inner key and both device keys, locked with the PRIVATE data key) and `rev` (goes up with every new key; publishing is refused when it does not match). The blocks `var DK`, `secure()`, `sameKeys()` and the `#ldkl` / `#gdkl` login fields must stay in every new version of both `index.html` files, otherwise nobody can open the apps. Build new versions from the files in this repository, not from an older copy.
+
+## Amounts in R'000 or Full Rand (keep this when updating the apps)
+
+R'000 is the default on every tab; Full Rand is the option (the unit bar above each tab, `mrs-unit` on the device). New code must show money through `rvR` / `fmtR` (table cells), `rvK` / `rvM` (tiles, headings and sentences), `fmtS` (graph labels) or `rvRx` (exact Rand: hover boxes and unit prices), and take its caption from `uCap()`.
