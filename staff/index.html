@@ -4539,6 +4539,7 @@ function rvSecs() {
   if (REV.__secs && (REV.__icoOk || !(typeof EXT !== 'undefined' && EXT && EXT.fin))) return REV.__secs;
   const S = {}; (REV.sections || []).forEach(s => { S[s.id] = Object.assign({}, s, { blocks: (s.blocks || []).slice() }); });
   try { rvExIco(S); } catch (e) { }
+  try { rvCashRec(S); } catch (e) { }
   const T = b => String(b.title || '');
   const take = (id, f) => { const s = S[id]; if (!s) return []; const out = s.blocks.filter(f); s.blocks = s.blocks.filter(b => !out.includes(b)); return out; };
   const mod = (id, f, fn) => { const s = S[id]; if (s) s.blocks = s.blocks.map(b => f(b) ? fn(Object.assign({}, b)) : b); };
@@ -4682,6 +4683,8 @@ function rvHl(id) { const H = rvHlAll(id); if (!H || !Array.isArray(H.t) || id =
   const A = H.t.map(t => amt(t.v)), big = Math.max(0, ...A.filter(x => x != null)), t = H.t.filter((q, i) => A[i] == null || A[i] >= EXC_MIN || A[i] >= big * 0.15); return t.length >= 2 && t.length < H.t.length ? Object.assign({}, H, { t }) : H; }
 function rvHlAll(id) {
   if (!REV) return null; try { rvSecs(); } catch (e) { } const H = REV.__hl || REV.hl || {};
+  if (id === 'bank' && H.bank) { const c = rvCashBS(); if (c) return Object.assign({}, H.bank, { h: `${REV.dash.month}: bank and cash ${rvM(c.v)} at ${c.ml}`, sub: `Cash and cash equivalents per the balance sheet. The accounts in the monthly review table total ${rvM(c.t)}; other deposits and petty cash make up ${rvM(c.d)}.`,
+    t: H.bank.t.map(x => /^total bank balances$/i.test(x.l) ? { l: 'Cash & Cash Equivalents', v: rvM(c.v), s: [`Balance sheet at ${c.ml}; review table ${rvM(c.t)}`], c: c.m[c.n - 1] ? ((p) => [`${p >= 0 ? '+' : '−'}${Math.round(Math.abs(p) * 100)}% on last month`, p >= 0 ? 'up' : 'dn'])(c.v / c.m[c.n - 1] - 1) : null } : /^cash intelligence$/i.test(x.l) ? Object.assign({}, x, { s: x.s.map(z => z.replace(/of the total$/, 'of the review table')) }) : /^fixed deposits$/i.test(x.l) ? Object.assign({}, x, { l: 'Fixed Deposits (Review Table)' }) : x) }); }
   if (id === 'members' && H.members) return Object.assign({}, H.members, { sub: 'Contributions by member mine group, and member agreements by type.', t: H.members.t.filter(t => !/RDU|CIS/.test(t.l)).map(t => /^total contributions?$/i.test(t.l) ? Object.assign({}, t, { l: 'Total Fixed Opex (Proto) Contributions' }) : t) });
   if (id === 'rdu') {
     const c = (rvSec('rdu') || { blocks: [] }).blocks.find(b => b.t === 'chart'), s = c && c.series.find(x => /^balance/i.test(x.name)), tot = s ? s.vals.reduce((a, x) => a + (+x || 0), 0) : null;
@@ -6072,8 +6075,11 @@ function extPo(sheets) {
     bsSh = find(sheets, /^STATEMENT OF FINANCIAL POSITION$/i);
     const bs = {}; let bsper = null;
     if (bsSh) { bsper = num(get(bsSh, 3, 'B')); const h = bsSh.rows[4] || []; const ci = h.findIndex(v => txt(v) === 'F' + fy);
-      if (ci >= 0) for (let r = 6; r <= bsSh.rows.length; r++) { const l = txt(get(bsSh, r, 'A')); if (l) bs[r] = { l, v: rd(num((bsSh.rows[r - 1] || [])[ci])) }; } }
-    const D0 = { fy, per, lab: MON[per - 1] + ' ' + (per <= 6 ? fy - 1 : fy), is: isLines(isSh, per), st, bs, bsper }; if (ent === 'cons') { try { const tr = trnFrom(sheets, fy, per); if (tr) D0.trn = tr; } catch (e) { } }
+      if (ci >= 0) for (let r = 6; r <= bsSh.rows.length; r++) { const l = txt(get(bsSh, r, 'A')) || txt(get(bsSh, r, 'B')); if (l) bs[r] = { l, v: rd(num((bsSh.rows[r - 1] || [])[ci])) }; } }   // the account lines have their name in column B only
+    // cash and cash equivalents at each month end of this year (the month columns have a date as heading)
+    let cash = null; if (bsSh) { const R = bsSh.rows.find(q => /^CASH AND CASH EQUIVALENTS$/i.test(txt((q || [])[0]))), h = bsSh.rows[4] || [];
+      if (R) h.forEach((v, i) => { const t = v instanceof Date ? v : typeof v === 'number' && v > 40000 && v < 70000 ? new Date(Math.round((v - 25569) * 864e5)) : null; if (!t || isNaN(t)) return; const mo = t.getUTCMonth() + 1, y = t.getUTCFullYear(), n = (mo + 5) % 12 + 1; if ((mo >= 7 ? y + 1 : y) !== fy || n > (bsper || 0)) return; const c = num(R[i]); if (c) (cash = cash || {})[n] = rd(c); }); }
+    const D0 = { fy, per, lab: MON[per - 1] + ' ' + (per <= 6 ? fy - 1 : fy), is: isLines(isSh, per), st, bs, bsper }; if (cash) D0.cash = cash; if (ent === 'cons') { try { const tr = trnFrom(sheets, fy, per); if (tr) D0.trn = tr; } catch (e) { } }
     return { ent, label, data: D0 };
   }
   // match a line by its row, or by its label when rows moved
@@ -7167,6 +7173,22 @@ function revDash() {
   <h3 class="rh">Review sections</h3>${links}`;
 }
 // header tiles for the dashboard and review tabs
+// Bank & Cash on the dashboard = CASH AND CASH EQUIVALENTS on the consolidated balance sheet for the same month (all deposits, petty cash, MRS + MRSFR).
+// The bank table in the monthly review workbook does not list every deposit; it is only used when the balance sheet of the selected month is not loaded.
+function rvCashBS() {
+  try { const n = rvFyMonths(REV.key), fy = +String(REV.dash.fy || '').replace(/\D/g, ''), K = REV.dash.kpis.cash, X = EXT && EXT.fin && EXT.fin.ents && EXT.fin.ents.cons;
+    const m = {}; if (X && +X.fy === fy && X.cash) Object.keys(X.cash).forEach(k => { if (+k <= n) m[k] = X.cash[k]; });
+    const E = FIN && FIN.ents && FIN.ents.cons; if (E && E.bsper === n && finYearsCons() === fy) { const l = E.bs.find(x => /^cash and cash equivalents$/i.test(String(x.l || '').trim())), v = l && l.a ? l.a[l.a.length - 1] : null; if (v != null && isFinite(v)) m[n] = v; }
+    if (m[n] == null) return null; const t = +K[0] || 0; return { v: m[n], t, d: m[n] - t, ml: K[1], m, n }; } catch (e) { return null; }
+}
+// Bank & Cash tab: the bank table, tied to the balance sheet month by month
+function rvCashRec(S) {
+  const c = rvCashBS(); if (!c || !S.bank || !c.t) return; const i = S.bank.blocks.findIndex(b => b.t === 'table' && /mrs bank accounts/i.test(b.title || '')), T = S.bank.blocks[i], r = T && T.rows.find(x => /^total/i.test(String(x.v[0] || ''))); if (!r) return;
+  const L = []; for (let k = 1; k <= c.n; k++) if (c.m[k] != null && T.head[k] && typeof r.v[k] === 'number' && r.v[k]) L.push(k);
+  if (!L.length) return; const row = (l, f) => ({ v: [l].concat(L.map(f)), k: [''].concat(L.map(() => 'r')) });
+  S.bank.blocks.splice(i + 1, 0, { t: 'table', title: 'Bank Accounts to Balance Sheet', head: [''].concat(L.map(k => T.head[k])), rows: [
+    row('Total MRS bank accounts per the monthly review', k => r.v[k]), row('Other deposits, FC account, petty cash and coke fund not in the review table', k => c.m[k] - r.v[k]), row('Total cash and cash equivalents per the balance sheet (MRS + MRSFR)', k => c.m[k])], note: 'The balance sheet figures come from the Statement of Earnings workbook. The second line is the difference between the two workbooks.' });
+}
 function revTiles() {
   const D = revIco(REV.dash), G = D.gauges, K = D.kpis, inc = G[0], exp = G[2];
   // profit before tax & interco: monthly profit (excl interco and tax) from the review, summed to the month selected — same as the Dashboard chart
@@ -7180,7 +7202,7 @@ function revTiles() {
     t(exp.ico ? 'YTD Expenses (excl interco & tax)' : 'YTD Expenses', rvM(exp.act), [`Budget ${esc(rvM(exp.bud))} ${dv(exp.act, exp.bud, true)}`]),
     t('YTD Operating Profit before Tax & Interco', rvM(prof), [`Budget ${esc(rvM(pbud))} ${dv(prof, pbud)}`], '', inc.ico && Math.abs(net) < 5e4 ? `Income less expenses (both excl intercompany interest and rent, and tax) = ${rvM(prof)}` : `Income less expenses ${rvM(inc.act - exp.act)}, plus net intercompany items ${rvM(net)} (interest and rent between MRS, MRSFR and the Trust) = ${rvM(prof)}`),
     t('YTD Debtors Recovery Rate', rvP(G[4].pct), [`PY ${esc(rvP(G[5].pct))} ${G[4].pct >= G[5].pct ? '<i class="up">▲</i>' : '<i class="dn">▼</i>'}`]),
-    t('Bank & Cash', rvM(K.cash[0]), [`MRS bank accounts at ${esc(K.cash[1])}`]),
+    (c => c ? t('Bank & Cash', rvM(c.v), [`Per balance sheet at ${esc(c.ml)}`]) : t('Bank & Cash', rvM(K.cash[0]), [`Review bank accounts at ${esc(K.cash[1])}; excludes other deposits`]))(rvCashBS()),
     t('Debtors Outstanding', rvM(K.debtors[0]), [`At ${esc(K.debtors[1])}`]),
     t('Stock on Hand', rvM(K.stock[0]), [`All stations at ${esc(K.stock[1])}`]),
     t('Outstanding Mine Orders', rvM(K.orders[0]), [`Member mine orders at ${esc(K.orders[1])}`])];
