@@ -4524,7 +4524,7 @@ function rvExIco(S) {
     upd('levy', b => isC(b, /usage levy/i), b => Object.assign({}, b, { series: b.series.map(s => isB(s) ? Object.assign({}, s, { vals: s.vals.map(() => annB([29]) / 12) }) : s) }));
   }
   // headings and tiles are worked out again from the corrected tables, so that they always say the same
-  if (window.REVPARSE && REVPARSE.revHeadlines) { try { const H2 = REVPARSE.revHeadlines(Object.assign({}, REV, { dash: revIco(REV.dash), sections: Object.values(S) })), O = REV.hl || {}, K = {}; ['stock', 'levy', 'train', 'nse', 'oth', 'subs', 'inc'].forEach(k => { if (H2 && H2[k]) K[k] = H2[k]; });
+  if (window.REVPARSE && REVPARSE.revHeadlines) { try { const H2 = REVPARSE.revHeadlines(Object.assign({}, REV, { dash: revIco(REV.dash), sections: Object.values(S) })), O = REV.hl || {}, K = {}; ['stock', 'debt', 'levy', 'train', 'nse', 'oth', 'subs', 'inc'].forEach(k => { if (H2 && H2[k]) K[k] = H2[k]; });
     // the other headings were saved as text (R161,9 mil): use the exact figure where it is the same amount, otherwise turn the saved text into the chosen unit
     { const nn = t => String(t).replace(/R ?(\d+(?:[ \u00a0]\d{3})*)(?:,(\d+))?( mil|k)?/g, (m, a, b, u) => { const v = +(a.replace(/[ \u00a0]/g, '') + '.' + (b || 0)) * (u === ' mil' ? 1e6 : u === 'k' ? 1e3 : 1); return v >= 999500 ? '#' + (Math.floor(v / 1e5 + 0.5) / 10) + '#' : '#'; }), sm = (a, b) => { const x = nn(a).split('#'), y = nn(b).split('#'); return x.length === y.length && x.every((t, i) => t === y[i] || (t !== '' && y[i] !== '' && Math.abs(+t - +y[i]) < 0.11)); };
       const cv = t => typeof t !== 'string' ? t : t.replace(/R(\d[\d ]*),(\d) mil/g, (m, a, b) => rvK(+(a.replace(/ /g, '') + '.' + b) * 1e6)), deep = o => typeof o === 'string' ? cv(o) : Array.isArray(o) ? o.map(deep) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, deep(v)])) : o;
@@ -4538,8 +4538,9 @@ function rvExIco(S) {
 function rvSecs() {
   if (REV.__secs && (REV.__icoOk || !(typeof EXT !== 'undefined' && EXT && EXT.fin))) return REV.__secs;
   const S = {}; (REV.sections || []).forEach(s => { S[s.id] = Object.assign({}, s, { blocks: (s.blocks || []).slice() }); });
+  try { rvSoeDash(); rvSoeSec(S); } catch (e) { console.error(e); }
   try { rvExIco(S); } catch (e) { }
-  try { rvCashRec(S); } catch (e) { }
+  try { rvSoeStn(S); } catch (e) { console.error(e); }
   const T = b => String(b.title || '');
   const take = (id, f) => { const s = S[id]; if (!s) return []; const out = s.blocks.filter(f); s.blocks = s.blocks.filter(b => !out.includes(b)); return out; };
   const mod = (id, f, fn) => { const s = S[id]; if (s) s.blocks = s.blocks.map(b => f(b) ? fn(Object.assign({}, b)) : b); };
@@ -4621,7 +4622,7 @@ function rvSecs() {
   Object.values(S).forEach(sec => { sec.blocks = sec.blocks.map(b => b.t === 'table' ? rvSortRows(b) : b); });
   if (S.capex) S.capex.blocks = S.capex.blocks.filter(b => !/^MRS Capital Budget vs Actual Expenditure/i.test(String(b.title || '')));   // removed at Den's request
   if (S.capex) { try { S.capex.blocks = S.capex.blocks.concat(capRunBlocks()); } catch (e) { } }
-  S.exc = { id: 'exc', title: 'Exceptions: Key Issues and Business Drivers' }; Object.defineProperty(S.exc, 'blocks', { enumerable: true, get: () => { try { return excBlocks(); } catch (e) { return []; } } });   // worked out fresh each time
+  S.exc = { id: 'exc', title: 'Exceptions: Key Issues and Business Drivers' }; Object.defineProperty(S.exc, 'blocks', { enumerable: true, get: () => { let a = [], c = []; try { a = excBlocks(); } catch (e) { } try { c = rvSoeCheck(); } catch (e) { } return a.concat(c); } });   // worked out fresh each time
   S.tax = { id: 'tax', title: 'Tax: Tax Computations and Intercompany Tax Effect' }; Object.defineProperty(S.tax, 'blocks', { enumerable: true, get: () => { try { return taxBlocks(); } catch (e) { return []; } } });
   for (const [id, title, f] of [['veh', 'Vehicles & Fuel', () => vehBlocks()], ['ins', 'S-Insurance', () => insBlocks()]]) { S[id] = { id, title }; Object.defineProperty(S[id], 'blocks', { enumerable: true, get: () => { try { return f(); } catch (e) { console.error(e); return []; } } }); }
   S.kpi = { id: 'kpi', title: 'KPI: Key Performance Areas', blocks: (() => { try { return kpiBlocks(); } catch (e) { return []; } })() };
@@ -4683,8 +4684,9 @@ function rvHl(id) { const H = rvHlAll(id); if (!H || !Array.isArray(H.t) || id =
   const A = H.t.map(t => amt(t.v)), big = Math.max(0, ...A.filter(x => x != null)), t = H.t.filter((q, i) => A[i] == null || A[i] >= EXC_MIN || A[i] >= big * 0.15); return t.length >= 2 && t.length < H.t.length ? Object.assign({}, H, { t }) : H; }
 function rvHlAll(id) {
   if (!REV) return null; try { rvSecs(); } catch (e) { } const H = REV.__hl || REV.hl || {};
-  if (id === 'bank' && H.bank) { const c = rvCashBS(); if (c) return Object.assign({}, H.bank, { h: `${REV.dash.month}: bank and cash ${rvM(c.v)} at ${c.ml}`, sub: `Cash and cash equivalents per the balance sheet. The accounts in the monthly review table total ${rvM(c.t)}; other deposits and petty cash make up ${rvM(c.d)}.`,
-    t: H.bank.t.map(x => /^total bank balances$/i.test(x.l) ? { l: 'Cash & Cash Equivalents', v: rvM(c.v), s: [`Balance sheet at ${c.ml}; review table ${rvM(c.t)}`], c: c.m[c.n - 1] ? ((p) => [`${p >= 0 ? '+' : '−'}${Math.round(Math.abs(p) * 100)}% on last month`, p >= 0 ? 'up' : 'dn'])(c.v / c.m[c.n - 1] - 1) : null } : /^cash intelligence$/i.test(x.l) ? Object.assign({}, x, { s: x.s.map(z => z.replace(/of the total$/, 'of the review table')) }) : /^fixed deposits$/i.test(x.l) ? Object.assign({}, x, { l: 'Fixed Deposits (Review Table)' }) : x) }); }
+  if (id === 'bank') { const Q = rvSoe(); if (Q && Q.E && Q.ok(Q.n)) { const n = Q.n, v = k => Q.bal(SB.cash, k), pm = n > 1 && Q.ok(n - 1) ? REV.dash.debt.months[n - 2] : null, ch = (a, b) => b ? [`${a >= b ? '+' : '−'}${Math.round(Math.abs(a / b - 1) * 100)}%`, a >= b ? 'up' : 'dn'] : null;
+    const tl = (l, f) => { const a = f(n), b = pm ? f(n - 1) : null; return a == null ? null : { l, v: rvM(a), s: [b == null ? `At ${Q.ml}` : `At ${Q.ml}; ${pm} ${rvM(b)}`], c: b == null ? null : ch(a, b) }; }, fd = k => Q.bal(/^mrs fixed deposit/i, k), hd = k => Q.bal(/^mrs 48 hour/i, k), ot = k => fd(k) == null || hd(k) == null ? null : v(k) - fd(k) - hd(k);
+    return { h: `${REV.dash.month}: cash and cash equivalents ${rvM(v(n))} at ${Q.ml}`, sub: 'From the balance sheet in the Statement of Earnings (MRS + MRSFR): all deposits, current accounts, petty cash and the coke fund.', t: [tl('Cash & Cash Equivalents', v), tl('Fixed, Call & Notice Deposits', fd), tl('48 Hour Deposit', hd), tl('Current Accounts & Petty Cash', ot)].filter(Boolean) }; } }
   if (id === 'members' && H.members) return Object.assign({}, H.members, { sub: 'Contributions by member mine group, and member agreements by type.', t: H.members.t.filter(t => !/RDU|CIS/.test(t.l)).map(t => /^total contributions?$/i.test(t.l) ? Object.assign({}, t, { l: 'Total Fixed Opex (Proto) Contributions' }) : t) });
   if (id === 'rdu') {
     const c = (rvSec('rdu') || { blocks: [] }).blocks.find(b => b.t === 'chart'), s = c && c.series.find(x => /^balance/i.test(x.name)), tot = s ? s.vals.reduce((a, x) => a + (+x || 0), 0) : null;
@@ -5026,6 +5028,7 @@ function rvLsaBlocks(E) {
       { name: 'Opening balance', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].open), fmt: '' }, { name: 'Costs / expenses', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].dr), fmt: '' },
       { name: 'Income (fees recovered)', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].cr), fmt: '' }, { name: 'Closing balance', type: 'bar', y2: false, stack: false, vals: ord.map(s => E.st[s].close), fmt: '' }] },
     { t: 'table', title: `LSA Funding: Movement ${E.fy} YTD to ${E.month}`, head: ['Balance Sheet Reconciliation of Actual Funding', E.month], rows: mvRows, note: 'Fees recovered and expenses from the LSA recon; surplus / (deficit) is total fees recovered less expenses.' },
+    ...(() => { const q = rvSoe(), v = q && E.key === REV.key ? q.bal(SB.lsa, q.n) : null; if (v != null) rc.push({ v: ['Long Service Awards per balance sheet (Statement of Earnings)', cents(v)], k: ['raw', 'raw'] }, { v: ['Difference: LSA recon less balance sheet', cents((+M.close || 0) - v)], k: ['raw', 'raw'], b: true }); return []; })(),
     { t: 'table', title: 'Recon: MRS + MRSFR Ledgers vs LSA Recon', head: ['Reconciliation', 'Amount'], rows: rc, note: Math.abs(M.diff || 0) <= 1 ? 'The ledgers agree to the LSA recon (rounding only).' : '⚠ The ledgers do not agree to the LSA recon.' }];
   if (E.img) B.push({ t: 'img', src: E.img, title: `Signed LSA Recon ${E.month} (page 1 of the PDF, incl. the LSA Fees Budget)`, note: `From ${E.src || 'the LSA recon PDF'}.` });
   return B;
@@ -6076,10 +6079,15 @@ function extPo(sheets) {
     const bs = {}; let bsper = null;
     if (bsSh) { bsper = num(get(bsSh, 3, 'B')); const h = bsSh.rows[4] || []; const ci = h.findIndex(v => txt(v) === 'F' + fy);
       if (ci >= 0) for (let r = 6; r <= bsSh.rows.length; r++) { const l = txt(get(bsSh, r, 'A')) || txt(get(bsSh, r, 'B')); if (l) bs[r] = { l, v: rd(num((bsSh.rows[r - 1] || [])[ci])) }; } }   // the account lines have their name in column B only
-    // cash and cash equivalents at each month end of this year (the month columns have a date as heading)
-    let cash = null; if (bsSh) { const R = bsSh.rows.find(q => /^CASH AND CASH EQUIVALENTS$/i.test(txt((q || [])[0]))), h = bsSh.rows[4] || [];
-      if (R) h.forEach((v, i) => { const t = v instanceof Date ? v : typeof v === 'number' && v > 40000 && v < 70000 ? new Date(Math.round((v - 25569) * 864e5)) : null; if (!t || isNaN(t)) return; const mo = t.getUTCMonth() + 1, y = t.getUTCFullYear(), n = (mo + 5) % 12 + 1; if ((mo >= 7 ? y + 1 : y) !== fy || n > (bsper || 0)) return; const c = num(R[i]); if (c) (cash = cash || {})[n] = rd(c); }); }
-    const D0 = { fy, per, lab: MON[per - 1] + ' ' + (per <= 6 ? fy - 1 : fy), is: isLines(isSh, per), st, bs, bsper }; if (cash) D0.cash = cash; if (ent === 'cons') { try { const tr = trnFrom(sheets, fy, per); if (tr) D0.trn = tr; } catch (e) { } }
+    // each line at every month end of this year (the month columns have a date as heading)
+    if (bsSh) { const h = bsSh.rows[4] || [], MC = {}; h.forEach((v, i) => { const t = v instanceof Date ? v : typeof v === 'number' && v > 40000 && v < 70000 ? new Date(Math.round((v - 25569) * 864e5)) : null; if (!t || isNaN(t)) return; const mo = t.getUTCMonth() + 1, y = t.getUTCFullYear(), n = (mo + 5) % 12 + 1; if ((mo >= 7 ? y + 1 : y) === fy && n <= (bsper || 0) && !(n in MC)) MC[n] = i; });
+      const cr = Object.keys(bs).find(r => /^CASH AND CASH EQUIVALENTS$/i.test(bs[r].l)), at = (r, n) => rd(num((bsSh.rows[r - 1] || [])[MC[n]]));
+      if (cr) for (const r in bs) { const m = []; for (let n = 1; n <= (bsper || 0); n++) m.push(MC[n] != null && at(cr, n) ? at(r, n) || 0 : null); if (m.some(x => x)) bs[r].m = m; } }
+    // trial balance of this month: the balance sheet accounts, and their names (the consolidated trial balance has no names)
+    let tbm = null, nm = null; { const re = ent === 'cons' ? /^TB MRS Consol\w*\s*(20\d\d)?$/i : ent === 'mrs' ? /^TB MRS\s*(20\d\d)?$/i : /^TB (?:MR)?S(?:FR)\s*(20\d\d)?$/i, C = sheets.map(q => [q, re.exec(txt(q.name))]).filter(x => x[1] && (!x[1][1] || +x[1][1] === fy)).sort((a, b) => (+b[1][1] || 0) - (+a[1][1] || 0));
+      if (C.length) { const R = C[0][0].rows, h = (R[0] || []).map(txt); let c = h.findIndex(x => /^(ACT\d*|BALANCE)$/i.test(x)); const o = {}, w = {}; if (c > 0) R.slice(1).forEach(q => { const a = txt((q || [])[0]), v = num((q || [])[c]); if (!/^(2\d{3}|6300|9100)$/.test(a) || v == null) return; o[a] = Math.round(v * 100) / 100; const t = txt(q[1]); if (t) w[a] = t; });
+        const cs = Object.keys(o).filter(a => /^(20\d\d|6300)$/.test(a)).reduce((x, a) => x + o[a], 0), b = Object.values(bs).find(l => /^CASH AND CASH EQUIVALENTS$/i.test(l.l)); if (b && b.v != null && Math.abs(cs - b.v) <= 10) tbm = { [per]: o }; if (Object.keys(w).length) nm = w; } }
+    const D0 = { fy, per, lab: MON[per - 1] + ' ' + (per <= 6 ? fy - 1 : fy), is: isLines(isSh, per), st, bs, bsper }; if (tbm && ent === 'cons') D0.tbm = tbm; if (nm) D0.nm = nm; if (ent === 'cons') { try { const tr = trnFrom(sheets, fy, per); if (tr) D0.trn = tr; } catch (e) { } }
     return { ent, label, data: D0 };
   }
   // match a line by its row, or by its label when rows moved
@@ -6144,6 +6152,7 @@ window.__extTake = async files => {
     const names = W.sheets.map(s => s.name.trim()), when = new Date().toISOString(); let took = false;
     if (window.FINPARSE) { try { const fp = FINPARSE.finFrom(W.sheets, f.name); if (fp) { await extEnsure(); const cur = (EXT && EXT.fin) || { ents: {}, py: {} }, cy = FINPARSE.cyOf(typeof FIN !== 'undefined' ? FIN : null) || fp.data.fy, last = fp.data.fy && fp.data.fy < cy, o0 = (last ? cur.py : cur.ents) && (last ? cur.py : cur.ents)[fp.ent];
       if (o0 && o0.trn && +o0.fy === +fp.data.fy) fp.data.trn = { y: Object.assign({}, o0.trn.y, (fp.data.trn || {}).y), p: Object.assign({}, o0.trn.p, (fp.data.trn || {}).p) };
+      if (o0 && o0.tbm && +o0.fy === +fp.data.fy) fp.data.tbm = Object.assign({}, o0.tbm, fp.data.tbm);   // keep the accounts of the earlier months
       const nx = { ents: Object.assign({}, cur.ents, last ? {} : { [fp.ent]: fp.data }), py: Object.assign({}, cur.py || {}, last ? { [fp.ent]: fp.data } : {}), date: when }; await extSave('fin', nx); msgs.push(`${fp.label}: ${last ? 'last year’s figures (for the YTD comparison)' : (fp.ent === 'trust' ? 'statements' : 'statements to ' + fp.data.lab)} from ${f.name}`); } } catch (e) { } }
     if (!/stand.?alone/i.test(f.name)) { const s = extSoe(W.sheets); if (s) { s.src = f.name; s.date = when; await extSave('soe', s); msgs.push(`Station Income Statements: summary from ${f.name}`); took = true; } }
     const po = /purchase|order.?history/i.test(f.name) ? extPo(W.sheets) : null; if (po) { po.src = f.name; po.date = when; await extSave('po', po); msgs.push(`Suppliers: purchase orders to ${po.last} from ${f.name}`); took = true; }
@@ -7149,6 +7158,7 @@ function isProfitChart() {
     note: `${what} for ${nm}${trust ? ' (the Trust has no intercompany line)' : ''}. Past years are full years (July–June); F${last} ${trust ? 'is to date' : 'YTD is against the year-to-date budget' + (!st && l.fc != null ? `, and F${last} Fc is the full-year forecast against the full-year budget` : '')}. ${trust ? 'The YoY line compares each full year with the year before.' : 'The YoY line compares full years with the year before, F' + last + ' YTD with the same months last year and the forecast with the full F' + (last - 1) + ' year.'} ${finSel.k ? "Bar labels and table in R'000; hover a bar for the exact Rand amounts." : 'Bar labels in R million; the table shows the exact Rand amounts.'}` });
 }
 function revDash() {
+  try { if (REV) rvSoeDash(); } catch (e) { }
   if (!REV) return REV_ERR ? `<p class="bad">Could not load the monthly review (${esc(REV_ERR)}).</p>` : '<p class="muted">Locked. Enter your access code to view the monthly review.</p>';
   const D = revIco(REV.dash), G = D.gauges, F = D.fcst;
   const pair = (i, j, t) => `<div class="gpair"><h3>${t}</h3><div>${rvGauge(G[i], D.bands[G[i].kind])}${rvGauge(G[j], D.bands[G[j].kind])}</div></div>`;
@@ -7173,23 +7183,121 @@ function revDash() {
   <h3 class="rh">Review sections</h3>${links}`;
 }
 // header tiles for the dashboard and review tabs
-// Bank & Cash on the dashboard = CASH AND CASH EQUIVALENTS on the consolidated balance sheet for the same month (all deposits, petty cash, MRS + MRSFR).
-// The bank table in the monthly review workbook does not list every deposit; it is only used when the balance sheet of the selected month is not loaded.
-function rvCashBS() {
-  try { const n = rvFyMonths(REV.key), fy = +String(REV.dash.fy || '').replace(/\D/g, ''), K = REV.dash.kpis.cash, X = EXT && EXT.fin && EXT.fin.ents && EXT.fin.ents.cons;
-    const m = {}; if (X && +X.fy === fy && X.cash) Object.keys(X.cash).forEach(k => { if (+k <= n) m[k] = X.cash[k]; });
-    const E = FIN && FIN.ents && FIN.ents.cons; if (E && E.bsper === n && finYearsCons() === fy) { const l = E.bs.find(x => /^cash and cash equivalents$/i.test(String(x.l || '').trim())), v = l && l.a ? l.a[l.a.length - 1] : null; if (v != null && isFinite(v)) m[n] = v; }
-    if (m[n] == null) return null; const t = +K[0] || 0; return { v: m[n], t, d: m[n] - t, ml: K[1], m, n }; } catch (e) { return null; }
+// ===== Balances on the review tabs come from the Statement of Earnings (MRS consolidated), never from the monthly review workbook.
+// The review workbook is used only for what the Statement of Earnings does not hold (age analysis, receipts, orders, stock per station),
+// and for a month for which no Statement of Earnings is loaded. Exceptions > "Statement of Earnings Check" lists every difference.
+const SB = { cash: /^cash and cash equivalents$/i, inv: /^(inventories|stock \()/i, debt: /^debtors \(/i, fia: /^fees in advance/i, sun: /^sundry debtors/i, bdp: /^bad debts provision/i, emp: /^employee costs in advance/i, conf: /^conference \(/i, vat: /^vat control/i, rec: /^trade and other receivables$/i, cred: /^trade payables/i, cis: /^cis maintenance/i, rdu: /^rdu \(/i, lsa: /^long service awards/i };
+function rvSoe() {
+  try { if (!REV || !REV.dash) return null; const n = rvFyMonths(REV.key), fy = +String(REV.dash.fy || '').replace(/\D/g, ''), X = typeof EXT !== 'undefined' && EXT && EXT.fin, E = X && [X.ents, X.py].map(o => o && o.cons).find(x => x && +x.fy === fy);
+    const HC = typeof FIN !== 'undefined' && FIN && FIN.ents && FIN.ents.cons, cy = HC ? finYearsCons() : null;
+    const ln = re => E && E.bs ? Object.values(E.bs).find(l => re.test(String(l.l || '').trim())) : null;
+    // balance at month k of this financial year
+    const bal = (re, k) => { if (k < 1 || k > n) return null; const l = ln(re); if (l && l.m && l.m[k - 1] != null) return l.m[k - 1];
+      if (HC && HC.bsper === k && cy === fy && E && E.per === k) { const h = HC.bs.find(q => q.k !== 'det' && re.test(String(q.l || '').trim())); if (h && h.a) return h.a[h.a.length - 1]; } return null; };
+    // balance at the end of a past financial year
+    const yr = (re, y) => { const h = HC && HC.bs.find(q => re.test(String(q.l || '').trim())); const v = h && h.a && y < cy ? h.a[y - FIN.y0bs] : null; return v == null ? null : v; };
+    // income statement: cumulative and single month
+    const cum = (r, k) => { const l = E && E.is && E.is[r]; return l && l.m && k >= 1 && k <= Math.min(n, +E.per || 0) ? +l.m[k - 1] || 0 : k === 0 ? 0 : null; }, mth = (r, k) => { const a = cum(r, k), b = cum(r, k - 1); return a == null || b == null ? null : a - b; };
+    const tb = k => E && E.tbm && E.tbm[k] || null, nm = {}; if (X && X.ents) ['cons', 'fr', 'mrs'].forEach(e => Object.assign(nm, (X.ents[e] || {}).nm || {}));
+    return { n, fy, E, ln, bal, yr, cum, mth, tb, nm, ml: REV.dash.kpis.cash[1], ok: k => bal(SB.cash, k) != null }; } catch (e) { return null; }
 }
-// Bank & Cash tab: the bank table, tied to the balance sheet month by month
-function rvCashRec(S) {
-  const c = rvCashBS(); if (!c || !S.bank || !c.t) return; const i = S.bank.blocks.findIndex(b => b.t === 'table' && /mrs bank accounts/i.test(b.title || '')), T = S.bank.blocks[i], r = T && T.rows.find(x => /^total/i.test(String(x.v[0] || ''))); if (!r) return;
-  const L = []; for (let k = 1; k <= c.n; k++) if (c.m[k] != null && T.head[k] && typeof r.v[k] === 'number' && r.v[k]) L.push(k);
-  if (!L.length) return; const row = (l, f) => ({ v: [l].concat(L.map(f)), k: [''].concat(L.map(() => 'r')) });
-  S.bank.blocks.splice(i + 1, 0, { t: 'table', title: 'Bank Accounts to Balance Sheet', head: [''].concat(L.map(k => T.head[k])), rows: [
-    row('Total MRS bank accounts per the monthly review', k => r.v[k]), row('Other deposits, FC account, petty cash and coke fund not in the review table', k => c.m[k] - r.v[k]), row('Total cash and cash equivalents per the balance sheet (MRS + MRSFR)', k => c.m[k])], note: 'The balance sheet figures come from the Statement of Earnings workbook. The second line is the difference between the two workbooks.' });
+const rvMi = h => { const m = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*-?\s*\d\d$/i.exec(String(h == null ? '' : h).trim()); return m ? ['jul', 'aug', 'sep', 'oct', 'nov', 'dec', 'jan', 'feb', 'mar', 'apr', 'may', 'jun'].indexOf(m[1].toLowerCase()) + 1 : 0; };
+// Dashboard figures: cash, debtors and stock tiles, the debtors graph and the monthly profit
+function rvSoeDash() {
+  const Q = rvSoe(); if (!Q || !Q.E) return; const D = REV.dash, K = D.kpis, set = (k, re) => { const v = Q.bal(re, Q.n); if (v != null) { if (!K[k][2]) K[k][2] = 1; K[k][0] = v; } };
+  set('cash', SB.cash); set('debtors', SB.debt); set('stock', SB.inv);
+  if (D.debt) D.debt.bal = D.debt.bal.map((v, i) => { const x = i < Q.n ? Q.bal(SB.debt, i + 1) : null; return x == null ? v : x; });
+  const p = D.pl && D.pl.series && D.pl.series.find(s => /^profit/i.test(s.name || '')); if (p) { if (!D.pl0) D.pl0 = p.vals.slice(); p.vals = p.vals.map((v, i) => { const x = i < Q.n ? Q.mth(88, i + 1) : null; return x == null ? v : x; }); }
+}
+function rvSoeSec(S) {
+  const Q = rvSoe(); if (!Q || !Q.E || !Q.ok(Q.n)) return; const n = Q.n, T = b => String(b.title || ''), DH = ((S.bank || {}).blocks || []).find(b => b.t === 'table' && /mrs bank accounts/i.test(T(b)));
+  const MN = REV.dash.debt.months, ks = []; for (let k = 1; k <= n; k++) if (Q.ok(k)) ks.push(k); const H = ks.map(k => MN[k - 1]), SRC = 'From the Statement of Earnings (Statement of Financial Position, MRS + MRSFR).';
+  const row = (l, f, b) => ({ v: [l].concat(ks.map(f)), k: ['raw'].concat(ks.map(() => 'r')), b: !!b }), any = r => r.v.slice(1).some(x => typeof x === 'number' && Math.abs(x) >= 0.5), has = re => ks.every(k => Q.bal(re, k) != null);
+  const tk = ks.filter(k => Q.tb(k)), tv = (k, a) => { const t = Q.tb(k); return t && t[a] != null ? t[a] : 0; };
+  const name = a => { const s = String(Q.nm[a] || '').replace(/^bank\s*-\s*/i, '').trim(); return s ? `${rvTitle(s).replace(/\b(Fd|Fn|Fc)\b/g, w => w.toUpperCase())} (${a})` : `Account ${a}`; };
+  // ---- Bank & Cash
+  if (S.bank && Object.values(Q.E.bs || {}).some(l => l.m)) { const B = [], c0 = Object.entries(Q.E.bs).find(([, l]) => SB.cash.test(String(l.l || '').trim())), L = [];
+    if (c0) for (let r = +c0[0] + 1; Q.E.bs[r] && !/^total/i.test(Q.E.bs[r].l); r++) if (Q.E.bs[r].m) L.push(Q.E.bs[r]);
+    const lab = l => /^mrs fixed deposit/i.test(l) ? 'Fixed, call and notice deposits' : /48 hour/i.test(l) ? '48 hour deposit' : /account #1/i.test(l) ? 'Current account FN (and SFR)' : /account #2/i.test(l) ? 'Current account FC' : rvTitle(String(l).replace(/\s*\([\d\/, ]+\)\s*$/, ''));
+    const rows = L.map(l => row(lab(l.l), k => l.m[k - 1])).filter(any).sort((a, b) => b.v[b.v.length - 1] - a.v[a.v.length - 1]);
+    const grp = [['Fixed, call and notice deposits', /^fixed, call/i], ['48 hour deposit', /^48 hour/i], ['Current accounts, petty cash and coke fund', null]], pick = g => rows.filter(r => g[1] ? g[1].test(r.v[0]) : !grp.some(x => x[1] && x[1].test(r.v[0])));
+    if (rows.length) B.push({ t: 'chart', title: `Cash and Cash Equivalents at Month End (${rvFY()})`, wide: true, cats: H, fmt: 'r', note: SRC, series: grp.map(g => ({ name: g[0], type: 'bar', y2: false, stack: true, dir: 'col', cats: H, vals: ks.map((k, i) => pick(g).reduce((a, r) => a + (+r.v[i + 1] || 0), 0)), fmt: '"R"' })).concat([{ name: 'Total', type: 'line', y2: false, stack: false, dir: 'col', cats: H, vals: ks.map(k => Q.bal(SB.cash, k)), fmt: '"R"' }]) });
+    B.push({ t: 'table', title: 'Cash and Cash Equivalents by Month', nosort: true, head: ['Balance sheet line'].concat(H), rows: rows.concat([row('Total cash and cash equivalents', k => Q.bal(SB.cash, k), 1)]), note: SRC });
+    if (tk.length) { const A = [...new Set(tk.flatMap(k => Object.keys(Q.tb(k))))].filter(a => (/^20\d\d$/.test(a) || a === '6300') && tk.some(k => Math.abs(tv(k, a)) >= 0.5)), lk = tk[tk.length - 1], tr = (l, f, b) => ({ v: [l].concat(tk.map(f)), k: ['raw'].concat(tk.map(() => 'r')), b: !!b }), sum = k => A.reduce((s, a) => s + tv(k, a), 0);
+      const R2 = A.sort((a, b) => tv(lk, b) - tv(lk, a)).map(a => tr(name(a), k => tv(k, a))); if (tk.some(k => Math.abs(Q.bal(SB.cash, k) - sum(k)) > 10)) R2.push(tr('Other', k => Q.bal(SB.cash, k) - sum(k)));
+      B.push({ t: 'table', title: `Bank Accounts and Deposits per Trial Balance`, nosort: true, head: ['Account'].concat(tk.map(k => MN[k - 1])), rows: R2.concat([tr('Total cash and cash equivalents', k => Q.bal(SB.cash, k), 1)]), note: 'From the consolidated trial balance in the Statement of Earnings workbook. The workbook holds the accounts of the latest month only, so a month is added here each time a new Statement of Earnings is loaded.' });
+      const P = A.filter(a => /petty cash/i.test(Q.nm[a] || '')); if (P.length > 1) B.push({ t: 'chart', title: `Petty Cash per Account at ${MN[lk - 1]}`, cats: P.map(a => rvTitle(String(Q.nm[a]).replace(/^bank\s*-\s*/i, '').replace(/petty cash\s*/i, '').replace(/\s*account\s*$/i, '')) || a), fmt: 'r', note: 'From the consolidated trial balance.', series: [{ name: 'Petty cash', type: 'bar', y2: false, stack: false, vals: P.map(a => tv(lk, a)), fmt: '"R"' }] }); }
+    S.bank.blocks = B; }
+  // ---- Debtors
+  if (S.debt && has(SB.debt) && has(SB.rec)) {
+    const R1 = [row('Debtors (2200)', k => Q.bal(SB.debt, k)), row('Fees in advance', k => Q.bal(SB.fia, k)), row('Sundry debtors', k => Q.bal(SB.sun, k)), row('Bad debts provision', k => Q.bal(SB.bdp, k)), row('Employee costs in advance', k => Q.bal(SB.emp, k)), row('Conference', k => Q.bal(SB.conf, k)), row('VAT control', k => Q.bal(SB.vat, k))].filter(any);
+    const B = [{ t: 'table', title: 'Debtors per Balance Sheet by Month', nosort: true, head: ['Balance sheet line'].concat(H), rows: R1.concat([row('Total trade and other receivables', k => Q.bal(SB.rec, k), 1)]), note: SRC }];
+    if (tk.length) { const tr = (l, f, b) => ({ v: [l].concat(tk.map(f)), k: ['raw'].concat(tk.map(() => 'r')), b: !!b }), A = ['2259', '2299', '2300'].filter(a => tk.some(k => Math.abs(tv(k, a)) >= 0.5));
+      B.push({ t: 'table', title: 'Reconciliation: Age Analysis to Debtors per Balance Sheet', nosort: true, head: [''].concat(tk.map(k => MN[k - 1])), rows: [tr('Debtors control, as in the age analysis (2200)', k => tv(k, '2200'))].concat(A.map(a => tr(name(a), k => tv(k, a))), [tr('Total debtors per balance sheet', k => Q.bal(SB.debt, k), 1)]), note: 'The age analysis, the balances per station and the receipts below come from the monthly review workbook, because the Statement of Earnings does not hold them. They are before pro forma invoices, so they add up to the debtors control account and not to the balance sheet figure.' }); }
+    S.debt.blocks = B.concat(S.debt.blocks.map(b => b.t === 'table' ? Object.assign({}, b, { rows: b.rows.map(r => /^debtors outstanding bal/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: ['Debtors Control per Age Analysis:'].concat(r.v.slice(1)) }) : /^total debtors balance/i.test(String(r.v[0] || '')) ? Object.assign({}, r, { v: ['TOTAL DEBTORS CONTROL (AGE ANALYSIS):'].concat(r.v.slice(1)) }) : r) }) : b)); }
+  // ---- Stock
+  if (S.stock) { const has1 = k => Q.bal(SB.inv, k) != null;
+    S.stock.blocks = S.stock.blocks.map(b => {
+      if (b.t === 'chart' && /^stock levels/i.test(T(b))) return Object.assign({}, b, { note: 'Bars: stock per station from the monthly review workbook (before consignment stock). Line "Total": inventories per the balance sheet in the Statement of Earnings (after consignment stock).', series: b.series.map(s => /^total/i.test(s.name || '') ? Object.assign({}, s, { vals: s.vals.map((v, i) => i < n && has1(i + 1) ? Q.bal(SB.inv, i + 1) : v) }) : s) });
+      if (b.t === 'chart' && /inventory turnover/i.test(T(b))) { const C = b.cats || (b.series[0] || {}).cats || [], sl = b.series.find(s => /stock level/i.test(s.name || '')); if (!sl) return b;
+        const nw = sl.vals.map((v, i) => { const k = rvMi(C[i]), y = /^F(20\d\d)$/.exec(String(C[i] || '').trim()), x = k ? (k <= n ? Q.bal(SB.inv, k) : null) : y ? Q.yr(SB.inv, +y[1]) : null; return x == null ? v : x; });
+        return Object.assign({}, b, { note: 'Stock level: inventories per the balance sheet. Turnover = cost of sales for the month (past years: monthly average) ÷ inventories.', series: b.series.map(s => s === sl ? Object.assign({}, s, { vals: nw }) : /turnover/i.test(s.name || '') ? Object.assign({}, s, { vals: s.vals.map((v, i) => v && nw[i] && sl.vals[i] ? v * sl.vals[i] / nw[i] : v) }) : s) }); }
+      if (b.t === 'table' && /gross profit by category/i.test(T(b))) { const SK = [[/^gross profit/i, 10], [/breathing/i, 11], [/fire fight/i, 12], [/rope/i, 13], [/surface/i, 14], [/gas/i, 15], [/regalia/i, 16], [/rescue\s*$/i, 17], [/safety/i, 18], [/training/i, 19]];
+        return Object.assign({}, b, { rows: b.rows.map(r => { const l = String(r.v[0] || '').trim(), q = /^gross profit|^-/i.test(l) && SK.find(z => z[0].test(l)), cr = /^stock creditors/i.test(l); if (!q && !cr) return r;
+          return Object.assign({}, r, { v: r.v.map((v, i) => { if (!i) return v; const k = rvMi(b.head[i]), y = /^F(20\d\d)$/.exec(String(b.head[i] || '').trim()), x = k && k <= n ? (q ? Q.mth(q[1], k) : Q.bal(SB.cred, k)) : cr && y ? Q.yr(SB.cred, +y[1]) : null; return x == null ? v : x; }) }); }) }); }
+      if (b.t === 'table' && /^stock sales gross profit \(ytd/i.test(T(b))) { const SK = [[/^gross profit/i, 10], [/breathing/i, 11], [/fire fight/i, 12], [/rope/i, 13], [/surface/i, 14], [/gas/i, 15], [/regalia/i, 16], [/rescue\s*$/i, 17], [/safety/i, 18], [/training/i, 19]], g = Q.cum(10, n); if (!g) return b;
+        return Object.assign({}, b, { rows: b.rows.map(r => { const q = SK.find(z => z[0].test(String(r.v[0] || '').trim())), x = q ? Q.cum(q[1], n) : null; return x == null ? r : Object.assign({}, r, { v: [r.v[0], x, x / g].concat(r.v.slice(3)) }); }) }); }
+      return b; });
+    if (ks.every(has1)) { const B = [{ t: 'table', title: 'Inventories per Balance Sheet by Month', nosort: true, head: ['Balance sheet line'].concat(H), rows: [row('Total inventories (2100-2102)', k => Q.bal(SB.inv, k), 1)], note: SRC }];
+      if (tk.length) { const tr = (l, f, b) => ({ v: [l].concat(tk.map(f)), k: ['raw'].concat(tk.map(() => 'r')), b: !!b }), A = ['2101', '2102', '9100'].filter(a => tk.some(k => Math.abs(tv(k, a)) >= 0.5));
+        B[0] = { t: 'table', title: 'Reconciliation: Stock per Station to Inventories per Balance Sheet', nosort: true, head: [''].concat(tk.map(k => MN[k - 1])), rows: [tr('Stock account, as in the stock per station (2100)', k => tv(k, '2100'))].concat(A.map(a => tr(name(a), k => tv(k, a))), [tr('Total inventories per balance sheet', k => Q.bal(SB.inv, k), 1)]), note: 'From the consolidated trial balance in the Statement of Earnings workbook.' }; }
+      const at = S.stock.blocks.findIndex(b => b.t === 'chart' && /^stock levels/i.test(T(b))); S.stock.blocks.splice(at + 1, 0, ...B); } }
+  // ---- RDU & CIS: month-end balances
+  if (S.members) { const r = Q.bal(SB.rdu, n), c = Q.bal(SB.cis, n); if (r != null && c != null) S.members.blocks = S.members.blocks.map(b => {
+    if (b.t === 'table' && /reconciliation of rdu/i.test(T(b))) { const iR = (b.head || []).findIndex(h => /\bRDU$/i.test(String(h || ''))), iC = (b.head || []).findIndex(h => /\bCIS$/i.test(String(h || ''))); return iR < 0 || iC < 0 ? b : Object.assign({}, b, { rows: b.rows.map(q => /^balance as at month end/i.test(String(q.v[0] || '')) ? Object.assign({}, q, { v: q.v.map((v, i) => i === iR ? r : i === iC ? c : v) }) : q) }); }
+    if (b.t === 'chart' && /^rdu & cis: income/i.test(T(b)) && b.cats) return Object.assign({}, b, { series: b.series.map(s => /^balance/i.test(s.name || '') ? Object.assign({}, s, { vals: s.vals.map((v, i) => /rdu/i.test(b.cats[i]) ? r : /cis/i.test(b.cats[i]) ? c : v) }) : s) });
+    return b; }); }
+}
+// station figures and the actual months of the forecast: after intercompany and tax are taken out
+function rvSoeStn(S) {
+  const Q = rvSoe(); if (!Q || !Q.E || +Q.E.per < Q.n) return; const n = Q.n, st = Q.E.st || {}, T = b => String(b.title || ''), code = c => { c = String(c || '').toUpperCase(); return /MRS|TOTAL/.test(c) ? 'MRS' : /^CAR/.test(c) ? 'CAR' : /^EVA/.test(c) ? 'EVA' : /^STE/.test(c) ? 'STE' : /^WEL/.test(c) ? 'WEL' : null; };
+  const g = (c, r) => { const L = c === 'MRS' ? Q.E.is : st[c], l = L && L[r]; return l && l.m ? +l.m[n - 1] || 0 : null; }, inc = c => { const a = g(c, 6); return a == null ? null : a - (g(c, 22) || 0); }, exp = c => { const a = g(c, 33); return a == null ? null : a - (g(c, 39) || 0) - (g(c, 49) || 0) - (g(c, 81) || 0); };
+  const cs = b => b.cats || ((b.series || [])[0] || {}).cats || [], put = (b, s, f) => Object.assign({}, s, { vals: s.vals.map((v, i) => { const c = code(cs(b)[i]), x = c ? f(c) : null; return x == null ? v : x; }) });
+  if (S.inc) S.inc.blocks = S.inc.blocks.map(b => b.t !== 'chart' || !/excl interco/i.test(T(b)) ? b : /by station/i.test(T(b)) ? Object.assign({}, b, { series: b.series.map(s => /budget/i.test(s.name || '') ? s : put(b, s, c => inc(c) == null || exp(c) == null ? null : inc(c) - exp(c))) }) : /income & expenses/i.test(T(b)) ? Object.assign({}, b, { series: b.series.map(s => /budget/i.test(s.name || '') ? s : put(b, s, /expens/i.test(s.name || '') ? exp : inc)) }) : b);
+  if (S.stock) S.stock.blocks = S.stock.blocks.map(b => { let m;
+    if (b.t === 'chart' && /^ytd stock handling profit vs/i.test(T(b))) return Object.assign({}, b, { series: b.series.map(s => /budget/i.test(s.name || '') ? s : put(b, s, c => g(c, 10))) });
+    if (b.t === 'chart' && (m = /^ytd stock handling profit - (\w+)/i.exec(T(b)))) { const c = code(m[1]), R = [[/breath/i, 11], [/fire f/i, 12], [/rope/i, 13], [/surface/i, 14], [/gas/i, 15], [/regalia/i, 16], [/^rescue/i, 17], [/safety/i, 18], [/training/i, 19]]; return c ? Object.assign({}, b, { series: b.series.map(s => Object.assign({}, s, { vals: s.vals.map((v, i) => { const q = R.find(z => z[0].test(String(cs(b)[i] || ''))), x = q ? g(c, q[1]) : null; return x == null ? v : x; }) })) }) : b; }
+    if (b.t === 'table' && /^stores consumed/i.test(T(b))) return Object.assign({}, b, { rows: b.rows.map(r => { const l = String(r.v[0] || ''), c = /^all/i.test(l) ? 'MRS' : code(l), x = c && typeof r.v[2] === 'number' ? g(c, 44) : null; return x == null ? r : Object.assign({}, r, { v: [r.v[0], r.v[1], x, (+r.v[1] || 0) - x].concat(r.v.slice(4)) }); }) });
+    return b; });
+  if (S.fc) S.fc.blocks = S.fc.blocks.map(b => { if (b.kind !== 'fcst') return b; const h = b.head || [], iT = h.findIndex(x => /^total$/i.test(String(x))), sum = (R, f) => R.reduce((a, r) => { const x = f(Math.abs(r)); return a == null || x == null ? null : a + (r < 0 ? -x : x); }, 0);
+    const MAP = [[/^fees/i, [7, 8, 9]], [/^total income/i, [6, -22]], [/^other income/i, [6, -22, -7, -8, -9]], [/^insurance/i, [46]], [/^stores consumed/i, [44]], [/^water/i, [52]], [/^salaries/i, [53]], [/^repairs/i, [74]], [/^travel/i, [75]], [/^vehicle/i, [77]], [/^total expenses/i, [33, -39, -49, -81]], [/^net profit\/\(loss\)$/i, [88]]];
+    const R = b.rows.map(r => { const q = MAP.find(z => z[0].test(String(r.v[0] || '').trim())); if (!q) return r; return Object.assign({}, r, { v: r.v.map((v, i) => { const k = i ? rvMi(h[i]) : 0; if (!k || k > n) return v; const x = sum(q[1], z => { const y = Q.E.is[z]; return y && y.m ? Q.mth(z, k) : z === 9 || z === 81 ? 0 : null; }); return x == null ? v : x; }) }); });
+    // the year's total follows the months, so that a corrected month also corrects the forecast
+    const R2 = R.map((r, j) => iT < 0 || r === b.rows[j] ? r : Object.assign({}, r, { v: r.v.map((v, i) => { if (i !== iT || typeof v !== 'number') return v; const d = r.v.reduce((a, x, z) => a + (z && rvMi(h[z]) && rvMi(h[z]) <= n ? (+x || 0) - (+b.rows[j].v[z] || 0) : 0), 0); return Math.abs(d) < 1 ? v : v + d; }) }));
+    return Object.assign({}, b, { rows: R2 }); });
+}
+// Exceptions: every balance that is in both workbooks, compared
+function rvSoeCheck() {
+  const Q = rvSoe(); if (!Q) return []; const n = Q.n, RS = {}; (REV.sections || []).forEach(s => { RS[s.id] = s.blocks || []; });
+  if (!Q.E || !Q.ok(n)) return [{ t: 'table', title: 'Statement of Earnings Check', nosort: true, rows: [{ v: [`⚠ No Statement of Earnings with a balance sheet for ${REV.dash.month} is loaded: the balances of this month still come from the monthly review workbook. Load the Statement of Earnings on Data Input (PRIVATE app).`], k: ['raw'] }] }];
+  const tab = (id, re) => (RS[id] || []).find(b => b.t === 'table' && re.test(b.title || '')), cel = (b, rr, h) => { if (!b) return null; const r = b.rows.find(x => rr.test(String(x.v[0] || '').trim())), i = (b.head || []).findIndex(x => typeof h === 'function' ? h(x) : h.test(String(x || ''))); return r && i > 0 && typeof r.v[i] === 'number' ? r.v[i] : null; }, mc = x => rvMi(x) === n;
+  const t = Q.tb(n) || {}, st = (RS.stock || []).find(b => b.t === 'chart' && /^stock levels/i.test(b.title || '')), sT = st && st.series.find(s => /^total/i.test(s.name || '')), p0 = REV.dash.pl0, rec = tab('members', /reconciliation of rdu/i), L = typeof rvLsaEntry === 'function' && rvLsaEntry();
+  const inc = tab('inc', /summary of total income/i), L2 = [
+    ['Cash and cash equivalents', cel(tab('bank', /mrs bank accounts/i), /^total/i, mc), Q.bal(SB.cash, n)],
+    ['Debtors control account (2200)', cel(tab('debt', /debtors balances, receipts/i), /^debtors outstanding/i, mc), t['2200']],
+    ['Stock account (2100)', sT ? sT.vals[n - 1] : null, t['2100']],
+    ['Stock creditors (6498)', cel(tab('stock', /gross profit by category/i), /^stock creditors/i, mc), Q.bal(SB.cred, n)],
+    ['RDU balance (6503)', cel(rec, /^balance as at month end/i, /\bRDU$/i), Q.bal(SB.rdu, n)], ['CIS balance (6502)', cel(rec, /^balance as at month end/i, /\bCIS$/i), Q.bal(SB.cis, n)],
+    ['Long Service Awards (LSA recon PDF)', L && L.key === REV.key && L.mv ? L.mv.close : null, Q.bal(SB.lsa, n)],
+    ['YTD income (excl interco)', cel(inc, /^total/i, /^ytd.*actual/i), Q.cum(6, n) == null ? null : Q.cum(6, n) - (Q.cum(22, n) || 0)],
+    ['YTD profit before tax and interco', p0 ? p0.slice(0, n).reduce((a, v) => a + (+v || 0), 0) : null, Q.cum(88, n)]].filter(x => x[1] != null && x[2] != null);
+  const bad = L2.filter(x => Math.abs(x[1] - x[2]) > 10);
+  return [{ t: 'table', title: `Statement of Earnings Check at ${Q.ml}`, nosort: true, head: ['Figure', 'Review workbook', 'Statement of Earnings (used in the app)', 'Difference', 'Result'],
+    rows: L2.map(x => { const d = x[1] - x[2], ok = Math.abs(d) <= 10; return { v: [x[0], x[1], x[2], ok ? 0 : d, ok ? 'Agrees' : 'Differs'], k: ['raw', 'r', 'r', 'r', 'raw'] }; }),
+    note: `${bad.length ? `⚠ ${bad.length} figure${bad.length > 1 ? 's differ' : ' differs'}: please correct the monthly review workbook.` : 'All figures agree.'} The app always shows the Statement of Earnings figure. Differences up to R10 are rounding.` }];
 }
 function revTiles() {
+  try { rvSoeDash(); } catch (e) { }
   const D = revIco(REV.dash), G = D.gauges, K = D.kpis, inc = G[0], exp = G[2];
   // profit before tax & interco: monthly profit (excl interco and tax) from the review, summed to the month selected — same as the Dashboard chart
   const S = (D.pl && D.pl.series) || [], key = REVALL && REVALL.data ? Object.keys(REVALL.data).find(k => REVALL.data[k] === REV) : null, mo = key ? rvFyMonths(key) : 12;
@@ -7202,9 +7310,8 @@ function revTiles() {
     t(exp.ico ? 'YTD Expenses (excl interco & tax)' : 'YTD Expenses', rvM(exp.act), [`Budget ${esc(rvM(exp.bud))} ${dv(exp.act, exp.bud, true)}`]),
     t('YTD Operating Profit before Tax & Interco', rvM(prof), [`Budget ${esc(rvM(pbud))} ${dv(prof, pbud)}`], '', inc.ico && Math.abs(net) < 5e4 ? `Income less expenses (both excl intercompany interest and rent, and tax) = ${rvM(prof)}` : `Income less expenses ${rvM(inc.act - exp.act)}, plus net intercompany items ${rvM(net)} (interest and rent between MRS, MRSFR and the Trust) = ${rvM(prof)}`),
     t('YTD Debtors Recovery Rate', rvP(G[4].pct), [`PY ${esc(rvP(G[5].pct))} ${G[4].pct >= G[5].pct ? '<i class="up">▲</i>' : '<i class="dn">▼</i>'}`]),
-    (c => c ? t('Bank & Cash', rvM(c.v), [`Per balance sheet at ${esc(c.ml)}`]) : t('Bank & Cash', rvM(K.cash[0]), [`Review bank accounts at ${esc(K.cash[1])}; excludes other deposits`]))(rvCashBS()),
-    t('Debtors Outstanding', rvM(K.debtors[0]), [`At ${esc(K.debtors[1])}`]),
-    t('Stock on Hand', rvM(K.stock[0]), [`All stations at ${esc(K.stock[1])}`]),
+    ...(q => { const src = (k, l) => q && q.E && q.bal({ cash: SB.cash, debtors: SB.debt, stock: SB.inv }[k], q.n) != null ? `Balance sheet at ${esc(K[k][1])}` : `${l} at ${esc(K[k][1])}; load the Statement of Earnings for this month`; return [
+      t('Bank & Cash', rvM(K.cash[0]), [src('cash', 'Review workbook')]), t('Debtors Outstanding', rvM(K.debtors[0]), [src('debtors', 'Review workbook')]), t('Stock on Hand', rvM(K.stock[0]), [src('stock', 'Review workbook')])]; })(rvSoe()),
     t('Outstanding Mine Orders', rvM(K.orders[0]), [`Member mine orders at ${esc(K.orders[1])}`])];
   return { T, prof, inc, D };
 }
@@ -7219,7 +7326,7 @@ function revPlate() {
   }
   const { T, prof, inc, D } = revTiles();
   $('#headline').textContent = `${D.month} review: YTD profit before tax & interco ${rvM(prof)}, income ${rvP(Math.abs(inc.pct), 0)} ${inc.pct >= 0 ? 'above' : 'below'} budget`;
-  $('#subline').textContent = `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. Figures from the monthly review workbook.`;
+  $('#subline').textContent = `MRS Consolidated (MRS + MRSFR) · ${rvAsAt()}. ${(q => q && q.E && q.ok(q.n))(rvSoe()) ? "Income, expenses and balances from the Statement of Earnings; orders, age analysis and receipts from the monthly review workbook." : "Figures from the monthly review workbook."}`;
   $('#kpis').innerHTML = T.join(''); $('#kpis').classList.add('k4');
 }
 // ----- printing: the review views are laid out off-screen, charts turned into pictures, tables into PDF tables

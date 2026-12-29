@@ -20,3 +20,7 @@ When a `keys.json` has a `dk` entry, the access code alone no longer opens the f
 R'000 is the default on every tab; Full Rand is the option (the unit bar above each tab, `mrs-unit` on the device). New code must show money through `rvR` / `fmtR` (table cells), `rvK` / `rvM` (tiles, headings and sentences), `fmtS` (graph labels) or `rvRx` (exact Rand: hover boxes and unit prices), and take its caption from `uCap()`.
 
 The AFS follows the same switch. `inK()` makes the R'000 copy from the Full Rand workbook when it is needed: only the number formats (`#,##0,`), the captions and the sentences with amounts change, so the Excel cells keep their exact values. Publishing always sends the Full Rand files. Signed prior-year PDFs are never changed.
+
+## Balances come from the Statement of Earnings (keep this when updating the apps)
+
+Every balance or income figure that is in the Statement of Earnings workbooks must be read from them on every tab, never from the monthly review workbook (`rvSoe`, `rvSoeDash`, `rvSoeSec`, `rvSoeStn`). The review workbook supplies only what the Statement of Earnings does not hold (age analysis, receipts, orders, stock per station). `rvSoeCheck` lists the differences between the two on the Exceptions tab.
