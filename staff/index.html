@@ -3494,7 +3494,7 @@ let KEYS = null; document.body.classList.add('locked');
   })();
 
 async function openData(raw) {
-  const enc = await (await fetch('data.enc.json', { cache: 'no-store' })).json();
+  const enc = await (await fetch('data.enc.json', { cache: 'no-cache' })).json();
   const key = await crypto.subtle.importKey('raw', await DK.dataKey(KEYS, raw, 'staff'), 'AES-GCM', false, ['decrypt']);
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-data') }, key, b64(enc.ct)); window.__mrsDataKey = key;
   const d = JSON.parse(new TextDecoder().decode(pt));
@@ -4764,30 +4764,43 @@ function rvPlChart(wide, span) {
 }
 // ----- extra workbook data: station summary and capex Alternative Budget Summary
 var EXT = null, EXT_P = null;
+const XDB = () => new Promise((res, rej) => { const r = indexedDB.open('mrs-afs', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function xGet(k) { let d; try { d = await XDB(); return await new Promise(res => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); } catch (e) { return undefined; } finally { try { d.close(); } catch (e) { } } }
+async function xSet(k, v) { let d; try { d = await XDB(); return await new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(true); t.onerror = t.onabort = () => res(false); }); } catch (e) { return false; } finally { try { d.close(); } catch (e) { } } }
+// what was loaded on this device: the database, plus anything an older version of the app still kept in localStorage
+async function extDev() { let a = await xGet('extras') || null, b = null; try { b = JSON.parse(localStorage.getItem('mrs-extras') || 'null'); } catch (e) { } if (!b) return a || {}; if (!a) return b;
+  const o = Object.assign({}, b, a); for (const k of Object.keys(b)) { const x = a[k], y = b[k]; if (!x || !y) { o[k] = x || y; continue; } if (x.data && y.data) { const d = Object.assign({}, x.data); for (const [m, e] of Object.entries(y.data)) if (!d[m] || ((e && e.date) || '') > ((d[m] && d[m].date) || '')) d[m] = e; o[k] = Object.assign({}, x, { data: d }); if (x.img || y.img) o[k].img = Object.assign({}, y.img || {}, x.img || {}); } else o[k] = (y.date || '') > (x.date || '') ? y : x; } return o; }
+let extQ = Promise.resolve();
+const fyOfSrc = (per, name) => { const m = /^([A-Z][a-z]{2}) (20\d\d)$/.exec(String(per || '')); if (m) { const i = 'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1]) / 3; return +m[2] + (i >= 6 ? 1 : 0); } const n = /(?:^|[^A-Z0-9])F(20\d\d)(?![0-9])/i.exec(String(name || '')); return n ? +n[1] : 0; };
+window.__fyOfSrc = fyOfSrc;
 async function extLoad() {
   // newer layout first (capex with Actual and Committed), then the latest date
-  const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : 1;
+  const fmt = (k, v) => k === 'cap' ? (v && v.rows && v.rows[0] && v.rows[0].d && Object.values(v.rows[0].d)[0] && Object.values(v.rows[0].d)[0].x ? 1 : 0) : k === 'soe' ? (fyOfSrc('', v && v.src) || 1) : 1;
   const out = {}, add = x => { if (!x) return; if (x.rev && x.rev.data) { const R = out.rev = out.rev || { data: {}, img: {} }; for (const [k, e] of Object.entries(x.rev.data)) { const o = R.data[k]; if (!o || (e.date || '') > (o.date || '')) { R.data[k] = e; Object.assign(R.img, x.rev.img || {}); } } }
     for (const pk of ['rdu', 'lsa', 'kpi', 'flt', 'vtx']) if (x[pk] && x[pk].data) { const D = out[pk] = out[pk] || { data: {} }; for (const [k, e] of Object.entries(x[pk].data)) { const o = D.data[k]; if (!o || (e.date || '') > (o.date || '')) D.data[k] = e; } }
     for (const k of ['soe', 'cap', 'po', 'poa', 'fin', 'taxh', 'afsh', 'veh', 'ins', 'vset']) { const v = x[k]; if (!v) continue; const o = out[k]; if (!o || fmt(k, v) > fmt(k, o) || (fmt(k, v) === fmt(k, o) && (v.date || '') > (o.date || ''))) out[k] = v; } };
-  try { add(JSON.parse(localStorage.getItem('mrs-extras') || 'null')); } catch (e) { }
+  const BP = window.__afsBundle ? window.__afsBundle().catch(() => null) : null;   // starts at once, while the device copy is read
+  try { add(await extDev()); } catch (e) { }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) { const d = await C.doc('extras').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v) add(v.ext); } } catch (e) { }
   try { const r = await fetch('extras.json', { cache: 'no-store' }); if (r.ok) add(await r.json()); } catch (e) { }
-  try { if (window.__afsBundle) { const b = await window.__afsBundle(); if (b) add(b.extras); } } catch (e) { }
+  try { if (BP) { const b = await BP; if (b) add(b.extras); } } catch (e) { }
   // staff artifact: the figures Den last published to the GitHub staff app (same access codes)
   try { if (window.__mrsDataKey && !/github\.io$/.test(location.hostname)) { const enc = await (await fetch('https://dwdenwilliams9-sudo.github.io/mrs-finances/staff/afs.enc.json', { cache: 'no-store' })).json(), b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-afs') }, window.__mrsDataKey, b64(enc.ct)); add(JSON.parse(new TextDecoder().decode(pt)).extras); } } catch (e) { }
   return out;
 }
 function extEnsure() {
-  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { EXT = x || {}; if ((EXT.rdu || EXT.lsa || EXT.kpi || EXT.poa) && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-po', 'rv-rdu', 'rv-lsa', 'rv-kpi', 'rv-veh', 'rv-ins', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
+  if (!EXT_P) EXT_P = extLoad().catch(() => ({})).then(x => { const was = EXT; EXT = x || {}; if (REV) REV.__secs = null; if ((EXT.rdu || EXT.lsa || EXT.kpi || EXT.poa) && typeof REV !== 'undefined' && REV) REV.__secs = null; const nr = revMergeExt(), nf = finMergeExt(); if (nr || nf || !was || ['rv-stn', 'rv-capex', 'rv-sup', 'rv-po', 'rv-rdu', 'rv-lsa', 'rv-kpi', 'rv-veh', 'rv-ins', 'st'].includes(tab)) { const y = scrollY; renderView(); scrollTo(0, y); } return EXT; });
   return EXT_P;
 }
-async function extSave(part, obj) {
-  let cur = {}; try { cur = JSON.parse(localStorage.getItem('mrs-extras') || '{}') || {}; } catch (e) { }
-  if (part === 'rev') { const R = cur.rev && cur.rev.data ? cur.rev : { data: {}, img: {} }; Object.assign(R.data, obj.data); Object.assign(R.img, obj.img || {}); obj = R; }
+function extSave(part, obj) { const r = extQ.then(() => extSave1(part, obj)); extQ = r.catch(() => { }); return r; }   // one at a time, so that two files never overwrite each other
+async function extSave1(part, obj) {
+  const cur = await extDev();
+  if (part === 'rev') { const R = cur.rev && cur.rev.data ? cur.rev : { data: {}, img: {} }; Object.assign(R.data, obj.data); R.img = Object.assign(R.img || {}, obj.img || {}); obj = R; }
   if (['rdu', 'lsa', 'kpi', 'flt', 'vtx'].includes(part)) { const R = cur[part] && cur[part].data ? cur[part] : { data: {} }; Object.assign(R.data, obj.data); obj = R; }
-  cur[part] = obj; try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { try { const c2 = Object.assign({}, cur); if (c2.rev) c2.rev = { data: c2.rev.data, img: {} }; if (c2.lsa && c2.lsa.data) c2.lsa = { data: Object.fromEntries(Object.entries(c2.lsa.data).map(([k, v]) => [k, Object.assign({}, v, { img: null })])) }; localStorage.setItem('mrs-extras', JSON.stringify(c2)); } catch (e2) { } }
+  cur[part] = obj;
+  if (await xSet('extras', cur)) { try { localStorage.removeItem('mrs-extras'); } catch (e) { } try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (e) { } }
+  else { try { localStorage.setItem('mrs-extras', JSON.stringify(cur)); } catch (e) { setTimeout(() => { try { toast('⚠ This device has no space left to keep the loaded files. Press Publish to TEAM app now, so that the figures are kept.', 15000); } catch (x) { } }, 500); } }
   try { const C = window.__app && window.__app.col && window.__app.col(); if (C) await C.doc('extras').set({ kind: 'extras', ext: cur }); } catch (e) { }
   await extEnsure(); if (['rdu', 'lsa', 'kpi', 'flt', 'vtx'].includes(part) && EXT && EXT[part]) { Object.assign(EXT[part].data, obj.data); obj = EXT[part]; } if ((part === 'rdu' || part === 'lsa' || part === 'kpi' || part === 'poa') && typeof REV !== 'undefined' && REV) REV.__secs = null; if (part === 'rev' && EXT && EXT.rev) { Object.assign(EXT.rev.data, obj.data); Object.assign(EXT.rev.img, obj.img || {}); obj = EXT.rev; } EXT = Object.assign({}, EXT || {}, { [part]: obj }); if (part === 'rev') revMergeExt(true); if (part === 'fin') finMergeExt(true);
 }
@@ -4916,7 +4929,7 @@ function extRdu(sheets) {
 function rvRduBvA(rc) {
   const D = EXT && EXT.rdu && EXT.rdu.data, ttl = 'RDU & CIS: Budget vs Actual';
   const ks = D ? Object.keys(D).filter(k => k <= REV.key).sort() : [], k = ks.pop();
-  if (!k) return { t: 'table', title: ttl, rows: [{ v: ['Not loaded yet: drop the CIS & RDU F2027 Budget vs Actual workbook on Data Input (PRIVATE app) to show this table.'], k: ['raw'] }] };
+  if (!k) return { t: 'table', title: ttl, rows: [{ v: [!EXT ? 'Loading…' : 'Not loaded yet: drop the CIS & RDU F2027 Budget vs Actual workbook on Data Input (PRIVATE app) to show this table.'], k: ['raw'] }] };
   const E = D[k], P = E.per || [], mon = E.month || k;
   // Finance Review: Reconciliation of RDU & CIS Fees (RDU and CIS columns)
   const F = {}; let iR = -1, iC = -1;
@@ -5067,7 +5080,7 @@ function kpiChk(E) { const c = E && E.chk; if (!c) return { ok: null, txt: 'The 
   const H = E.heads, lab = i => (i < 5 ? 'YTD rating ' : 'Weighted rating ') + H[i]; return { ok: false, txt: `⚠ NOT IN BALANCE: the checks on row ${c.row} must be zero but are not: ${bad.map(([x, i]) => `${lab(i)} ${(+x.toFixed(3))}`).join('; ')}. Check the KPA Structure against the MRS Assessment Template.` }; }
 function kpiBlocks() {
   const E = kpiEntry(), ttl = 'KPI: Key Performance Area Matrix';
-  if (!E) return [{ t: 'table', title: ttl, rows: [{ v: ['Not loaded yet: drop the "MRS - KPI New Performance Assessment Template Cyyyy" workbook on Data Input (PRIVATE app) to show the KPI matrix.'], k: ['raw'] }] }];
+  if (!E) return [{ t: 'table', title: ttl, rows: [{ v: [!EXT ? 'Loading…' : 'Not loaded yet: drop the "MRS - KPI New Performance Assessment Template Cyyyy" workbook on Data Input (PRIVATE app) to show the KPI matrix.'], k: ['raw'] }] }];
   const f0 = x => x == null ? null : String(Math.round(x * 100) / 100 === Math.round(x) ? Math.round(x) : x.toFixed(0)), f2 = x => x == null ? null : x.toFixed(2), pc = x => x == null ? null : (Math.round(x * 1000) / 10) + '%';
   const leg = { t: 'table', title: 'Rating Scale (YTD % of Target)', cls: 'kpileg', group: [['', 1], ['Rating', E.leg.length]], head: ['Rating'].concat(E.leg.map(x => x.n)), rows: [{ v: ['% of Target'].concat(E.leg.map(x => x.s)), k: Array(E.leg.length + 1).fill('raw') }] };
   let g = null; const rows = [];
@@ -6133,13 +6146,15 @@ function extPo(sheets) {
     return changed;
   }
   const cyOf = FIN => { if (!FIN || !FIN.ents) return null; const L = Object.values(FIN.ents).filter(e => e.is && e.is[0] && e.is[0].a).map(e => e.is[0].a.length); return L.length ? FIN.y0is + Math.max(...L) - 1 : null; };
-  const api = { finFrom, finApply, cyOf };
+  const api = { finFrom, finApply, cyOf, V: 3 };   // V: raise it when finFrom reads more from the workbook; the kept workbooks are then read again by the app itself
   if (typeof module !== 'undefined') module.exports = api; else root.FINPARSE = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 window.__extTake = async files => {
   const used = [], msgs = [], WS = window.__AFS_API && window.__AFS_API.workbookSheets; if (!WS) return used;
+  let nth = 0;
   for (const f of files) {
+    nth++; try { window.__app.toast(`Reading file ${nth} of ${files.length}: ${f.name}…`, 0); } catch (e) { } await new Promise(r => setTimeout(r, 30));
     { let m = null; try { m = await vehTake(f); } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); used.push(f); continue; } if (m) { msgs.push(m); used.push(f); continue; } }
     if (/\.json$/i.test(f.name)) { let j = null; try { j = JSON.parse(await f.text()); } catch (e) { } if (j && j.kind === 'mrs-tax-history' && j.ents) { j.src = f.name; j.loaded = new Date().toISOString(); await extSave('taxh', j); const n = Object.values(j.ents).reduce((t, e) => t + Object.keys(e).length, 0); msgs.push(`Tax computations: ${n} entity-years from the prior years' AFS (${f.name})`); used.push(f); } continue; }
     if (/\.(xls|xlsx|xlsm)$/i.test(f.name) && (/\.xls$/i.test(f.name) || /(^|[^a-z])p\.?o([^a-z]|$)|action/i.test(f.name))) { let r = null; try { r = await poaRead(f); } catch (e) { } if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('poa', r); msgs.push(`Purchase Orders: ${r.lines.length} outstanding order lines at ${poaD(r.asAt)} from ${f.name}`); used.push(f); continue; } }
@@ -6149,12 +6164,15 @@ window.__extTake = async files => {
     if (/\.(xlsx|xlsm)$/i.test(f.name) && /(^|[^a-z])(rdu|cis)([^a-z]|$)|drill unit/i.test(f.name)) { try { const W0 = await WS(f), r = extRdu(W0.sheets); if (r) { r.src = f.name; r.date = new Date().toISOString(); await extSave('rdu', { data: { [r.key]: r } }); msgs.push(`RDU & CIS Budget vs Actual: YTD ${r.month} from ${f.name}`); used.push(f); continue; } } catch (e) { msgs.push(`${f.name}: ${e.message || e}`); continue; } }
     if (!/\.(xlsx|xlsm)$/i.test(f.name) || !/earnings|capital|purchase|order.?history|trust/i.test(f.name)) continue;
     let W; try { W = await WS(f); } catch (e) { continue; }
-    const names = W.sheets.map(s => s.name.trim()), when = new Date().toISOString(); let took = false;
+    const names = W.sheets.map(s => s.name.trim()), when = new Date().toISOString(); let took = false, isLast = false;
     if (window.FINPARSE) { try { const fp = FINPARSE.finFrom(W.sheets, f.name); if (fp) { await extEnsure(); const cur = (EXT && EXT.fin) || { ents: {}, py: {} }, cy = FINPARSE.cyOf(typeof FIN !== 'undefined' ? FIN : null) || fp.data.fy, last = fp.data.fy && fp.data.fy < cy, o0 = (last ? cur.py : cur.ents) && (last ? cur.py : cur.ents)[fp.ent];
+      isLast = !!last; fp.data.src = f.name; fp.data.at = when; fp.data.rv = FINPARSE.V;
+      if (!last && o0 && +o0.fy === +fp.data.fy && +o0.per > +fp.data.per) { msgs.push(`${fp.label}: ${f.name} is for ${fp.data.lab}, older than the ${o0.lab} figures already loaded, so it was not used`); used.push(f); continue; }
+      if (!last && window.__AFS_EDIT) await xSet('src:fin:' + fp.ent, { name: f.name, buf: W.buf, date: when, fy: fp.data.fy });   // the workbook itself is kept on this device
       if (o0 && o0.trn && +o0.fy === +fp.data.fy) fp.data.trn = { y: Object.assign({}, o0.trn.y, (fp.data.trn || {}).y), p: Object.assign({}, o0.trn.p, (fp.data.trn || {}).p) };
       if (o0 && o0.tbm && +o0.fy === +fp.data.fy) fp.data.tbm = Object.assign({}, o0.tbm, fp.data.tbm);   // keep the accounts of the earlier months
       const nx = { ents: Object.assign({}, cur.ents, last ? {} : { [fp.ent]: fp.data }), py: Object.assign({}, cur.py || {}, last ? { [fp.ent]: fp.data } : {}), date: when }; await extSave('fin', nx); msgs.push(`${fp.label}: ${last ? 'last year’s figures (for the YTD comparison)' : (fp.ent === 'trust' ? 'statements' : 'statements to ' + fp.data.lab)} from ${f.name}`); } } catch (e) { } }
-    if (!/stand.?alone/i.test(f.name)) { const s = extSoe(W.sheets); if (s) { s.src = f.name; s.date = when; await extSave('soe', s); msgs.push(`Station Income Statements: summary from ${f.name}`); took = true; } }
+    if (!isLast && !/stand.?alone/i.test(f.name)) { const s = extSoe(W.sheets); if (s) { s.src = f.name; s.date = when; await extSave('soe', s); msgs.push(`Station Income Statements: summary from ${f.name}`); took = true; } }
     const po = /purchase|order.?history/i.test(f.name) ? extPo(W.sheets) : null; if (po) { po.src = f.name; po.date = when; await extSave('po', po); msgs.push(`Suppliers: purchase orders to ${po.last} from ${f.name}`); took = true; }
     const c = extCap(W.sheets); if (c) { c.src = f.name; c.date = when; await extSave('cap', c); msgs.push(`Capex: Alternative Budget Summary from ${f.name}`); took = true; }
     if (took && !names.some(n => /^TB\s*(MRS|SFR|MRSFR|TRUST)(\s+20\d\d)?$/i.test(n) || /^TB\s*MRS\s*Consol/i.test(n) || /^sensitivity$/i.test(n) || /^AFS /.test(n))) used.push(f);   // Statement of Earnings files also go on to the AFS
@@ -6162,6 +6180,10 @@ window.__extTake = async files => {
   if (msgs.length) { try { window.__app.toast(msgs.join(' · ') + (window.__AFS_PUBLISH ? ' — press Publish to TEAM app (top of the page) to send it to staff.' : ''), 9000); } catch (e) { } }
   return used;
 };
+// After an app update that reads more from the Statement of Earnings: read the kept workbooks again, without asking for them
+async function srcReread() { if (!window.__AFS_EDIT || !window.FINPARSE) return; await extEnsure(); const F = EXT && EXT.fin && EXT.fin.ents; if (!F) return;
+  for (const e of ['cons', 'mrs', 'fr', 'trust']) { const d = F[e]; if (!d || (d.rv || 0) >= FINPARSE.V) continue; const s = await xGet('src:fin:' + e); if (!s || +s.fy !== +d.fy) continue; await window.__extTake([new File([s.buf], s.name)]); } }
+setTimeout(() => srcReread().catch(() => { }), 8000);
 // ===== Purchase Orders: SAGE "PO Action Report" (outstanding purchase orders, Crystal .xls) dropped on Data Input
 // Rows are coloured by category in the report; the colours are matched to the category totals at its foot.
 const POA_CAT = { '00CCFF': 'ProAir Orders', '99CCFF': 'Proto Stock Orders', 'CCFFFF': 'SFR Stock Orders', 'FFFFCC': 'Mine Orders', 'FF99CC': 'Monthly Running Cost', 'CCFFCC': 'Non-Stock and Repairs' };
@@ -6894,6 +6916,7 @@ function srcFilesPanel() {
   if (REVALL && REVALL.list) R.push(['Monthly Review (Dashboard and all review tabs)', REVALL.list.map(x => `Monthly Financial Review workbook – ${esc(x.label)}${REVALL.data[x.k] && REVALL.data[x.k].dash ? ` <span class="muted">(printed ${esc(REVALL.data[x.k].dash.printed || '')})</span>` : ''}`).join('<br>'), esc(REVALL.list[0] && REVALL.data[REVALL.list[0].k] ? REVALL.data[REVALL.list[0].k].dash.printed || '' : ''), 'Each month: the new Monthly Financial Review workbook']);
   if (FIN && FIN.ents) { const c = FIN.ents.cons || {}; R.push(['Income Statement, Balance Sheet and their graphs', 'STATEMENT OF EARNINGS workbooks F2018 – F2027 (MRS, MRSFR and consolidated) and the Trust workbooks', `Period ${esc(c.per || '–')} of F2027`, 'Each month: the latest STATEMENT OF EARNINGS F2027 workbooks']); }
   const E = EXT || {};
+  { const F = E.fin && E.fin.ents || {}; [['cons', 'Statement of Earnings: MRS consolidated'], ['mrs', 'Statement of Earnings: MRS stand-alone'], ['fr', 'Statement of Earnings: MRSFR stand-alone'], ['trust', 'Statement of Earnings: Trust']].forEach(([k, l]) => { const x = F[k]; R.push([l, x ? `${esc(x.src || 'loaded')} <span class="muted">(to ${esc(x.lab || '')}${x.rv ? '; kept, no need to load it again' : ''})</span>` : '<span class="muted">not loaded yet</span>', x ? d(x.at || E.fin.date) : '–', 'Once a month, when the new month is ready']); }); }
   R.push(['Station Income Statements', E.soe ? esc(E.soe.src || '') : '<span class="muted">not loaded yet</span>', E.soe ? d(E.soe.date) : '–', 'STATEMENT OF EARNINGS F20xx - MRS (sheet “Summary (YTD Actual vs Budget)”)']);
   R.push(['Suppliers', E.po ? esc(E.po.src || '') : '<span class="muted">not loaded yet</span>', E.po ? d(E.po.date) : '–', 'Purchase Order History Report (SAGE export, sheet “Data”)']);
   R.push(['Purchase Orders (outstanding)', E.poa ? `${esc(E.poa.src || '')} <span class="muted">(outstanding at ${poaD(E.poa.asAt)})</span>` : '<span class="muted">not loaded yet</span>', E.poa ? d(E.poa.date) : '–', 'F20xx - PO ACTION REPORT - MMM yyyy.xls (SAGE export)']);
@@ -7279,6 +7302,7 @@ function rvSoeStn(S) {
 // Exceptions: every balance that is in both workbooks, compared
 function rvSoeCheck() {
   const Q = rvSoe(); if (!Q) return []; const n = Q.n, RS = {}; (REV.sections || []).forEach(s => { RS[s.id] = s.blocks || []; });
+  if (!EXT) return [];
   if (!Q.E || !Q.ok(n)) return [{ t: 'table', title: 'Statement of Earnings Check', nosort: true, rows: [{ v: [`⚠ No Statement of Earnings with a balance sheet for ${REV.dash.month} is loaded: the balances of this month still come from the monthly review workbook. Load the Statement of Earnings on Data Input (PRIVATE app).`], k: ['raw'] }] }];
   const tab = (id, re) => (RS[id] || []).find(b => b.t === 'table' && re.test(b.title || '')), cel = (b, rr, h) => { if (!b) return null; const r = b.rows.find(x => rr.test(String(x.v[0] || '').trim())), i = (b.head || []).findIndex(x => typeof h === 'function' ? h(x) : h.test(String(x || ''))); return r && i > 0 && typeof r.v[i] === 'number' ? r.v[i] : null; }, mc = x => rvMi(x) === n;
   const t = Q.tb(n) || {}, st = (RS.stock || []).find(b => b.t === 'chart' && /^stock levels/i.test(b.title || '')), sT = st && st.series.find(s => /^total/i.test(s.name || '')), p0 = REV.dash.pl0, rec = tab('members', /reconciliation of rdu/i), L = typeof rvLsaEntry === 'function' && rvLsaEntry();
@@ -7310,8 +7334,8 @@ function revTiles() {
     t(exp.ico ? 'YTD Expenses (excl interco & tax)' : 'YTD Expenses', rvM(exp.act), [`Budget ${esc(rvM(exp.bud))} ${dv(exp.act, exp.bud, true)}`]),
     t('YTD Operating Profit before Tax & Interco', rvM(prof), [`Budget ${esc(rvM(pbud))} ${dv(prof, pbud)}`], '', inc.ico && Math.abs(net) < 5e4 ? `Income less expenses (both excl intercompany interest and rent, and tax) = ${rvM(prof)}` : `Income less expenses ${rvM(inc.act - exp.act)}, plus net intercompany items ${rvM(net)} (interest and rent between MRS, MRSFR and the Trust) = ${rvM(prof)}`),
     t('YTD Debtors Recovery Rate', rvP(G[4].pct), [`PY ${esc(rvP(G[5].pct))} ${G[4].pct >= G[5].pct ? '<i class="up">▲</i>' : '<i class="dn">▼</i>'}`]),
-    ...(q => { const src = (k, l) => q && q.E && q.bal({ cash: SB.cash, debtors: SB.debt, stock: SB.inv }[k], q.n) != null ? `Balance sheet at ${esc(K[k][1])}` : `${l} at ${esc(K[k][1])}; load the Statement of Earnings for this month`; return [
-      t('Bank & Cash', rvM(K.cash[0]), [src('cash', 'Review workbook')]), t('Debtors Outstanding', rvM(K.debtors[0]), [src('debtors', 'Review workbook')]), t('Stock on Hand', rvM(K.stock[0]), [src('stock', 'Review workbook')])]; })(rvSoe()),
+    ...(q => { const src = (k, l) => !EXT ? 'Reading the balance sheet…' : q && q.E && q.bal({ cash: SB.cash, debtors: SB.debt, stock: SB.inv }[k], q.n) != null ? `Balance sheet at ${esc(K[k][1])}` : `${l} at ${esc(K[k][1])}`; return [
+      t('Bank & Cash', EXT ? rvM(K.cash[0]) : '…', [src('cash', 'Review workbook')]), t('Debtors Outstanding', EXT ? rvM(K.debtors[0]) : '…', [src('debtors', 'Review workbook')]), t('Stock on Hand', EXT ? rvM(K.stock[0]) : '…', [src('stock', 'Review workbook')])]; })(rvSoe()),
     t('Outstanding Mine Orders', rvM(K.orders[0]), [`Member mine orders at ${esc(K.orders[1])}`])];
   return { T, prof, inc, D };
 }
@@ -7454,7 +7478,7 @@ function bakEnc(v) { if (v instanceof ArrayBuffer || ArrayBuffer.isView(v)) { co
 function bakDec(v) { if (v && typeof v === 'object' && v.__b64 != null) { const b = atob(v.__b64), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return v.__t === 'ab' ? u.buffer : u; }
   if (Array.isArray(v)) return v.map(bakDec); if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = bakDec(x); return o; } return v; }
 const bakIDB = () => new Promise((res, rej) => { const r = indexedDB.open('mrs-afs', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-async function bakIdbAll() { try { const d = await bakIDB(); return await new Promise(res => { const out = {}, st = d.transaction('kv').objectStore('kv'), q = st.openCursor(); q.onsuccess = () => { const c = q.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); }; q.onerror = () => res(out); }); } catch (e) { return {}; } }
+async function bakIdbAll() { try { const d = await bakIDB(); return await new Promise(res => { const out = {}, st = d.transaction('kv').objectStore('kv'), q = st.openCursor(); q.onsuccess = () => { const c = q.result; if (c) { if (!/^src:/.test(String(c.key))) out[c.key] = c.value; c.continue(); } else res(out); }; q.onerror = () => res(out); }); } catch (e) { return {}; } }
 async function bakIdbSet(k, v) { try { const d = await bakIDB(); await new Promise(res => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; }); } catch (e) { } }
 async function bakDownload() {
   try {
@@ -7474,14 +7498,14 @@ async function bakDownload() {
 async function bakRestore(file) {
   try {
     const B = JSON.parse(await file.text()); if (!B || B.kind !== 'mrs-finances-backup') { toast('That file is not an MRS Finances backup.', 5000); return; }
-    let added = 0;
+    let added = 0; if (B.idb && B.idb.extras) { B.ls = Object.assign({}, B.ls, { 'mrs-extras': JSON.stringify(bakDec(B.idb.extras)) }); delete B.idb.extras; }
     for (const [k, v] of Object.entries(B.ls || {})) {
       if (BAK_SKIP.test(k)) continue;
       if (k === LS) { const d = JSON.parse(v || '{}'), have = new Set(statements.map(s => s.id)), haveI = new Set(invDocs.map(x => x.id));
         for (const s of d.statements || []) if (!have.has(s.id)) { statements.push(s); await saveStatement(s); added++; }
         for (const x of d.invDocs || []) if (!haveI.has(x.id)) { invDocs.push(x); await saveInv(x); added++; }
         overrides = Object.assign({}, d.overrides || {}, overrides); for (const c of d.customCats || []) if (!customCats.some(x => x.name === c.name)) customCats.push(c); for (const p of d.pdfPw || []) if (!pdfPw.includes(p)) pdfPw.push(p); applyCustom(); saveLocal(); continue; }
-      if (k === 'mrs-extras') { const x = JSON.parse(v || '{}') || {}; for (const [part, obj] of Object.entries(x)) { if (!obj) continue; let cur = null; try { cur = (JSON.parse(localStorage.getItem('mrs-extras') || '{}') || {})[part]; } catch (e) { }
+      if (k === 'mrs-extras') { const x = JSON.parse(v || '{}') || {}; for (const [part, obj] of Object.entries(x)) { if (!obj) continue; let cur = null; try { cur = (await extDev())[part]; } catch (e) { }
           let use = obj;
           if (cur && obj.data && cur.data) { const d = {}; for (const [k2, e] of Object.entries(obj.data)) { const c = cur.data[k2]; if (!c || ((e && e.date) || '') > (c.date || '')) d[k2] = e; }   // month by month: the newest one stays
             if (!Object.keys(d).length) continue; use = Object.assign({}, obj, { data: d }); if (obj.img && part === 'rev') use.img = Object.assign({}, obj.img, cur.img || {}); }
@@ -7533,15 +7557,17 @@ if(bar){
 }
 }</script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script><script>// AFS files for locked apps: decrypted with the same data key the access code unlocks
-window.__afsBundle = async function () {
-  for (let i = 0; i < 600 && !window.__mrsDataKey; i++) await new Promise(r => setTimeout(r, 250));
-  if (!window.__mrsDataKey) throw new Error('Open the app with your access code first.');
+window.__afsBundle = function () { return window.__afsBundleP || (window.__afsBundleP = window.__afsBundle1().catch(e => { window.__afsBundleP = null; throw e; })); };   // fetched and unlocked once per session
+window.__afsBundle1 = async function () {
+  while (!window.__mrsDataKey) await new Promise(r => setTimeout(r, 250));   // however long the login screen stays open
   const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
-  const enc = await (await fetch('afs.enc.json', { cache: 'no-store' })).json();
-  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-afs') }, window.__mrsDataKey, b64(enc.ct));
-  const d = JSON.parse(new TextDecoder().decode(pt));
+  const get = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error('AFS file not found'); const enc = await r.json(); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv), additionalData: new TextEncoder().encode('mrs-afs') }, window.__mrsDataKey, b64(enc.ct)))); };
+  const d = await get('afs.enc.json', { cache: 'no-cache' });
+  // the AFS of 30 Dec 2026 was published from F2026 trial balances: take the AFS part from the last correct version (28 Dec 2026, November 2026 figures), still locked with the same key
+  const wrong = m => m && +m.year && (m.sources || []).some(x => { const y = window.__fyOfSrc ? window.__fyOfSrc(x.per, x.name) : 0; return y && y < +m.year; });
+  if (wrong(d.meta)) try { const g = await get('https://raw.githubusercontent.com/dwdenwilliams9-sudo/mrs-finances/9b152a0170aa2088d60960cd6331e5201807ee15/staff/afs.enc.json', {}); if (!wrong(g.meta) && +g.meta.year === +d.meta.year) { d.meta = Object.assign({}, g.meta, { built: d.meta.built, published: d.meta.published, restored: true }); d.pdf = g.pdf; d.xlsx = g.xlsx; d.template = g.template || d.template; d.inputs = null; } } catch (e) { }
   const buf = s => s ? b64(s).buffer : null;
-  return { meta: d.meta, pdf: buf(d.pdf), xlsx: buf(d.xlsx), template: window.__AFS_EDIT ? buf(d.template) : null, teamKey: d.teamKey || null, extras: d.extras || null };
+  return { meta: d.meta, pdf: buf(d.pdf), xlsx: buf(d.xlsx), template: window.__AFS_EDIT ? buf(d.template) : null, teamKey: d.teamKey || null, extras: d.extras || null, inputs: d.inputs || null };
 };
 </script><script>// Minimal .xlsx reader/writer for the AFS workbook (formulas, values, styles, print setup).
 // Works in the browser (window.JSZip) and in Node (require('jszip')).
@@ -8029,7 +8055,22 @@ window.__afsBundle = async function () {
     try { const C = window.__app && window.__app.col(); if (C) { const d = await C.doc('afs-inputs').get(); const v = d && (d.exists === undefined || d.exists) && d.data ? d.data() : null; if (v && v.inputs && (!best || v.inputs.date > best.date)) best = v.inputs; } } catch (e) { }
     return best;
   }
-  const freshInputs = async () => { const i = await loadInputs(), b = S.bundle && S.bundle.meta && S.bundle.meta.built; return i && b && i.date <= b ? null : i; };
+  const srcFy = x => window.__fyOfSrc(x && x.per, x && x.name);
+  // only trial balances of the AFS year: a file of another year is never used for it
+  function cleanInputs(i) { const y = +(S.bundle && S.bundle.meta && S.bundle.meta.year) || 0; if (!i || !y) return i || null; const o = Object.assign({}, i, { tb: Object.assign({}, i.tb), sens: Object.assign({}, i.sens), files: [] });
+    for (const x of i.files || []) { const f = srcFy(x); if (f && f !== y) { delete o.tb[x.ent]; delete o.sens[x.ent]; } else o.files.push(x); }
+    if (o.soe && o.soe.years && !o.soe.years[y]) delete o.soe; return Object.keys(o.tb).length || o.soe ? o : null; }
+  const freshInputs = async () => { const i = await loadInputs(), b = S.bundle && S.bundle.meta && S.bundle.meta.built; return i && b && i.date <= b ? null : cleanInputs(i); };
+  // starting point for new files: the trial balances behind the AFS now on screen, for every entity, so that one new file never puts the others back to an older month
+  async function baseInputs() {
+    const cur = cleanInputs(S.inputs), c = [cur, cleanInputs(await loadInputs()), cleanInputs(S.bundle.inputs)].filter(Boolean), src = (S.bundle.meta.sources || []), out = { tb: {}, sens: {}, files: [] }; let wb = null;
+    for (const e of ['MRS', 'MRSFR', 'TRUST']) { const w = src.find(x => x.ent === e), fl = i => (i.files || []).find(x => x.ent === e);
+      let i = cur && cur.tb[e] ? cur : c.find(q => q.tb[e] && (!w || (fl(q) && fl(q).name === w.name && (fl(q).per || '') === (w.per || ''))));
+      if (i) { out.tb[e] = i.tb[e]; if (i.sens && i.sens[e]) out.sens[e] = i.sens[e]; if (fl(i)) out.files.push(fl(i)); continue; }
+      if (!w || !S.bundle.xlsx) continue;
+      try { if (!wb) wb = await XLSXIO.read(S.bundle.xlsx.slice(0), JSZip); const sh = wb.sheets.find(x => x.name === TB_SHEET[e]); const rows = sh ? sheetRows(sh, XLSXIO).slice(1).map(r => [0, 1, 2, 3].map(k => r[k] === undefined || r[k] === '' ? null : r[k])).filter(r => r.some(v => v != null)) : []; if (rows.length) { out.tb[e] = rows.map(r => [r[0] == null ? null : String(r[0]).replace(/^'/, ''), r[1], r[2], r[3]]); out.files.push(w); } } catch (x) { } }
+    const so = c.find(i => i.soe); if (so) out.soe = so.soe; return out;
+  }
   // month of the figures in a Statement of Earnings / trial balance file, e.g. 'Nov 2026'
   function perOf(sheets, name) {
     // Trust trial balance: the month is the last one filled in under TRUST BANK ACCOUNTS: BALANCES that equals account 8000
@@ -8096,7 +8137,9 @@ window.__afsBundle = async function () {
     const [cd, cc] = cols.slice(0, 2);
     return lines.map(r => [acct(r), (r.slice(1, cd).find(v => typeof v === 'string' && v.trim()) || '').trim() || null, toNum(r[cd]), toNum(r[cc])]);
   }
-  async function workbookSheets(f) {
+  const WSC = new WeakMap();   // a file is opened once, however many parts of the app use it
+  function workbookSheets(f) { let p = WSC.get(f); if (!p) { p = workbookSheets1(f); WSC.set(f, p); p.catch(() => WSC.delete(f)); } return p; }
+  async function workbookSheets1(f) {
     const buf = await f.arrayBuffer();
     if (/\.xls$/i.test(f.name)) {
       if (!window.XLSX) await loadScript(XLS_URL);
@@ -8108,13 +8151,13 @@ window.__afsBundle = async function () {
   }
   // returns {kind:'template', buf} | {kind:'tb', tbs:{ENT:rows}} | {kind:'skip', msg} | null
   async function inspectFile(f) {
-    if (/\.csv$/i.test(f.name)) { const rows = csvRows(await f.text()); const t = tbFromRows(rows) || headerlessTb(rows); const e = entityOf(f.name); return t && e ? { kind: 'tb', tbs: { [e]: t }, per: perOf([{ rows }], f.name) } : null; }
+    if (/\.csv$/i.test(f.name)) { const rows = csvRows(await f.text()); const t = tbFromRows(rows) || headerlessTb(rows); const e = entityOf(f.name); if (!t || !e) return null; const per = perOf([{ rows }], f.name); return { kind: 'tb', tbs: { [e]: t }, per, fy: { [e]: window.__fyOfSrc(per, f.name) } }; }
     if (!/\.(xlsx|xlsm|xls)$/i.test(f.name)) return null;
     let W; try { W = await workbookSheets(f); } catch (e) { return null; }
     const names = W.sheets.map(s => s.name.trim());
     if (names.includes('TB MRS CY') && names.some(n => /^AFS /.test(n)) && /_R000/i.test(f.name)) return { kind: 'skip', msg: `${f.name}: this is the R'000 copy of the AFS. Load the Full Rand workbook to change the AFS.` };
     if (names.includes('TB MRS CY') && names.some(n => /^AFS /.test(n))) return { kind: 'template', buf: W.buf };
-    const tbs = {}, tbYear = {}, sens = {};
+    const tbs = {}, tbYear = {}, sens = {}, fyT = {};
     for (const sh of W.sheets) {                              // Statement of Earnings: the current TB sheet only ("TB MRS" or "TB MRS 2027": the latest year)
       const m = /^TB\s*(MRS|SFR|MRSFR|TRUST)(?:\s+(20\d\d))?$/i.exec(sh.name.trim()); if (!m) continue;
       const e = { MRS: 'MRS', SFR: 'MRSFR', MRSFR: 'MRSFR', TRUST: 'TRUST' }[m[1].toUpperCase()], y = m[2] ? +m[2] : 9999;
@@ -8128,7 +8171,7 @@ window.__afsBundle = async function () {
       let best = null; for (const sh of W.sheets) { const r = tbFromRows(sh.rows) || headerlessTb(sh.rows); if (r && (!best || r.length > best.length)) best = r; }
       if (best) tbs.TRUST = best;
     }
-    if (Object.keys(tbs).length) return { kind: 'tb', tbs, sens, per: perOf(W.sheets, f.name) };
+    if (Object.keys(tbs).length) { const per = perOf(W.sheets, f.name); for (const e of Object.keys(tbs)) fyT[e] = tbYear[e] && tbYear[e] < 9999 ? tbYear[e] : window.__fyOfSrc(per, f.name); return { kind: 'tb', tbs, sens, per, fy: fyT }; }
     const soe = soeFrom(W.sheets); if (soe) return { kind: 'soe', soe };
     if (/statement.of.earnings/i.test(f.name)) return { kind: 'skip', msg: `${f.name}: no TB MRS / TB SFR sheet, so not used for the AFS${names.some(n => /consol/i.test(n)) ? ' (the AFS does its own MRS + MRSFR consolidation from the stand-alone files)' : ''}` };
     return null;
@@ -8363,22 +8406,28 @@ window.__afsBundle = async function () {
   // called from Data Input; returns messages, and the files it did not take
   async function takeFiles(files) {
     if (!CAN_EDIT) return { msgs: [], rest: files };
-    const rest = [], msgs = []; let changed = false; const inp = Object.assign({ tb: {}, files: [] }, (S.bundle || (S.bundle = await loadBundle()), S.inputs || await freshInputs()) || {});
+    const rest = [], msgs = []; let changed = false; if (files.some(f => /\.(xlsx|xlsm|xls|csv)$/i.test(f.name)) && !S.bundle) S.bundle = await loadBundle(); if (!S.bundle) return { msgs, rest: files }; const inp = await baseInputs(), AY = +S.bundle.meta.year || 0;
     inp.tb = Object.assign({}, inp.tb); inp.files = [...(inp.files || [])];
     for (const f of files) {
       if (!/\.(xlsx|xlsm|xls|csv)$/i.test(f.name)) { rest.push(f); continue; }
+      try { window.__app.toast(`Checking for AFS figures: ${f.name}…`, 0); } catch (e) { } await new Promise(q => setTimeout(q, 20));
       let r = null; try { r = await inspectFile(f); } catch (e) { r = null; }
       if (!r) { rest.push(f); continue; }
       if (r.kind === 'skip') { msgs.push(r.msg); continue; }
+      if (r.kind === 'soe' && AY && !(r.soe.years || {})[AY]) { msgs.push(`${f.name}: last year's file, so the F${AY} AFS was left as it is`); continue; }
       if (r.kind === 'soe') { inp.soe = Object.assign({}, r.soe, { fileName: f.name }); msgs.push(`AFS: consolidated Statement of Earnings figures for Recon to SoE from ${f.name}`); changed = true; continue; }
       if (r.kind === 'template') { await idbSet('template', { buf: r.buf, name: f.name, date: new Date().toISOString() }); msgs.push(`AFS workbook: ${f.name} (now used for the AFS)`); changed = true; if (S.bundle) S.bundle.template = r.buf; continue; }
+      for (const e of Object.keys(r.tbs)) { const y = r.fy && r.fy[e], o = inp.files.find(x => x.ent === e);
+        if (AY && y && y !== AY) { delete r.tbs[e]; msgs.push(`${f.name}: F${y} trial balance, so the F${AY} AFS was left as it is${y < AY ? ' (used only for last year’s comparison)' : ''}`); }
+        else if (o && o.per && r.per && perNo(r.per) < perNo(o.per)) { delete r.tbs[e]; msgs.push(`${f.name}: ${r.per} is older than the ${o.per} trial balance already in the AFS, so it was not used`); } }
+      if (!Object.keys(r.tbs).length) continue;
       inp.sens = Object.assign({}, inp.sens || {});
       for (const e of Object.keys(r.tbs)) { if (r.sens && r.sens[e]) inp.sens[e] = Object.assign({}, r.sens[e], { fileName: f.name }); else delete inp.sens[e]; }
       for (const [e, rows] of Object.entries(r.tbs)) { inp.tb[e] = rows; inp.files = inp.files.filter(x => x.ent !== e).concat([{ ent: e, name: f.name, rows: rows.length, per: r.per || '' }]); msgs.push(`AFS: ${e === 'MRSFR' ? 'MRSFR' : e === 'TRUST' ? 'Trust' : 'MRS'} trial balance${r.per ? ' at ' + r.per : ''} from ${f.name} (${rows.length} lines)`); }
       changed = true;
     }
     if (changed) {
-      inp.date = new Date().toISOString(); S.inputs = inp; await saveInputs(inp);
+      inp.date = new Date().toISOString(); S.inputs = inp; if (S.bundle.meta) delete S.bundle.meta.restored; await saveInputs(inp);
       try { if (!S.bundle) S.bundle = await loadBundle(); const tpl = await idbGet('template'); if (tpl) S.bundle.template = tpl.buf; await rebuild(); S.state = 'ready'; }
       catch (e) { S.state = 'error'; S.err = e.message || String(e); }
       refresh();
@@ -8408,6 +8457,7 @@ window.__afsBundle = async function () {
     const token = newToken || tokenGet();
     if (!token) { S.askToken = true; refresh(); return; }
     if (!S.bundle) { try { S.bundle = await loadBundle(); } catch (e) { } }
+    { const y = +(S.bundle && S.bundle.meta && S.bundle.meta.year) || 0, w = ((S.bundle && S.bundle.meta.sources) || []).filter(x => srcFy(x) && y && srcFy(x) !== y); if (w.length) { S.pubMsg = `Not published: the F${y} AFS on this device was built from ${w.map(x => x.name).join(', ')}. Load the F${y} files first.`; refresh(); return; } }
     if (!S.bundle || !S.bundle.teamKey || !window.__mrsDataKey) { S.pubMsg = 'Open the app with your access code first.'; refresh(); return; }
     try {
       S.busy = 'Publishing to the TEAM app… (1/3 preparing files)'; S.pubMsg = ''; refresh();
@@ -8420,7 +8470,7 @@ window.__afsBundle = async function () {
       const htree = await afshUpload(token, teamKey);
       const extras = window.__extGet ? await window.__extGet() : null;
       const teamFile = await encJson(teamKey, { meta, pdf: pdf64, xlsx: x64, template: null, extras });
-      const privFile = await encJson(window.__mrsDataKey, { meta, pdf: pdf64, xlsx: x64, template: S.bundle.template ? bufToB64(S.bundle.template) : null, teamKey: S.bundle.teamKey, extras });
+      const privFile = await encJson(window.__mrsDataKey, { meta, pdf: pdf64, xlsx: x64, template: S.bundle.template ? bufToB64(S.bundle.template) : null, teamKey: S.bundle.teamKey, extras, inputs: await baseInputs().catch(() => null) });
       S.busy = 'Publishing to the TEAM app… (2/3 uploading)'; refresh();
       const ref = await gh(token, 'GET', '/git/ref/heads/main');
       const head = await gh(token, 'GET', '/git/commits/' + ref.object.sha);
@@ -8432,7 +8482,7 @@ window.__afsBundle = async function () {
       const commit = await gh(token, 'POST', '/git/commits', { message: 'TEAM app update published from the PRIVATE app' + (src ? '\n\nAFS from: ' + src : ''), tree: tree.sha, parents: [ref.object.sha] });
       await gh(token, 'PATCH', '/git/refs/heads/main', { sha: commit.sha });
       if (newToken && S.saveToken) tokenSet(newToken);
-      S.bundle.meta = meta; S.askToken = false; S.busy = '';
+      S.bundle.meta = meta; window.__afsBundleP = null; S.askToken = false; S.busy = '';
       S.pubMsg = 'Published. The TEAM app shows the new figures within about a minute (staff may need to reload).';
     } catch (e) { S.busy = ''; S.pubMsg = e.message || String(e); if (/access key/.test(S.pubMsg)) { tokenSet(''); S.askToken = true; } }
     refresh();
@@ -8617,7 +8667,7 @@ window.__afsBundle = async function () {
     const bad = (m.checks || []).filter(c => !c.ok);
     const checks = (m.checks || []).length ? `<details class="inotes" ${bad.length ? 'open' : ''}><summary>Checks: ${(m.checks.length - bad.length)} OK${bad.length ? `, <span class="neg">${bad.length} to look at</span>` : ''}</summary>${bad.length ? `<div class="tscroll"><table class="rt"><thead><tr><th>Entity</th><th>Check</th><th class="num">F${yr} (Rand)</th><th class="num">F${yr - 1} (Rand)</th></tr></thead><tbody>${bad.map(c => `<tr><td>${h(c.ent)}</td><td>${h(c.what)}</td><td class="num">${R(c.cy)}</td><td class="num">${R(c.py)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">All checks show OK.</p>'}</details>` : '';
     const idx = m.index || []; const groups = ENT.map(([k, name]) => { const items = []; const seen = new Set(); for (const p of idx) if (p.ent === k && p.title && !seen.has(p.title)) { seen.add(p.title); items.push(p); } return items.length ? `<div class="afsgrp"><b>${h(k === 'CONS' ? 'Consolidated' : k === 'TRUST' ? 'Trust' : k)}</b>${items.map(p => `<button class="chip2" data-afsgo="${p.page}" aria-pressed="false">${h(p.title.replace(/^(Consolidated )?Statement of /, '').replace(/Directors'|Trustees'/, '').trim())}</button>`).join('')}</div>` : ''; }).join('');
-    const src = (m.sources || []).length ? `Updated ${m.date ? new Date(m.date).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) : ''} from ${m.sources.map(s => h(s.name)).join(', ')}.` : (m.basis ? h(m.basis) : '');
+    const src = (m.restored ? 'Restored automatically from the last correct version, because last year’s files had been used for this year. ' : '') + ((m.sources || []).length ? `Updated ${m.date ? new Date(m.date).toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short' }) : ''} from ${m.sources.map(s => h(s.name)).join(', ')}.` : (m.basis ? h(m.basis) : ''));
     const tu = Object.entries(m.topups || {}).filter(([, t]) => t && t.year);
     const fcst = tu.length ? `<p class="note">Sales and cost of sales F${tu[0][1].year}: year-to-date actual, agreed to each file's <b>Sensitivity</b> sheet so gross profit agrees to the income statements: ${tu.map(([e, t]) => { const d = Math.abs(t.sales - t.tbSales) + Math.abs(t.cos - t.tbCos); return `${e === 'MRSFR' ? 'MRSFR' : 'MRS'} sales ${Rp(t.sales)}, cost of sales ${Rp(t.cos)}, gross profit ${Rp(t.gp)}${Math.abs((t.target || 0) - t.gp) > 10 ? ` <span class="neg">(Sensitivity ${Rp(t.target)})</span>` : d > 10 ? ` <span class="neg">(adjusted from the trial balance by ${Rp(t.sales - t.tbSales)} / ${Rp(t.cos - t.tbCos)} via trade receivables / payables)</span>` : ' – agrees to the trial balance'}`; }).join(' · ')}.</p>` : '';
     const P = m.per || {}, pk = ENT.map(e => e[0]).filter(k => P[k]), lastP = pk.slice().sort((a, b) => perNo(P[b]) - perNo(P[a]))[0], late = pk.filter(k => P[k] !== P[lastP]);
@@ -8680,7 +8730,7 @@ window.__afsBundle = async function () {
   { const tp = document.getElementById('toppub'); if (tp && GH() && CAN_EDIT) { tp.hidden = false; tp.onclick = () => window.__topPublish(); } }
   window.__afsTeamKey = async () => { if (!S.bundle) S.bundle = await loadBundle(); return S.bundle.teamKey; };
   if (CAN_EDIT) window.__afsAddFiles = async function (files, folder, origAdd) {
-    files = [...files];   // the button's own list empties once it is reset
+    files = [...files]; { const seen = new Set(); files = files.filter(f => { const k = String(f.name).replace(/ ?\(\d+\)(?=\.\w+$)/, '') + '|' + f.size; if (seen.has(k)) return false; seen.add(k); return true; }); }   // the button's own list empties once it is reset; the same file twice is read once
     { const hf = files.filter(f => afshWho(f.name)); if (hf.length) { try { window.__app.toast('Reading the prior years\' AFS…', 0); } catch (e) { } const r = await afshTake(hf); try { window.__app.toast(r.msgs.join(' · ') || 'No AFS PDFs read.', 12000); } catch (e) { } files = [...files].filter(f => !hf.includes(f)); if (!files.length) { try { window.__app.setTab('afs'); window.__app.render(); } catch (e) { } return; } } }
     const ex = window.__extTake ? await window.__extTake([...files].filter(f => /\.(xlsx|xlsm|xls|csv|pdf|json)$/i.test(f.name) && !/^~\$|^\./.test(f.name))) : [];
     const all = [...files].filter(f => !ex.includes(f));
@@ -8689,7 +8739,7 @@ window.__afsBundle = async function () {
     if (!cand.length) return origAdd(all, folder);
     const toast = (t, ms) => { try { window.__app.toast(t, ms); } catch (e) { } };
     toast('Checking for AFS files…', 0);
-    const r = await takeFiles(cand);
+    let r; try { r = await takeFiles(cand); } catch (e) { toast('The AFS could not be updated: ' + (e.message || e) + '. The other figures were loaded.', 12000); return; }
     const others = all.filter(f => !cand.includes(f) || r.rest.includes(f));
     if (r.msgs.length) toast(r.msgs.join(' · ') + (S.state === 'error' ? ' — ' + S.err : ' — AFS updated.'), 9000);
     if (others.length) return origAdd(others, folder);
@@ -8712,7 +8762,7 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261228-120000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='17 Dec 2026 12:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261230-110000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='30 Dec 2026 11:00';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 <script>// Offline: save the whole app on this device, keep it in step automatically whenever online, and say when the figures shown are the saved copy
 (function(){
   var b=document.getElementById('offb'); if(!b||!('serviceWorker' in navigator)){ if(b) b.hidden=true; return; }

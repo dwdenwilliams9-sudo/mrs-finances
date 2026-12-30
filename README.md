@@ -24,3 +24,9 @@ The AFS follows the same switch. `inK()` makes the R'000 copy from the Full Rand
 ## Balances come from the Statement of Earnings (keep this when updating the apps)
 
 Every balance or income figure that is in the Statement of Earnings workbooks must be read from them on every tab, never from the monthly review workbook (`rvSoe`, `rvSoeDash`, `rvSoeSec`, `rvSoeStn`). The review workbook supplies only what the Statement of Earnings does not hold (age analysis, receipts, orders, stock per station). `rvSoeCheck` lists the differences between the two on the Exceptions tab.
+
+## Loaded files
+
+- Files loaded on Data Input are kept in the device database (IndexedDB `mrs-afs`), not in localStorage. The Statement of Earnings workbooks themselves are kept too (`src:fin:*`): when `finFrom` reads more from them, raise `FINPARSE.V` and the app reads the kept workbooks again itself. Do not ask for files that were already loaded.
+- The AFS uses only trial balances of its own year (`Control!C4`); files of another year are refused (`cleanInputs`, `takeFiles`), and a new file never puts the other entities back (`baseInputs`).
+- Change `__mrsBuild` with every update, so that open apps offer "Update now".
