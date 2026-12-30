@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <style>
+@font-face{font-family:'Great Vibes';src:url(data:font/woff2;base64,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) format('woff2');font-display:block}
 /* VOICE: a calm money tool, graphics-desk clear, no props
    IDEA: the bank statement turned into a monthly cash-flow ledger plate
    PICTURE: month bars of money in vs money out, net marked, on a deep-sea strip
@@ -1184,6 +1185,7 @@ function buildPrintPdf(jsPDF, which, S, STATUS, opts) {
   if (opts.rev && opts.rev.length > rv0.length) revPdf(doc, opts.rev.slice(rv0.length), { page, M, W, H, NAVY });
   if (which.includes('sum') && !opts.rev && S.months.length) { page('Dashboard: monthly income & expenses', 'Amounts in Rand. Savings and transfers between own accounts are kept out of income and expenses.'); table(false); footnote(doc.lastAutoTable.finalY + 5); }
   if (opts.stmt) for (const w of ['bs', 'isg', 'bsg']) if (which.includes(w)) opts.stmt(doc, w, { page, M, W, H, NAVY, SEC, BAND, NEG });
+  for (const f of opts.others || []) f(doc, { page, M, W, H, NAVY, SEC, BAND, NEG });   // the statements of the other entities
   if (which.includes('pct')) { page('Variances (change on previous month)', 'Green = an income line went up on the previous month. Red = an expense line went up.'); table(true); footnote(doc.lastAutoTable.finalY + 5); }
   if (which.includes('gr')) {
     // --- monthly chart
@@ -3104,16 +3106,18 @@ const pdfTrimImg = p => new Promise(res => { const im = new Image(); im.onload =
       if ((b - t + 1) * (r - l + 1) > W0 * H0 * 0.93) return res(p);
       const o = document.createElement('canvas'); o.width = r - l + 1; o.height = b - t + 1; const og = o.getContext('2d'); og.fillStyle = '#fff'; og.fillRect(0, 0, o.width, o.height); og.drawImage(c, -l, -t);
       res(Object.assign({}, p, { url: o.toDataURL('image/png'), w: p.w * o.width / W0, h: p.h * o.height / H0 })); } catch (e) { res(p); } }; im.onerror = () => res(p); im.src = p.url; });
-async function printPdf(which) {
+async function printPdf(which, full) {   // full: the Print pack, with every entity and every row
   if (!which.length || (!SUM.months.length && !REV && !which.some(w => ['inv', 'is', 'bs', 'isg', 'bsg'].includes(w)))) return;
   try {
     const M = SUM.months; let f = M.indexOf(gFrom), t = M.indexOf(gTo); if (f < 0) f = 0; if (t < 0) t = M.length - 1; if (f > t) [f, t] = [t, f];
-    toast('Preparing the PDF…', 2500); if (which.some(w => /^rv-|^sum$/.test(w))) await revLatest(); const rev = await revPrep(which); for (const sec of rev || []) for (const c of sec.cards || []) for (let i = 0; i < c.parts.length; i++) if (c.parts[i].t === 'img' && c.parts[i].url) c.parts[i] = await pdfTrimImg(c.parts[i]);
-    const doc = buildPrintPdf(window.jspdf.jsPDF, which, SUM, STATUS, { rev, from: f, to: t, inv: INV, ret: null, risk: null, liab: null, isYe, bs: null, stmt: stmtPdf });
+    toast('Preparing the PDF…', 2500); if (which.some(w => /^rv-|^sum$/.test(w))) await revLatest(); window.__rvAllOpen = window.__packAll = !!full; let rev; try { rev = await revPrep(which); if (full) await excOthers(rev); } finally { window.__rvAllOpen = false; } for (const sec of rev || []) for (const c of sec.cards || []) for (let i = 0; i < c.parts.length; i++) if (c.parts[i].t === 'img' && c.parts[i].url) c.parts[i] = await pdfTrimImg(c.parts[i]);
+    const PIC = window.__stmPic = {}, others = full ? stmOthers() : [], shoot = async () => { PIC[finSel.ent] = { prof: await profShot(2.4).catch(() => null), wf: await wfShot(2.4).catch(() => null) }; };
+    if (which.includes('is')) { await shoot(); for (const k of others) await withEnt(k, shoot); }
+    const doc = buildPrintPdf(window.jspdf.jsPDF, which, SUM, STATUS, { rev, from: f, to: t, inv: INV, ret: null, risk: null, liab: null, isYe, bs: null, stmt: stmtPdf, others: others.map(k => (doc, X) => { const sv = [finSel.ent, finSel.st]; finSel.ent = k; finSel.st = 'TOT'; try { stmtPdf(doc, 'is', X); stmtPdf(doc, 'bs', X); } finally { [finSel.ent, finSel.st] = sv; } }) }); window.__packAll = false;
     const name = which.length > 1 ? 'MRS-Financial-Review Print-pack' : which[0].startsWith('rv-') ? 'Review-' + PLAB[which[0]].replace(/[^A-Za-z0-9]+/g, '-') : { sum: 'Dashboard', isg: 'Graphs-Income-Statement', bsg: 'Graphs-Balance-Sheet', is: 'Income-Statement', pct: 'Variances', gr: 'Graph', inv: 'Cash-and-Cash-Equivalents', liab: 'Liabilities-All', bs: 'Balance-Sheet' }[which[0]];
     pvName = `${name}${['is', 'bs', 'isg', 'bsg'].includes(which[0]) && which.length === 1 ? '-' + entLabel().replace(/[^A-Za-z0-9+]+/g, '-') + '-F' + finSel.y : ''}-${[M.length ? M[M.length - 1] : '', REV && REV.key && which.some(w => /^rv-|^sum$/.test(w)) ? REV.key : ''].sort().pop() || new Date().toISOString().slice(0, 10)}.pdf`; pvBuf = doc.output('arraybuffer');
     await pvOpen(which.length > 1 ? 'Print pack — ' + which.map(w => PLAB[w]).join(', ') : `Print preview — ${PLAB[which[0]]}`);
-  } catch (e) { toast('Could not create the PDF: ' + (e.message || e), 5000); }
+  } catch (e) { window.__packAll = false; toast('Could not create the PDF: ' + (e.message || e), 5000); }
 }
 // shows the PDF in pvBuf in the print preview (Save PDF / Print)
 async function pvOpen(title) {
@@ -3267,7 +3271,7 @@ async function buildPpt() {
   // ---- the monthly review sections and the dashboard (prepared exactly as for the print pack, all + / − rows collapsed)
   const rvIds = REV ? ['sum'].concat(REV_TABS.map(x => 'rv-' + x[0])) : [];
   const RREG = window.__rvReg = []; window.__rvAllColl = true; window.__rvHiRes = 3.4; let rev = null;
-  try { rev = rvIds.length ? await revPrep(rvIds) : null; } finally { window.__rvAllColl = false; window.__rvHiRes = 0; window.__rvReg = null; }
+  try { rev = rvIds.length ? await revPrep(rvIds) : null; if (rev) { window.__rvReg = null; await excOthers(rev); } } finally { window.__rvAllColl = false; window.__rvHiRes = 0; window.__rvReg = null; }
   for (const sec of rev || []) for (const c of sec.cards || []) for (let i = 0; i < c.parts.length; i++) if (c.parts[i].t === 'img' && c.parts[i].url) c.parts[i] = await trimImg(c.parts[i]);
   const doSec = async (sec, bd) => {
     // highlights
@@ -3362,22 +3366,27 @@ async function buildPpt() {
   const secs = rev || [];
   if (secs[0] && rvIds[0] === 'sum') { tocAdd(secs[0].title); await doSec(secs[0]); }
   // ---- Income Statement (revenue line by line, expenses as one "Total Expenses" line) and Balance Sheet (as in the app), each on one page
-  const finSlide = kind => {
+  const finSlide = (kind, full) => {
     const cols = finCols(kind), bd = BADGE[finBadgeKey()] || BADGE.mrs, e = finEnt(); let inExp = false;
-    const rows = finTree(kind).filter(r => { if (r.cls === 'ch') return false; if (kind !== 'is') return true;
+    const rows = finTree(kind).filter(r => { if (full) return true; if (r.cls === 'ch') return false; if (kind !== 'is') return true;
       if (r.cls === 'tot' && /^EXPENSES\b/i.test(r.l.l)) { inExp = true; return true; } if (r.cls === 'net' || (r.cls === 'tot' && !(r.anc || []).length)) { inExp = false; return true; } return !inExp; });
     const body = [], tot = [];
     rows.forEach(({ l, cls }) => { if (cls === 'hd') { body.push([{ content: l.l, colSpan: cols.length + 1 }]); tot.push(true); return; }
       const lab = kind === 'is' && cls === 'tot' && /^(EXPENSES|REVENUE)\b/i.test(l.l) ? 'TOTAL ' + l.l : l.l;
       body.push([lab].concat(cols.map(c => { const v = c.g(l); return c.p ? fmtP(v) : fmtR(v); }))); tot.push(/tot|subt|net|hd/.test(cls || '')); });
     // the REVENUE total goes after its lines
-    if (kind === 'is') { const ri = body.findIndex(r => /^TOTAL REVENUE/.test(r[0])), ei = body.findIndex(r => /^TOTAL EXPENSES/.test(r[0])); if (ri >= 0 && ei > ri) { const [rr] = body.splice(ri, 1), [rt] = tot.splice(ri, 1); body.splice(ei - 1, 0, rr); tot.splice(ei - 1, 0, rt); body.splice(ri, 0, [{ content: 'REVENUE', colSpan: cols.length + 1 }]); tot.splice(ri, 0, true); } }
+    if (kind === 'is' && !full) { const ri = body.findIndex(r => /^TOTAL REVENUE/.test(r[0])), ei = body.findIndex(r => /^TOTAL EXPENSES/.test(r[0])); if (ri >= 0 && ei > ri) { const [rr] = body.splice(ri, 1), [rt] = tot.splice(ri, 1); body.splice(ei - 1, 0, rr); tot.splice(ei - 1, 0, rt); body.splice(ri, 0, [{ content: 'REVENUE', colSpan: cols.length + 1 }]); tot.splice(ri, 0, true); } }
+    if (full) { table(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} in full · ${entLabel()} · F${finSel.y}`, [['Line item'].concat(cols.map(c => c.h + (c.s ? ' ' + c.s : '')))], body, { tot, bd, fs: 9, sub: `${e.title}. Amounts in ${finSel.k ? "R'000" : 'Rand'}. Every line item.` }); return; }
     const T = tbl([['Line item'].concat(cols.map(c => c.h + (c.s ? ' ' + c.s : '')))], body, { tot, fitH: YB - Y0 - 0.55 });
     const s = slide(`${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`, bd);
     note(s, `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.${kind === 'is' ? ' Revenue line by line; expenses shown as one total.' : ''}`, Y0 - 0.12);
     T.put(s, Y0 + 0.33);
   };
-  if (FIN) { tocAdd('Income Statement'); finSlide('is'); }
+  const picSlide = (B, ttl, nt, toc) => { if (!B) return; if (toc) tocAdd(toc); const s = slide(ttl, BADGE[finBadgeKey()] || BADGE.mrs), [iw, ih] = fit(B.w, B.h, CW, YB - Y0 - 0.35);
+    s.addImage({ data: B.url, x: X0 + (CW - iw) / 2, y: Y0 - 0.05, w: iw, h: ih, altText: ttl }); note(s, nt, YB - 0.32); };
+  const isPics = async toc => { try { const G = await profShot(2.6); if (G) picSlide(G, `Operating Profit by Year · ${entLabel()}`, G.cap + '. Bars: actual; line: budget; the lower line is the change on the year before.'); } catch (e) { }
+    try { const B = await wfShot(2.6); if (B) picSlide(B, `Profit Bridge (waterfall) · ${entLabel()}`, `${B.D.plab}: ${B.per}. Green bars raised profit, red bars lowered it; the smaller lines are added together. Bar labels in ${finSel.k ? "R'000" : 'R million'}.`, toc); } catch (e) { } };
+  if (FIN) { tocAdd('Income Statement'); finSlide('is'); await isPics('Profit bridge'); }
   const graphSlides = async () => {
   // ---- Graphs – Income Statement / Balance Sheet: the print-pack pages, one per slide
   if (FIN) for (const w of ['isg', 'bsg']) { try {
@@ -3393,6 +3402,14 @@ async function buildPpt() {
   // Balance Sheet, Graphs – IS and Graphs – BS at the end
   if (FIN) { tocAdd('Balance Sheet'); finSlide('bs'); tocAdd('Statement Graphs'); }
   await graphSlides();
+  // the other entities, and at the back every line that is folded on the slides before
+  if (FIN) { let first = true; for (const k of stmOthers()) await withEnt(k, async () => { if (first) { tocAdd('Other entities'); first = false; } finSlide('is'); await isPics(); finSlide('bs'); });
+    tocAdd('Full detail'); finSlide('is', true); finSlide('bs', true); }
+  if (REV) { const cnt = id => { const d = document.createElement('div'); d.innerHTML = revSection(id); return d.querySelectorAll('tr').length; }, more = [];
+    for (const w of rvIds.slice(1)) { const id = w.slice(3); try { window.__rvAllOpen = true; const a = cnt(id); window.__rvAllOpen = false; window.__rvAllColl = true; if (a > cnt(id)) more.push(w); } catch (e) { } finally { window.__rvAllOpen = window.__rvAllColl = false; } }
+    if (more.length) { let open = null; window.__rvAllOpen = true; try { open = await revPrep(more); } finally { window.__rvAllOpen = false; }
+      const had = {}; for (const q of secs) for (const c of q.cards || []) c.parts.filter(x => x.t === 'tab').forEach((x, i) => { had[q.title + '|' + c.title + '|' + i] = x.body.length; });
+      for (const q of open || []) for (const c of q.cards) c.parts.filter(x => x.t === 'tab').forEach((x, i) => { if (x.body.length > (had[q.title + '|' + c.title + '|' + i] || 0)) table(`${c.title || q.title} - in full`, x.head, x.body, { tot: x.tot, hlc: x.hlc }); }); } }
   tocFill();
   const name = `MRS-Financial-Review-${fy}-${String(mon).replace(/[^A-Za-z0-9]+/g, '-')}.pptx`;
   let buf = await P.write({ outputType: 'arraybuffer' });
@@ -3420,7 +3437,7 @@ async function pptRun() {
 }
 $('#ppt').addEventListener('click', pptRun);
 
-$('#prall').addEventListener('click', () => printPdf([].concat(REV ? ['sum'] : [], FIN ? ['is', 'bs', 'isg', 'bsg'] : [], REV ? REV_TABS.map(x => 'rv-' + x[0]) : [])));
+$('#prall').addEventListener('click', () => printPdf([].concat(REV ? ['sum'] : [], FIN ? ['is', 'bs', 'isg', 'bsg'] : [], REV ? REV_TABS.map(x => 'rv-' + x[0]) : []), true));
 $('#xl').addEventListener('click', async () => {
   if (!downloads || (!TX.length && !FIN && !REV)) return;
   try {
@@ -3828,7 +3845,7 @@ function stmtPdf(doc, w, X) {
   const page = (t, sub) => { X.page(t, sub); if (bd) { const h = 13, wd = h * bd.w / bd.h; try { doc.addImage(bd.url, 'PNG', W - M - wd, M - 4, wd, h); } catch (x) { } } };
   const ttl = `${kind === 'is' ? 'Income Statement' : 'Balance Sheet'} · ${entLabel()} · F${finSel.y}`;
   if (w === 'is' || w === 'bs') {
-    const cols = finCols(kind), rows = finRows(kind);
+    const cols = finCols(kind), rows = finRows(kind, window.__packAll);
     page(ttl, `${e.title}${finStation() ? ' – ' + stnLabel(finStation()) + ' station' : ''}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.`);
     const head = [[kind === 'is' ? 'Line item' : 'Line item', ...cols.map(c => c.h + '\n' + c.s)]], body = [], meta = [];
     rows.forEach(({ l, cls, sect }) => {
@@ -3848,6 +3865,17 @@ function stmtPdf(doc, w, X) {
         const ci = d.column.index - 1; if (ci < 0) return; const t = m.tones[ci];
         if (t === 'fav') d.cell.styles.textColor = [30, 122, 61]; else if (t === 'unf' || m.negs[ci]) d.cell.styles.textColor = [180, 35, 47]; } });
     { let y = doc.lastAutoTable.finalY + 4; const lines = doc.splitTextToSize(finNote(kind), W - 2 * M); if (y + lines.length * 3.2 > H - 14) { doc.addPage(); y = M + 4; } doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(90); doc.text(lines, M, y); doc.setTextColor(0); }
+    const PC = (window.__stmPic || {})[finSel.ent] || {};
+    if (kind === 'is' && PC.prof) { const B = PC.prof, hB0 = H - 14 - (M + 13), wB = Math.min(W - 2 * M, (hB0 - 12) * B.w / B.h), hB = wB * B.h / B.w;   // year-on-year profit graph
+      page(`Operating profit by year · ${entLabel()}`, `${B.cap}. Amounts in ${finSel.k ? "R'000" : 'Rand'}.`); try { doc.addImage(B.url, 'PNG', (W - wB) / 2, M + 13, wB, hB, undefined, 'FAST'); } catch (x) { }
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(90); doc.text(doc.splitTextToSize(B.note, W - 2 * M), M, M + 13 + hB + 5); doc.setTextColor(0); }
+    if (kind === 'is' && PC.wf) { const B = PC.wf, room = H - 15 - (M + 14) - ((B.D.items.length + 3) * 3.9 + B.D.items.filter(x => x.rest).length * 3.2 + 7), hB = Math.max(62, Math.min(room, 190 * B.h / B.w)), wB = hB * B.w / B.h;   // profit bridge: the graph with its figures below
+      page(`Profit bridge (waterfall) · ${entLabel()}`, `${B.D.plab}: ${B.per}. Green raised profit, red lowered it. Amounts in ${finSel.k ? "R'000" : 'Rand'}.`);
+      try { doc.addImage(B.url, 'PNG', (W - wB) / 2, M + 12, wB, hB, undefined, 'FAST'); } catch (x) { }
+      const imp = B.D.items, body = [[`${B.D.plab} · ${B.lab0}`, fmtR(B.D.p0), '', '', '']].concat(imp.map(x => [x.l + (x.rest ? ': ' + x.rest.map(r => r.l).join(', ') : ''), x.sect === 'oth' ? '' : fmtR(x.a), x.sect === 'oth' ? '' : fmtR(x.b), fmtR(x.d), fmtR(x.imp)]), [[`${B.D.plab} · ${B.lab1}`, '', fmtR(B.D.p1), fmtR(B.D.p1 - B.D.p0), fmtR(B.D.p1 - B.D.p0)]]);
+      doc.autoTable({ head: [['Line item', B.lab0, B.lab1, 'Change', 'Effect on profit']], body, startY: M + 12 + hB + 2, margin: { left: M, right: M, bottom: 14 }, theme: 'grid',
+        styles: { font: 'helvetica', fontSize: 6.4, cellPadding: 0.65, lineColor: [210, 218, 226], lineWidth: 0.1, halign: 'right' }, headStyles: { fillColor: NAVY, textColor: 255, fontStyle: 'bold', halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: (W - 2 * M) * 0.48 } },
+        didParseCell: d => { if (d.section !== 'body') return; const k = d.row.index, n = body.length - 1; if (k === 0 || k === n) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = BAND; } const v = k === n ? B.D.p1 - B.D.p0 : k ? imp[k - 1].imp : null; if (v != null && d.column.index >= 3) d.cell.styles.textColor = v >= 0 ? [30, 122, 61] : [180, 35, 47]; } }); }
     return;
   }
   // graph pages: 4 x 3 small charts per page
@@ -4353,7 +4381,7 @@ function rvTable(blk, opt) {
   const vtone = (r, i, v) => { if (!vcol.has(i) || typeof v !== 'number' || Math.abs(v) < 1e-9) return ''; const d = blk.vpos ? 1 : /expens|cost|salar|purchase/i.test(String(r.v[0] || '')) ? -vdir : vdir; return v * d > 0 ? ' fv' : ' uf'; };
   const grp = blk.group ? `<tr class="grp">${(() => { let c = 0; return blk.group.map(([t, n]) => { const on = [...Array(n)].some((_, j) => hl.has(c + j)); c += n; return `<th colspan="${n}" class="${on ? 'hlc' : ''}">${esc(t)}</th>`; }).join(''); })()}</tr>` : '';
   const head = blk.head ? `<thead>${grp}<tr>${blk.head.map((h, i) => `<th class="${i ? 'num' : ''}${i && /\bv(tab|exc)\b/.test(blk.cls || '') && blk.rows.some(q => typeof q.v[i] === 'string' && q.v[i]) ? ' txl' : ''}${hl.has(i) ? ' hlc' : ''}">${esc(uHd(rvTitle(h || '')))}</th>`).join('')}</tr></thead>` : '';
-  const isC = k => window.__rvAllColl ? !/:all$|^kpi:/.test(k) : rvColl.has(k);   // PowerPoint: detail rows folded, totals kept, KPI matrix in full
+  const isC = k => window.__rvAllOpen ? false : window.__rvAllColl ? !/:all$|^kpi:/.test(k) : rvColl.has(k);   // PowerPoint: detail rows folded, totals kept, KPI matrix in full
   const body = blk.rows.filter(r => !(r.mem && [].concat(r.mem).some(isC))).map(r => {
     const f = String(r.v[0] == null ? '' : r.v[0]), rest = r.v.slice(1), sec = rest.every(x => x == null || x === '' || typeof x === 'string') && rest.some(x => x) && !blk.head;
     const tot = r.b || /^(total|grand total|net|gross profit|balance)/i.test(f.trim()), neg = v => typeof v === 'number' && v < 0;
@@ -7164,6 +7192,29 @@ document.addEventListener('change', e => {
   if (e.target.id === 'wfp') { WFS.p = e.target.value; WFS.c = null; } else WFS.c = e.target.value;
   wfSave(); const y = scrollY; renderView(); scrollTo(0, y);
 });
+// the same bridge as a picture, for the Print pack / Print page and the PowerPoint presentation (entity, station and periods as selected on the Income Statement tab)
+// runs fn with another entity selected (totals, not a station) and puts the selection back afterwards
+async function withEnt(k, fn) {
+  const sv = { ent: finSel.ent, st: finSel.st, y: finSel.y }, wf = Object.assign({}, WFS); finSel.ent = k; if (k !== sv.ent) finSel.st = 'TOT'; if (REV) REV.__secs = null;
+  try { return await fn(); } finally { Object.assign(finSel, sv); Object.keys(WFS).forEach(q => delete WFS[q]); Object.assign(WFS, wf); wfSave(); if (REV) REV.__secs = null; }
+}
+// the year-on-year profit graph of the Income Statement tab as a picture
+async function profShot(scale) {
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-12000px;top:0;width:1100px;color-scheme:light;background:#fff;color:#121b26;--ink:#121b26;--bg:#ffffff;--mute:#5a6470'; box.innerHTML = isProfitChart(); document.body.appendChild(box);
+  try { const sv = box.querySelector('svg'); if (!sv) return null; const c = box.querySelector('figcaption'), n = box.querySelector('.rnote'); return Object.assign(await rvSvgPng(sv, scale || 2.6), { cap: c ? c.textContent : '', note: n ? n.textContent : '' }); } finally { box.remove(); }
+}
+const stmOthers = () => FIN ? ENTS.map(e => e[0]).filter(k => k !== finSel.ent && FIN.ents[k]) : [];
+// Exceptions for the other entities, after the ones for the entity selected
+async function excOthers(rev) {
+  const at = (rev || []).findIndex(x => /^Exceptions/i.test(x.title || '')); if (at < 0) return; let i = at + 1;
+  for (const k of stmOthers()) { const nm = ENTS.find(e => e[0] === k)[1]; let q = null; try { q = await withEnt(k, () => revPrep(['rv-exc'])); } catch (e) { } if (q && q[0] && q[0].cards.length) { q[0].title = q[0].title.replace(/^Exceptions/, 'Exceptions - ' + nm); rev.splice(i++, 0, q[0]); } }
+}
+async function wfShot(scale) {
+  if (!FIN) return null; const S = wfPick(), D = S && S.base && wfData(S.cur, S.base); if (!D) return null;
+  const box = document.createElement('div'); box.style.cssText = 'position:absolute;left:-12000px;top:0;width:1100px;color-scheme:light;background:#fff;color:#121b26;--ink:#121b26;--bg:#ffffff;--mute:#5a6470'; box.innerHTML = wfChart(); document.body.appendChild(box);
+  try { const sv = box.querySelector('svg'); if (!sv) return null; const im = await rvSvgPng(sv, scale || 2.6);
+    return Object.assign(im, { D, lab0: S.base.short || S.base.lab, lab1: S.cur.short || S.cur.lab, per: `${S.base.lab} to ${S.cur.lab}` }); } finally { box.remove(); }
+}
 function isProfitChart() {
   if (!FIN) return '';
   const trust = finIsTrust(), st = finStation(), L = finLines('is') || [], l = L.find(r => r.r === (trust ? 24 : 88));
@@ -7354,15 +7405,17 @@ function revPlate() {
   $('#kpis').innerHTML = T.join(''); $('#kpis').classList.add('k4');
 }
 // ----- printing: the review views are laid out off-screen, charts turned into pictures, tables into PDF tables
+let GVC = null; const gvCss = () => { if (GVC != null) return GVC; GVC = ''; for (const S of document.styleSheets) { try { for (const r of S.cssRules) if (r.type === 5 && /Great Vibes/.test(r.cssText) && /url\(["']?data:/.test(r.cssText)) GVC += r.cssText; } catch (e) { } } return GVC; };
 function rvSvgPng(svg, scale) {
   const c = svg.cloneNode(true), src = [svg, ...svg.querySelectorAll('*')], dst = [c, ...c.querySelectorAll('*')];
   src.forEach((el, i) => { const cs = getComputedStyle(el), d = dst[i]; for (const p of ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-weight', 'text-anchor', 'dominant-baseline', 'opacity', 'paint-order']) { const v = cs.getPropertyValue(p); if (v) d.style.setProperty(p, v); } if (el.tagName === 'text') d.style.fontFamily = 'Helvetica, Arial, sans-serif'; if (el.classList.contains('hit')) d.setAttribute('fill', 'none'); });
+  if (/Great Vibes/.test(c.innerHTML) && gvCss()) { const q = document.createElementNS('http://www.w3.org/2000/svg', 'style'); q.textContent = gvCss(); c.insertBefore(q, c.firstChild); }   // the script lettering of the name goes with the picture
   const vb = svg.viewBox.baseVal, w = vb.width, h = vb.height; c.setAttribute('width', w); c.setAttribute('height', h); c.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
   return new Promise((res, rej) => { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = w * scale; cv.height = h * scale; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); res({ url: cv.toDataURL('image/png'), w, h }); }; im.onerror = rej; im.src = url; });
 }
 const rvRgb = s => (s.match(/\d+(\.\d+)?/g) || [0, 0, 0]).slice(0, 3).map(Number);
-const rvImgData = src => fetch(src).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => res({ url: fr.result, w: im.naturalWidth, h: im.naturalHeight }); im.src = fr.result; }; fr.readAsDataURL(b); }));
+const rvImgData = src => fetch(src).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onerror = () => res(null); im.onload = () => res({ url: fr.result, w: im.naturalWidth, h: im.naturalHeight }); im.src = fr.result; }; fr.readAsDataURL(b); }));
 async function revPrep(which) {
   if (!REV) return null;
   const ids = which.filter(w => w === 'sum' || w.startsWith('rv-')), out = [];
@@ -7385,7 +7438,7 @@ async function revPrep(which) {
           else if (el.classList.contains('tscroll')) { const tb = el.querySelector('table'); tb.querySelectorAll('.tog,.togsp').forEach(b => b.remove()); card.parts.push({ t: 'tab', head: tb.tHead ? [...tb.tHead.rows].map(r => [...r.cells].map(c => c.colSpan > 1 ? { content: c.textContent, colSpan: c.colSpan, styles: { halign: 'center' } } : c.querySelector('small') ? c.childNodes[0].textContent + '\n' + c.querySelector('small').textContent : c.textContent)) : null, hlc: tb.tBodies[0].rows[0] ? [...tb.tBodies[0].rows[0].cells].map((c, i) => c.classList.contains('hlc') ? i : -1).filter(i => i >= 0) : [], tone: [...tb.tBodies[0].rows].map(r => [...r.cells].map(c => c.classList.contains('fv') ? 1 : c.classList.contains('uf') ? -1 : 0)), body: [...tb.tBodies[0].rows].map(r => [...r.cells].map(c => c.textContent)), tot: [...tb.tBodies[0].rows].map(r => r.classList.contains('tot')) }); }
           else if (el.classList.contains('fbig')) card.parts.push({ t: 'txt', s: [...el.children].map(d => d.querySelector('span').textContent + ': ' + d.querySelector('b').textContent).join('     ') });
           else if (el.classList.contains('gauges')) { const gs = []; for (const g of el.querySelectorAll('.gauge')) gs.push(Object.assign({ title: g.querySelector('b').textContent, v: g.querySelector('.gv').textContent, z: g.querySelector('.gz').textContent, s: (g.querySelector('small') || {}).textContent || '' }, await rvSvgPng(g.querySelector('svg'), 2.4))); card.parts.push({ t: 'gauges', gs }); }
-          else if (el.tagName === 'A' && el.querySelector('img')) card.parts.push(Object.assign({ t: 'img' }, await rvImgData(el.querySelector('img').getAttribute('src'))));
+          else if (el.tagName === 'A' && el.querySelector('img')) { const pic = await rvImgData(el.querySelector('img').getAttribute('src')).catch(() => null); if (pic) card.parts.push(Object.assign({ t: 'img' }, pic)); }   // a picture that cannot be read never stops the pack
           else if (el.classList.contains('rnote')) card.parts.push({ t: 'note', s: el.textContent.replace(' Tap to open full size.', '') });
         }
         if (!card.parts.length) continue;
@@ -8816,7 +8869,7 @@ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 p.appendChild(b);b.addEventListener('click',function(){var l=document.getElementById('lockb');if(l)l.click();});
 })();
 </script>
-<script>window.__mrsBuild='20261230-130000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='30 Dec 2026 13:00';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261230-143000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='30 Dec 2026 14:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 <script>// Offline: save the whole app on this device, keep it in step automatically whenever online, and say when the figures shown are the saved copy
 (function(){
   var b=document.getElementById('offb'); if(!b||!('serviceWorker' in navigator)){ if(b) b.hidden=true; return; }
