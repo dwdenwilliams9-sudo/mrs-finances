@@ -8177,6 +8177,13 @@ window.__afsBundle1 = async function () {
           const lh = size * 1.18;
           if (xf.wrap || h0 === 'justify') {
             const width = x2 - x1 - 2 * pad - ind;
+            if (h0 === 'justify' && vAl === 'top') {   // paragraphs: both edges straight, last line to the left; bullet text hangs next to its bullet
+              const bl = /^\s*(•)\s+/.exec(text), fits = (t, w) => t.split(/\r?\n/).map(q => doc.splitTextToSize(q, w)), n = P => P.reduce((a, q) => a + q.length, 0);
+              let off = 0, body = text, P; if (bl) { off = 11 * scale; body = text.slice(bl[0].length); P = fits(body, width - off); if (size * 0.95 + (n(P) - 1) * lh > yb - ya + 1) { off = 0; body = text; P = null; } }
+              if (!P) P = fits(body, width); if (off) doc.text('•', x1 + pad + ind, ya + size * 0.95);
+              let ty = ya + size * 0.95; for (const L1 of P) { doc.text(L1, x1 + pad + ind + off, ty, L1.length > 1 ? { align: 'justify', maxWidth: width - off + 0.05, lineHeightFactor: 1.18 } : {}); ty += L1.length * lh; }
+              continue;
+            }
             const lines = doc.splitTextToSize(text, width);
             let ty = vAl === 'top' ? ya + size * 0.95 : vAl === 'center' ? (ya + yb) / 2 - (lines.length - 1) * lh / 2 + size * 0.35 : yb - 2 * scale - (lines.length - 1) * lh;
             lines.forEach((ln, i) => {
@@ -8577,6 +8584,7 @@ window.__afsBundle1 = async function () {
         if (tpl && (!S.bundle.meta.built || tpl.date > S.bundle.meta.built)) S.bundle.template = tpl.buf;
         if (S.inputs && (!S.bundle.meta.built || S.inputs.date > S.bundle.meta.built || (tpl && tpl.date > S.bundle.meta.built) || (S.bundle.meta.layout || 0) < AFS_LAYOUT)) await rebuild('Updating the AFS from the latest trial balances…');
       }
+      try { await redraw(); } catch (e) { }
       S.state = 'ready';
     } catch (e) { S.state = 'error'; S.err = e.message || String(e); }
     refresh();
@@ -8590,7 +8598,10 @@ window.__afsBundle1 = async function () {
     if (b.xlsx) { const wb = await XLSXIO.read(b.xlsx.slice ? b.xlsx.slice(0) : b.xlsx, JSZip); return (S.taxV = taxFromWb(wb, null)); }
     return null;
   };
-  const AFS_LAYOUT = 2;   // 2: badges per entity (MRS on MRS, Trust and consolidated; SFR on MRSFR)
+  const AFS_LAYOUT = 3;   // 2: badges per entity (MRS on MRS, Trust and consolidated; SFR on MRSFR). 3: paragraphs justified in the PDF
+  // a PDF made by an older layout is drawn again from the workbook that belongs to it (same figures)
+  async function redraw() { if (!S.bundle || !S.bundle.xlsx || (S.bundle.meta.layout || 0) >= AFS_LAYOUT || !window.jspdf) return; const wb = await XLSXIO.read(S.bundle.xlsx.slice(0), JSZip), by = {}; wb.sheets.forEach(q => { by[q.name] = q; });
+    const { doc } = await AFSPDF.build(window.jspdf.jsPDF, wb, XLSXIO, ENT.map(e => e[2]), (n, r, c) => { const q = by[n].cells.get(XLSXIO.colName(c) + r); return q && q.v !== undefined ? q.v : ''; }, AFSEngine.formatValue); S.bundle.pdf = doc.output('arraybuffer'); S.bundle.meta.layout = AFS_LAYOUT; S.pdfDoc = null; }
   async function rebuild(msg) {
     if (!S.bundle || !S.bundle.template) throw new Error('The AFS workbook is not available in this app.');
     S.busy = msg || 'Recalculating the AFS…'; refresh();
@@ -8657,7 +8668,7 @@ window.__afsBundle1 = async function () {
     { const y = +(S.bundle && S.bundle.meta && S.bundle.meta.year) || 0, w = ((S.bundle && S.bundle.meta.sources) || []).filter(x => srcFy(x) && y && srcFy(x) !== y); if (w.length) { S.pubMsg = `Not published: the F${y} AFS on this device was built from ${w.map(x => x.name).join(', ')}. Load the F${y} files first.`; refresh(); return; } }
     if (!S.bundle || !S.bundle.teamKey || !window.__mrsDataKey) { S.pubMsg = 'Open the app with your access code first.'; refresh(); return; }
     try {
-      S.busy = 'Publishing to the TEAM app… (1/3 preparing files)'; S.pubMsg = ''; refresh(); if (window.__mrsKeys) await window.__mrsKeys.sameKeys(token);
+      S.busy = 'Publishing to the TEAM app… (1/3 preparing files)'; S.pubMsg = ''; refresh(); try { await redraw(); } catch (e) { } if (window.__mrsKeys) await window.__mrsKeys.sameKeys(token);
       let xlsx = S.bundle.xlsx; if (!xlsx && S.result) xlsx = await excelFrom(S.result); S.bundle.xlsx = xlsx;
       if (!xlsx || !S.bundle.pdf) throw new Error('Nothing to publish yet.');
       const who = (() => { try { return JSON.parse(localStorage.getItem('mrs-cfo-name') || 'null'); } catch (e) { return null; } })();
@@ -8969,7 +8980,7 @@ a.addEventListener('click',function(){try{window.__app.setTab('st');window.__app
     if(f||++n>40){clearInterval(t);if(f){var h=f.previousElementSibling&&f.previousElementSibling.previousElementSibling||f;h.scrollIntoView({behavior:'smooth',block:'start'});}}},150);});
 })();
 </script>
-<script>window.__mrsBuild='20261230-110000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='30 Dec 2026 11:00';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
+<script>window.__mrsBuild='20261230-113000';(function(){let busy=0,shown=0;async function chk(fromHide){if(busy||document.visibilityState!=='visible')return;busy=1;try{const t=await(await fetch(location.pathname.replace(/[^/]*$/,'')+'index.html?v='+Date.now(),{cache:'no-store'})).text(),m=t.match(/__mrsBuild='([^']+)'/);if(m&&m[1]!==window.__mrsBuild){if(fromHide)return location.reload();if(!shown){shown=1;const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99999;background:#0a2540;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 6px 24px #0005;font:600 14px system-ui;display:flex;gap:10px;align-items:center';b.innerHTML='A newer version of the app is available.<button style="font:700 13px system-ui;padding:6px 12px;border-radius:8px;border:0;background:#8fd3ff;color:#0a2540;cursor:pointer">Update now</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}}catch(e){}busy=0;}document.addEventListener('visibilitychange',()=>chk(1));setInterval(()=>chk(0),10*60*1000);setTimeout(()=>chk(0),60000);})();</script><script>window.__mrsVer='30 Dec 2026 11:30';(function(){const b=document.getElementById('updapp');if(!b)return;b.addEventListener('click',async()=>{b.disabled=true;b.textContent='Updating…';try{if('caches' in window){const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('mrs-offline-')).map(k=>caches.delete(k)));}if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}}catch(e){}const u=new URL(location.href);if(/github\.io$/.test(location.hostname)){u.searchParams.set('v',Date.now());location.replace(u.toString());}else location.reload();});})();</script>
 <script>// Offline: save the whole app on this device, keep it in step automatically whenever online, and say when the figures shown are the saved copy
 (function(){
   var b=document.getElementById('offb'); if(!b||!('serviceWorker' in navigator)){ if(b) b.hidden=true; return; }
